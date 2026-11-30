@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --color-tinta: #121517;
+  --color-lienzo: #EDE7DA;
+  --color-verde: #35584F;
+  --color-laton: #C2A36B;
+  --color-tiza: #F7F5EF;
+  --color-sombra: #2B3433;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+}
+
+/* ─── Base ──────────────────────────────────────────── */
+
+html {
+  scroll-snap-type: y mandatory;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-tinta);
+  color: var(--color-lienzo);
+  font-family: var(--font-body);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background-color: var(--color-verde);
+  color: var(--color-tiza);
+}
+
+/* ─── Sections ──────────────────────────────────────── */
+
+.section {
+  scroll-snap-align: start;
+  height: 100vh;
+  height: 100dvh;
+  position: relative;
+  overflow: hidden;
+}
+
+/* ─── Reveal animations ────────────────────────────── */
+
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.85s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.delay-1 { transition-delay: 0.1s; }
+.delay-2 { transition-delay: 0.22s; }
+.delay-3 { transition-delay: 0.34s; }
+
+/* ─── Scroll indicator ─────────────────────────────── */
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(7px); }
+}
+
+.scroll-indicator {
+  animation: float 2.4s ease-in-out infinite;
+}
+
+/* ─── Custom scrollbar ─────────────────────────────── */
+
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-sombra);
+  border-radius: 2px;
+}
