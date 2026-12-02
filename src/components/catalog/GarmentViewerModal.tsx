@@ -53,8 +53,13 @@ function ModalGarmentModel({ path }: { path: string }) {
     clone.scale.setScalar(sc)
     clone.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
-        ;(child as THREE.Mesh).castShadow = true
-        ;(child as THREE.Mesh).receiveShadow = true
+        const mesh = child as THREE.Mesh
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+        mats.forEach((m) => {
+          if (m) m.side = THREE.DoubleSide
+        })
       }
     })
     return clone
