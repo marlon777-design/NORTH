@@ -96,12 +96,14 @@ function EndPathwayDoor({
   position,
   scale = 0.86,
   smoothProgressRef,
+  disabledRef,
   onActivate,
 }: {
   label: string
   position: [number, number, number]
   scale?: number
   smoothProgressRef: MutableRefObject<number>
+  disabledRef: MutableRefObject<boolean>
   onActivate: () => void
 }) {
   const leftLeafRef = useRef<THREE.Group>(null)
@@ -121,16 +123,18 @@ function EndPathwayDoor({
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.033)
-    if (smoothProgressRef.current < 0.74) {
+    if (smoothProgressRef.current < 0.74 && !disabledRef.current) {
       triggeredRef.current = false
     }
-    const active = (hoveredRef.current || triggeredRef.current) && smoothProgressRef.current >= 0.78
-    const targetOpen = triggeredRef.current ? 1.15 : active ? 0.28 : 0
+    const active =
+      (hoveredRef.current || triggeredRef.current) &&
+      (smoothProgressRef.current >= 0.78 || disabledRef.current)
+    const targetOpen = triggeredRef.current ? 1.62 : active ? 0.28 : 0
     if (leftLeafRef.current) {
-      leftLeafRef.current.rotation.y = THREE.MathUtils.damp(leftLeafRef.current.rotation.y, -targetOpen, 7.5, dt)
+      leftLeafRef.current.rotation.y = THREE.MathUtils.damp(leftLeafRef.current.rotation.y, -targetOpen, 9, dt)
     }
     if (rightLeafRef.current) {
-      rightLeafRef.current.rotation.y = THREE.MathUtils.damp(rightLeafRef.current.rotation.y, targetOpen, 7.5, dt)
+      rightLeafRef.current.rotation.y = THREE.MathUtils.damp(rightLeafRef.current.rotation.y, targetOpen, 9, dt)
     }
     if (signGroupRef.current) {
       signGroupRef.current.position.y =
@@ -162,7 +166,7 @@ function EndPathwayDoor({
       position={position}
       scale={[scale, scale, scale]}
       onPointerOver={(e) => {
-        if (smoothProgressRef.current < 0.78) return
+        if (disabledRef.current || smoothProgressRef.current < 0.78) return
         e.stopPropagation()
         hoveredRef.current = true
         document.body.style.cursor = 'pointer'
@@ -173,7 +177,7 @@ function EndPathwayDoor({
         document.body.style.cursor = 'auto'
       }}
       onClick={(e) => {
-        if (smoothProgressRef.current < 0.78) return
+        if (disabledRef.current || smoothProgressRef.current < 0.78) return
         e.stopPropagation()
         hoveredRef.current = false
         triggeredRef.current = true
@@ -345,12 +349,11 @@ function HeroCenterLogo({
 
   useEffect(() => disposeMaterial, [disposeMaterial])
 
-  useFrame((state, rawDt) => {
+  useFrame((state) => {
     if (!groupRef.current) return
-    const dt = Math.min(rawDt, 0.033)
     const p = smoothProgressRef.current
 
-    groupRef.current.rotation.y += dt * 0.45
+    groupRef.current.rotation.y = state.clock.elapsedTime * 0.45
     groupRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.65) * 0.06
 
     const isFront = Math.cos(groupRef.current.rotation.y) >= 0
@@ -682,21 +685,48 @@ function ChoreographyRig({
   smoothProgressRef,
   isMobile,
   portalTick = 0,
+  loopCommandRef,
+  loopActiveRef,
+  onEnterJuego,
+  onReturnToStart,
 }: {
   progressRef: MutableRefObject<number>
   smoothProgressRef: MutableRefObject<number>
   isMobile: boolean
   portalTick?: number
+  loopCommandRef: MutableRefObject<'inicio' | 'juego' | null>
+  loopActiveRef: MutableRefObject<boolean>
+  onEnterJuego: () => void
+  onReturnToStart: () => void
 }) {
   const { camera, scene, size } = useThree()
   const spotRef = useRef<THREE.SpotLight>(null)
   const fog = useMemo(() => new THREE.FogExp2('#08080A', 0.044), [])
 
+  const doorX = isMobile ? 1.32 : 2.68
+  const startZOrigin = isMobile ? 8.2 : 7.3
+
+  const animRef = useRef({
+    mode: 'idle' as 'idle' | 'inicio' | 'juego',
+    t: 0,
+    handedOff: false,
+    startX: 0,
+    startY: 1.56,
+    startZ: -48.6,
+    startLookX: 0,
+    startLookY: 1.94,
+    startFog: 0.018,
+  })
+
   useEffect(() => {
     if (portalTick > 0) {
+      animRef.current.mode = 'idle'
+      animRef.current.handedOff = false
+      loopActiveRef.current = false
+      loopCommandRef.current = null
       smoothProgressRef.current = THREE.MathUtils.clamp(progressRef.current, 0, 1)
     }
-  }, [portalTick, progressRef, smoothProgressRef])
+  }, [portalTick, progressRef, smoothProgressRef, loopActiveRef, loopCommandRef])
 
   useEffect(() => {
     scene.background = OBSIDIAN_BG
@@ -710,8 +740,109 @@ function ChoreographyRig({
   }, [camera, size.width, size.height, isMobile])
 
   useFrame((state, rawDt) => {
-    // Strict delta clamping & deterministic progress smoothing in [0, 1]
     const dt = Math.min(rawDt, 0.033)
+    const px = isMobile ? 0 : state.pointer.x * 0.2
+    const py = isMobile ? 0 : state.pointer.y * 0.09
+
+    // Check if either exit door triggered a continuous dark-void doorway walk-through
+    if (loopCommandRef.current && animRef.current.mode === 'idle') {
+      const cmd = loopCommandRef.current
+      loopCommandRef.current = null
+      loopActiveRef.current = true
+      const pCur = smoothProgressRef.current
+      const endLift = THREE.MathUtils.smoothstep(pCur, 0.84, 1.0)
+      animRef.current = {
+        mode: cmd,
+        t: 0,
+        handedOff: false,
+        startX: camera.position.x,
+        startY: camera.position.y,
+        startZ: camera.position.z,
+        startLookX: px * 0.35,
+        startLookY: THREE.MathUtils.lerp(1.46, 1.94, endLift),
+        startFog: fog.density,
+      }
+    }
+
+    if (animRef.current.mode === 'inicio') {
+      animRef.current.t = Math.min(1, animRef.current.t + dt / 1.45)
+      const t = animRef.current.t
+      const handoffT = 0.56
+
+      if (t < handoffT) {
+        // Stage 1: Walk straight through open "INICIO" door into pure dark obsidian void (#08080A)
+        const s = t / handoffT
+        const eZ = s * s * (3 - 2 * s)
+        const eX = THREE.MathUtils.smoothstep(s, 0.04, 0.55)
+        const eLookX = THREE.MathUtils.smoothstep(s, 0.02, 0.45)
+
+        const camX = THREE.MathUtils.lerp(animRef.current.startX, doorX, eX)
+        const camY = THREE.MathUtils.lerp(animRef.current.startY, 1.56, eX)
+        const camZ = THREE.MathUtils.lerp(animRef.current.startZ, -64.6, eZ)
+        const lookX = THREE.MathUtils.lerp(animRef.current.startLookX, doorX, eLookX)
+        const lookY = THREE.MathUtils.lerp(animRef.current.startLookY, 1.56, eZ)
+
+        camera.position.set(camX, camY, camZ)
+        camera.lookAt(lookX, lookY, camZ - 6.5)
+
+        fog.density = THREE.MathUtils.lerp(animRef.current.startFog, 0.34, THREE.MathUtils.smoothstep(s, 0.35, 1.0))
+        return
+      }
+
+      // Reset silently inside pure obsidian darkness before emerging back at the entrance
+      if (!animRef.current.handedOff) {
+        animRef.current.handedOff = true
+        progressRef.current = 0
+        smoothProgressRef.current = 0
+        onReturnToStart()
+      }
+
+      // Stage 2: Emerge forward smoothly out of dark void onto the start entrance doors + NORTH 3D logo
+      const s2 = (t - handoffT) / (1 - handoffT)
+      const e2 = 1 - Math.pow(1 - s2, 3)
+      const camZ = THREE.MathUtils.lerp(startZOrigin + 4.8, startZOrigin, e2)
+      const lookY = 1.46
+
+      camera.position.set(px * e2, 1.56 + py * e2, camZ)
+      camera.lookAt(px * 0.35 * e2, lookY, camZ - 6.5)
+
+      fog.density = THREE.MathUtils.lerp(0.34, 0.046, e2)
+      if (spotRef.current) {
+        spotRef.current.intensity = THREE.MathUtils.lerp(4, 34, e2)
+      }
+
+      if (t >= 1) {
+        animRef.current.mode = 'idle'
+        animRef.current.handedOff = false
+        loopActiveRef.current = false
+        fog.density = 0.046
+        if (spotRef.current) spotRef.current.intensity = 34
+      }
+      return
+    }
+
+    if (animRef.current.mode === 'juego') {
+      animRef.current.t = Math.min(1, animRef.current.t + dt / 0.58)
+      const t = animRef.current.t
+      const e = t * t * (3 - 2 * t)
+      const targetJugarX = -doorX
+      const camX = THREE.MathUtils.lerp(animRef.current.startX, targetJugarX, THREE.MathUtils.smoothstep(t, 0, 0.72))
+      const camZ = THREE.MathUtils.lerp(animRef.current.startZ, -63.4, e)
+      const lookX = THREE.MathUtils.lerp(animRef.current.startLookX, targetJugarX, THREE.MathUtils.smoothstep(t, 0, 0.6))
+      const lookY = THREE.MathUtils.lerp(animRef.current.startLookY, 1.56, e)
+
+      camera.position.set(camX, 1.56, camZ)
+      camera.lookAt(lookX, lookY, camZ - 6.5)
+
+      if (t >= 1) {
+        animRef.current.mode = 'idle'
+        loopActiveRef.current = false
+        onEnterJuego()
+      }
+      return
+    }
+
+    // Strict delta clamping & deterministic progress smoothing in [0, 1]
     const targetP = THREE.MathUtils.clamp(progressRef.current, 0, 1)
     const nextP = THREE.MathUtils.damp(smoothProgressRef.current, targetP, 8.0, dt)
     const clampedStep = THREE.MathUtils.clamp(nextP - smoothProgressRef.current, -0.045, 0.045)
@@ -719,11 +850,8 @@ function ChoreographyRig({
     smoothProgressRef.current = p
 
     // Deterministic Z-axis forward travel: keeps comfortable perspective setback in front of the final doors
-    const startZ = isMobile ? 8.2 : 7.3
     const endZ = isMobile ? -47.4 : -48.6
-    const targetZ = THREE.MathUtils.lerp(startZ, endZ, p)
-    const px = isMobile ? 0 : state.pointer.x * 0.2
-    const py = isMobile ? 0 : state.pointer.y * 0.09
+    const targetZ = THREE.MathUtils.lerp(startZOrigin, endZ, p)
     const endLift = THREE.MathUtils.smoothstep(p, 0.84, 1.0)
     const lookY = THREE.MathUtils.lerp(1.46, 1.94, endLift)
 
@@ -752,7 +880,7 @@ function ChoreographyRig({
         color="#FFFFFF"
       />
 
-      {/* Continuous dark obsidian architectural floor seamlessly fading into far fog */}
+      {/* Continuous dark obsidian architectural floor seamlessly fading into far void */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -48]} receiveShadow>
         <planeGeometry args={[64, 160]} />
         <meshStandardMaterial color={OBSIDIAN_FLOOR} roughness={0.46} metalness={0.18} />
@@ -774,6 +902,8 @@ function ShowroomWorldContent({
   onReturnToStart,
 }: ShowroomZSceneProps) {
   const smoothProgressRef = useRef(0)
+  const loopCommandRef = useRef<'inicio' | 'juego' | null>(null)
+  const loopActiveRef = useRef(false)
   const leftProduct = GARMENTS[(trioCenterIndex - 1 + GARMENTS.length) % GARMENTS.length]
   const centerProduct = GARMENTS[trioCenterIndex % GARMENTS.length]
   const rightProduct = GARMENTS[(trioCenterIndex + 1) % GARMENTS.length]
@@ -789,6 +919,10 @@ function ShowroomWorldContent({
         smoothProgressRef={smoothProgressRef}
         isMobile={isMobile}
         portalTick={portalTick}
+        loopCommandRef={loopCommandRef}
+        loopActiveRef={loopActiveRef}
+        onEnterJuego={onEnterJuego}
+        onReturnToStart={onReturnToStart}
       />
 
       <Sparkles
@@ -889,14 +1023,20 @@ function ShowroomWorldContent({
         position={[isMobile ? -1.32 : -2.68, 0, -62.5]}
         scale={isMobile ? 0.60 : 0.90}
         smoothProgressRef={smoothProgressRef}
-        onActivate={onEnterJuego}
+        disabledRef={loopActiveRef}
+        onActivate={() => {
+          loopCommandRef.current = 'juego'
+        }}
       />
       <EndPathwayDoor
         label="INICIO"
         position={[isMobile ? 1.32 : 2.68, 0, -62.5]}
         scale={isMobile ? 0.60 : 0.90}
         smoothProgressRef={smoothProgressRef}
-        onActivate={onReturnToStart}
+        disabledRef={loopActiveRef}
+        onActivate={() => {
+          loopCommandRef.current = 'inicio'
+        }}
       />
     </>
   )
@@ -912,7 +1052,7 @@ export default function ShowroomZScene(props: ShowroomZSceneProps) {
           position: [0, 1.56, props.isMobile ? 8.2 : 7.3],
           fov: props.isMobile ? 46 : 36,
           near: 0.1,
-          far: 95,
+          far: 110,
         }}
         gl={{
           antialias: true,

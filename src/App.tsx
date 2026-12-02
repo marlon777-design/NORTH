@@ -33,20 +33,7 @@ export default function App() {
     mode: 'inicio',
     scrollY: 0,
   })
-  const [portalVeil, setPortalVeil] = useState<{
-    active: boolean
-    phase: 'in' | 'out'
-    subtitle: string
-  } | null>(null)
   const [portalTick, setPortalTick] = useState(0)
-  const portalTimersRef = useRef<number[]>([])
-
-  const clearPortalTimers = useCallback(() => {
-    portalTimersRef.current.forEach((id) => window.clearTimeout(id))
-    portalTimersRef.current = []
-  }, [])
-
-  useEffect(() => clearPortalTimers, [clearPortalTimers])
 
   // Cart state
   const [cartOpen, setCartOpen] = useState(false)
@@ -193,46 +180,24 @@ export default function App() {
     })
   }, [])
 
-  const runPortalTransition = useCallback(
-    (subtitle: string, onSwitch: () => void, holdMs = 340) => {
-      clearPortalTimers()
-      setPortalVeil({ active: true, phase: 'in', subtitle })
-      const t1 = window.setTimeout(() => {
-        onSwitch()
-        setPortalTick((t) => t + 1)
-        setPortalVeil({ active: true, phase: 'out', subtitle })
-        const t2 = window.setTimeout(() => {
-          setPortalVeil(null)
-        }, 420)
-        portalTimersRef.current.push(t2)
-      }, holdMs)
-      portalTimersRef.current.push(t1)
-    },
-    [clearPortalTimers],
-  )
-
   const handleGoInicio = useCallback(() => {
     setModalProduct(null)
     setPinnedProduct(null)
     setHoveredProduct(null)
     document.body.style.cursor = 'auto'
-    if (viewMode === 'inicio' && showroomProgressRef.current > 0.14) {
-      runPortalTransition('VOLVIENDO AL INICIO', () => {
-        showroomProgressRef.current = 0
-        setPastEntranceDoor(false)
-        setInTrioZone(false)
-        window.scrollTo({ top: 0, behavior: 'auto' })
-      })
+    if (viewMode === 'inicio') {
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
     showroomProgressRef.current = 0
     setPastEntranceDoor(false)
     setInTrioZone(false)
+    setPortalTick((t) => t + 1)
     setViewMode('inicio')
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0, behavior: 'auto' })
     })
-  }, [runPortalTransition, viewMode])
+  }, [viewMode])
 
   const handleGoCatalogo = useCallback(() => {
     setModalProduct(null)
@@ -250,23 +215,19 @@ export default function App() {
     setPinnedProduct(null)
     setHoveredProduct(null)
     document.body.style.cursor = 'auto'
-    runPortalTransition('ENTRANDO A JUGAR', () => {
-      setViewMode('juego')
-      window.scrollTo({ top: 0, behavior: 'auto' })
-    })
-  }, [runPortalTransition])
+    setViewMode('juego')
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [])
 
   const handleReturnToStart = useCallback(() => {
+    showroomProgressRef.current = 0
     setPinnedProduct(null)
     setHoveredProduct(null)
+    setPastEntranceDoor(false)
+    setInTrioZone(false)
     document.body.style.cursor = 'auto'
-    runPortalTransition('VOLVIENDO AL INICIO', () => {
-      showroomProgressRef.current = 0
-      setPastEntranceDoor(false)
-      setInTrioZone(false)
-      window.scrollTo({ top: 0, behavior: 'auto' })
-    })
-  }, [runPortalTransition])
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [])
 
   const handleAddToCart = useCallback((product: GarmentProduct, size: GarmentSize) => {
     const key = `${product.id}::${size}`
@@ -362,15 +323,7 @@ export default function App() {
                   document.documentElement.scrollHeight - window.innerHeight,
                   1,
                 )
-                runPortalTransition(
-                  'ENTRANDO AL ESTUDIO',
-                  () => {
-                    showroomProgressRef.current = 0.25
-                    setPastEntranceDoor(true)
-                    window.scrollTo({ top: maxScroll * 0.25, behavior: 'auto' })
-                  },
-                  280,
-                )
+                window.scrollTo({ top: maxScroll * 0.25, behavior: 'smooth' })
               }}
               className="pointer-events-auto mt-5 glass-dark rounded-full px-5 py-2 text-[10px] tracking-[0.2em] uppercase text-white/90 hover:border-white/40 transition-all cursor-pointer"
             >
@@ -524,23 +477,6 @@ export default function App() {
         onClear={handleClear}
         onGoCatalogo={handleGoCatalogo}
       />
-
-      {/* Doorway Obsidian Portal Transition Veil */}
-      {portalVeil?.active && (
-        <div
-          aria-hidden="true"
-          className={`fixed inset-0 z-50 pointer-events-auto flex flex-col items-center justify-center bg-[#08080A] transition-opacity duration-300 ease-out ${
-            portalVeil.phase === 'in' ? 'opacity-100' : 'opacity-0 pointer-events-none'
-          }`}
-        >
-          <span className="font-display text-3xl sm:text-4xl tracking-[0.42em] text-white/90">
-            NORTH
-          </span>
-          <span className="mt-3 text-[10px] font-mono tracking-[0.3em] uppercase text-[#D8C7B4]">
-            {portalVeil.subtitle}
-          </span>
-        </div>
-      )}
     </div>
   )
 }
