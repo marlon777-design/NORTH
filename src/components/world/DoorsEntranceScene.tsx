@@ -11,7 +11,7 @@ import * as THREE from 'three'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { GARMENTS, type GarmentProduct } from '../../data/northCatalog'
 
-// Preload logo + all 20 garments
+// Preload logo + all 30 garments
 useGLTF.preload('/models/north-logo.glb', false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
 GARMENTS.forEach((g) => {
   useGLTF.preload(g.model, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
@@ -34,18 +34,18 @@ const OBSIDIAN_FLOOR = new THREE.Color('#0D0D11')
 const SIDE_SLOTS: { garmentIdx: number; side: -1 | 1; z: number }[] = [
   { garmentIdx: 0, side: -1, z: -8.5 },
   { garmentIdx: 16, side: 1, z: -10.5 },  // Camisa Oxford Botones Blanco Hielo
-  { garmentIdx: 4, side: -1, z: -13.0 },
+  { garmentIdx: 20, side: -1, z: -13.0 }, // Camisilla Rib Atlético Carbón
   { garmentIdx: 18, side: 1, z: -15.2 },  // Sobrecamisa Twill Camel & Cuerno
-  { garmentIdx: 1, side: -1, z: -17.8 },
+  { garmentIdx: 24, side: -1, z: -17.8 }, // Buzo Half-Zip Cuello Alto Espresso
   { garmentIdx: 17, side: 1, z: -20.0 },  // Camisa Camp Collar Lino Carbón
-  { garmentIdx: 8, side: -1, z: -22.5 },
+  { garmentIdx: 23, side: -1, z: -22.5 }, // Chaleco Acolchado Térmico Ónix
   { garmentIdx: 19, side: 1, z: -24.8 },  // Sobrecamisa Wool-Blend Grafito
-  { garmentIdx: 5, side: -1, z: -27.5 },
-  { garmentIdx: 10, side: 1, z: -29.8 },
-  { garmentIdx: 13, side: -1, z: -32.4 },
-  { garmentIdx: 15, side: 1, z: -34.8 },
-  { garmentIdx: 2, side: -1, z: -37.5 },
-  { garmentIdx: 11, side: 1, z: -39.8 },
+  { garmentIdx: 26, side: -1, z: -27.5 }, // Buzo Raglan Bicolor Marino & Crudo
+  { garmentIdx: 28, side: 1, z: -29.8 },  // Camisa Henley Manga Larga Oliva
+  { garmentIdx: 21, side: -1, z: -32.4 }, // Camisilla Boxy Pocket Arena
+  { garmentIdx: 29, side: 1, z: -34.8 },  // Chaqueta Bomber Técnica Nocturna
+  { garmentIdx: 25, side: -1, z: -37.5 }, // Hoodie Pullover Heavy Borgoña
+  { garmentIdx: 27, side: 1, z: -39.8 },  // Hoodie Zip-Up Grafito & Plata
 ]
 
 function HeroCenterLogo({

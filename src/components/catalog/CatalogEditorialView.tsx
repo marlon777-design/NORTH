@@ -15,6 +15,7 @@ interface CatalogEditorialViewProps {
 const CATEGORIES: GarmentCategory[] = [
   'Todas',
   'Camisas',
+  'Camisillas',
   'Sobrecamisas',
   'Polos',
   'Buzos',
