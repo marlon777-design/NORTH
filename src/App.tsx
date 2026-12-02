@@ -24,7 +24,6 @@ export default function App() {
   const [pinnedProduct, setPinnedProduct] = useState<GarmentProduct | null>(null)
   const [trioCenterIndex, setTrioCenterIndex] = useState(0)
   const [inTrioZone, setInTrioZone] = useState(false)
-  const [inExitLoopHint, setInExitLoopHint] = useState(false)
 
   // Modal + Scroll-restore ref (fixes the "X" button bug completely)
   const [modalProduct, setModalProduct] = useState<GarmentProduct | null>(null)
@@ -77,20 +76,19 @@ export default function App() {
     }
   }, [modalProduct])
 
-  // Drive Z-axis Showroom scroll + seamless exit-door loop in 'inicio' mode ONLY
+  // Drive Z-axis Showroom scroll deterministically in [0, 1] (no end bounce or return jump)
   useEffect(() => {
     if (viewMode !== 'inicio') return
 
     let rafId = 0
-    let isLooping = false
 
     const update = () => {
-      if (modalProduct || isLooping) return
+      if (modalProduct) return
       const maxScroll = Math.max(
         document.documentElement.scrollHeight - window.innerHeight,
         1,
       )
-      const y = window.scrollY
+      const y = Math.min(Math.max(window.scrollY, 0), maxScroll)
       const p = Math.min(Math.max(y / maxScroll, 0), 1)
       showroomProgressRef.current = p
 
@@ -100,24 +98,18 @@ export default function App() {
         introTextRef.current.style.visibility = op < 0.02 ? 'hidden' : 'visible'
       }
 
-      // Show trio carousel arrows around the 3-garment centerpiece (68%..88%)
-      setInTrioZone(p >= 0.68 && p <= 0.89)
-      setInExitLoopHint(p > 0.89)
-
-      // Exit door loop back to Inicio (0%) when reaching the very end
-      if (y >= maxScroll - 3) {
-        isLooping = true
-        showroomProgressRef.current = 0
-        setPinnedProduct(null)
-        setHoveredProduct(null)
-        window.scrollTo({ top: 2, behavior: 'auto' })
-        window.requestAnimationFrame(() => {
-          isLooping = false
-        })
-      }
+      // Show trio carousel arrows once inside the final 3-garment centerpiece zone
+      setInTrioZone(p >= 0.72)
     }
 
     const onScroll = () => {
+      // Update progress ref immediately so fast reverse scroll never misses 0
+      const maxScroll = Math.max(
+        document.documentElement.scrollHeight - window.innerHeight,
+        1,
+      )
+      showroomProgressRef.current = Math.min(Math.max(window.scrollY / maxScroll, 0), 1)
+
       if (rafId) return
       rafId = window.requestAnimationFrame(() => {
         rafId = 0
@@ -370,16 +362,7 @@ export default function App() {
             </div>
           )}
 
-          {/* Exit door indicator */}
-          {inExitLoopHint && (
-            <div className="pointer-events-none fixed bottom-7 inset-x-0 z-20 flex justify-center px-4 select-none">
-              <div className="glass-dark rounded-full px-4 py-1.5 text-[10px] font-mono tracking-[0.2em] uppercase text-[#D8C7B4]">
-                Cruzando puerta de salida · Regreso al Inicio ↓
-              </div>
-            </div>
-          )}
-
-          {/* Scroll track ONLY for the Z-axis Showroom (no orphan black section below!) */}
+          {/* Scroll track ONLY for the Z-axis Showroom (stops stably at end without bouncing back) */}
           <main className="relative z-0 pointer-events-none select-none" aria-hidden="true">
             <div className="h-[520vh]" />
           </main>

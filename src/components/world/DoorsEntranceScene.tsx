@@ -26,10 +26,9 @@ interface ShowroomZSceneProps {
   onSelectProduct: (product: GarmentProduct) => void
 }
 
-const DARK_BG = new THREE.Color('#08080A')
-const CAFECITO_GALLERY_BG = new THREE.Color('#D4C3AF')
-const DARK_FLOOR = new THREE.Color('#0D0D11')
-const CAFECITO_FLOOR = new THREE.Color('#C6B29B')
+// Keep exact dark obsidian atmosphere throughout entry and interior (zero beige)
+const OBSIDIAN_BG = new THREE.Color('#08080A')
+const OBSIDIAN_FLOOR = new THREE.Color('#0D0D11')
 
 // 10 garments exhibited along the left & right sides of the showroom corridor
 const SIDE_SLOTS: { garmentIdx: number; side: -1 | 1; z: number }[] = [
@@ -46,10 +45,10 @@ const SIDE_SLOTS: { garmentIdx: number; side: -1 | 1; z: number }[] = [
 ]
 
 function HeroCenterLogo({
-  progressRef,
+  smoothProgressRef,
   isMobile,
 }: {
-  progressRef: MutableRefObject<number>
+  smoothProgressRef: MutableRefObject<number>
   isMobile: boolean
 }) {
   const gltf = useGLTF('/models/north-logo.glb', false, false, (l) => {
@@ -77,8 +76,8 @@ function HeroCenterLogo({
 
   useFrame((state, rawDt) => {
     if (!groupRef.current) return
-    const dt = Math.min(rawDt, 0.05)
-    const p = progressRef.current
+    const dt = Math.min(rawDt, 0.033)
+    const p = smoothProgressRef.current
 
     groupRef.current.rotation.y += dt * 0.45
     groupRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.65) * 0.06
@@ -103,36 +102,26 @@ function DoubleDoorsPortal({
   z,
   openStart,
   openEnd,
-  progressRef,
+  smoothProgressRef,
 }: {
   z: number
   openStart: number
   openEnd: number
-  progressRef: MutableRefObject<number>
+  smoothProgressRef: MutableRefObject<number>
 }) {
   const leftLeafRef = useRef<THREE.Group>(null)
   const rightLeafRef = useRef<THREE.Group>(null)
 
-  useFrame((_, rawDt) => {
-    const dt = Math.min(rawDt, 0.05)
-    const openFactor = THREE.MathUtils.smoothstep(progressRef.current, openStart, openEnd)
+  useFrame(() => {
+    // Purely deterministic angle from unified smoothProgressRef (zero desync on fast reverse scroll)
+    const openFactor = THREE.MathUtils.smoothstep(smoothProgressRef.current, openStart, openEnd)
     const targetAngle = openFactor * 1.62
 
     if (leftLeafRef.current) {
-      leftLeafRef.current.rotation.y = THREE.MathUtils.damp(
-        leftLeafRef.current.rotation.y,
-        -targetAngle,
-        5.5,
-        dt,
-      )
+      leftLeafRef.current.rotation.y = -targetAngle
     }
     if (rightLeafRef.current) {
-      rightLeafRef.current.rotation.y = THREE.MathUtils.damp(
-        rightLeafRef.current.rotation.y,
-        targetAngle,
-        5.5,
-        dt,
-      )
+      rightLeafRef.current.rotation.y = targetAngle
     }
   })
 
@@ -216,7 +205,8 @@ function InteractiveShowroomGarment({
 }) {
   const gltf = useGLTF(product.model, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
   const groupRef = useRef<THREE.Group>(null)
-  const ringRef = useRef<THREE.Mesh>(null)
+  const glowRingRef = useRef<THREE.Mesh>(null)
+  const uplightRef = useRef<THREE.PointLight>(null)
 
   const normalized = useMemo(() => {
     const clone = gltf.scene.clone(true)
@@ -234,10 +224,9 @@ function InteractiveShowroomGarment({
 
   useFrame((state, rawDt) => {
     if (!groupRef.current) return
-    const dt = Math.min(rawDt, 0.05)
+    const dt = Math.min(rawDt, 0.033)
     const t = state.clock.elapsedTime
 
-    // Highlight pulls garment slightly inward/upward and brightens ring; others gently recede
     const inwardShift = basePosition[0] === 0 ? 0 : basePosition[0] < 0 ? 0.38 : -0.38
     const targetX = basePosition[0] + (isHighlighted ? inwardShift : 0)
     const targetY =
@@ -253,27 +242,65 @@ function InteractiveShowroomGarment({
     const sc = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 6, dt)
     groupRef.current.scale.setScalar(sc)
 
-    if (ringRef.current) {
-      const mat = ringRef.current.material as THREE.MeshStandardMaterial
-      mat.opacity = THREE.MathUtils.damp(mat.opacity, isHighlighted ? 0.9 : 0.22, 6, dt)
+    if (glowRingRef.current) {
+      const mat = glowRingRef.current.material as THREE.MeshStandardMaterial
+      mat.emissiveIntensity = THREE.MathUtils.damp(mat.emissiveIntensity, isHighlighted ? 2.1 : 1.15, 6, dt)
+    }
+    if (uplightRef.current) {
+      uplightRef.current.intensity = THREE.MathUtils.damp(uplightRef.current.intensity, isHighlighted ? 12.5 : 7.8, 6, dt)
     }
   })
 
   return (
     <group position={[0, 0, 0]}>
-      {/* Matte stone pedestal base at floor */}
-      <mesh position={[basePosition[0], 0.14, basePosition[2]]}>
-        <cylinderGeometry args={[0.72, 0.82, 0.28, 36]} />
-        <meshStandardMaterial color="#3A332D" roughness={0.85} metalness={0.08} />
+      {/* Dark obsidian pedestal base */}
+      <mesh position={[basePosition[0], 0.12, basePosition[2]]}>
+        <cylinderGeometry args={[0.72, 0.82, 0.24, 36]} />
+        <meshStandardMaterial color="#121216" roughness={0.55} metalness={0.35} />
       </mesh>
+
+      {/* Luminous white diffuser panel embedded on top of pedestal */}
+      <mesh position={[basePosition[0], 0.245, basePosition[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.62, 36]} />
+        <meshStandardMaterial
+          color="#FFFFFF"
+          emissive="#FFFFFF"
+          emissiveIntensity={0.85}
+          roughness={0.3}
+        />
+      </mesh>
+
+      {/* White emissive perimeter light strip */}
       <mesh
-        ref={ringRef}
+        ref={glowRingRef}
         rotation={[-Math.PI / 2, 0, 0]}
-        position={[basePosition[0], 0.29, basePosition[2]]}
+        position={[basePosition[0], 0.248, basePosition[2]]}
       >
-        <ringGeometry args={[0.66, 0.71, 36]} />
-        <meshStandardMaterial color="#B8925A" roughness={0.28} metalness={0.85} transparent opacity={0.22} />
+        <ringGeometry args={[0.63, 0.69, 36]} />
+        <meshStandardMaterial
+          color="#FFFFFF"
+          emissive="#FFFFFF"
+          emissiveIntensity={1.15}
+          roughness={0.2}
+        />
       </mesh>
+
+      {/* White uplighting pointing upward from below the garment */}
+      <pointLight
+        ref={uplightRef}
+        position={[basePosition[0], 0.44, basePosition[2] + 0.18]}
+        color="#FFFFFF"
+        intensity={7.8}
+        distance={5.4}
+        decay={1.8}
+      />
+      <pointLight
+        position={[basePosition[0] * 0.78, 0.52, basePosition[2] + 0.95]}
+        color="#F8FAFC"
+        intensity={3.4}
+        distance={4.8}
+        decay={2.0}
+      />
 
       <group
         ref={groupRef}
@@ -304,23 +331,21 @@ function InteractiveShowroomGarment({
 
 function ChoreographyRig({
   progressRef,
+  smoothProgressRef,
   isMobile,
 }: {
   progressRef: MutableRefObject<number>
+  smoothProgressRef: MutableRefObject<number>
   isMobile: boolean
 }) {
   const { camera, scene, size } = useThree()
-  const floorMatRef = useRef<THREE.MeshStandardMaterial>(null)
-  const ambientRef = useRef<THREE.AmbientLight>(null)
-  const dirLightRef = useRef<THREE.DirectionalLight>(null)
   const spotRef = useRef<THREE.SpotLight>(null)
-  const bgColor = useMemo(() => new THREE.Color('#08080A'), [])
-  const fog = useMemo(() => new THREE.FogExp2('#08080A', 0.046), [])
+  const fog = useMemo(() => new THREE.FogExp2('#08080A', 0.044), [])
 
   useEffect(() => {
-    scene.background = bgColor
+    scene.background = OBSIDIAN_BG
     scene.fog = fog
-  }, [scene, bgColor, fog])
+  }, [scene, fog])
 
   useEffect(() => {
     const persp = camera as THREE.PerspectiveCamera
@@ -329,50 +354,35 @@ function ChoreographyRig({
   }, [camera, size.width, size.height, isMobile])
 
   useFrame((state, rawDt) => {
-    const dt = Math.min(rawDt, 0.05)
-    const p = THREE.MathUtils.clamp(progressRef.current, 0, 1)
+    // Strict delta clamping & deterministic progress smoothing in [0, 1]
+    const dt = Math.min(rawDt, 0.033)
+    const targetP = THREE.MathUtils.clamp(progressRef.current, 0, 1)
+    const nextP = THREE.MathUtils.damp(smoothProgressRef.current, targetP, 8.0, dt)
+    const clampedStep = THREE.MathUtils.clamp(nextP - smoothProgressRef.current, -0.045, 0.045)
+    const p = THREE.MathUtils.clamp(smoothProgressRef.current + clampedStep, 0, 1)
+    smoothProgressRef.current = p
 
-    // Strictly Z-axis forward travel: Entrance (+7.3) -> Doors (0) -> Side Showroom (-10..-36) -> Trio (-43) -> Exit Door (-56)
+    // Deterministic Z-axis forward travel: stops stably facing the final 3-garment stage (-42.2) without rebounding
     const startZ = isMobile ? 8.2 : 7.3
-    const endZ = -56.5
+    const endZ = isMobile ? -41.4 : -42.4
     const targetZ = THREE.MathUtils.lerp(startZ, endZ, p)
-    const px = isMobile ? 0 : state.pointer.x * 0.22
-    const py = isMobile ? 0 : state.pointer.y * 0.1
+    const px = isMobile ? 0 : state.pointer.x * 0.2
+    const py = isMobile ? 0 : state.pointer.y * 0.09
 
-    camera.position.x = THREE.MathUtils.damp(camera.position.x, px, 6, dt)
-    camera.position.y = THREE.MathUtils.damp(camera.position.y, 1.56 + py, 6, dt)
-    camera.position.z = THREE.MathUtils.damp(camera.position.z, targetZ, 6, dt)
-    camera.lookAt(px * 0.35, 1.48, targetZ - 6.5)
+    camera.position.set(px, 1.56 + py, targetZ)
+    camera.lookAt(px * 0.35, 1.46, targetZ - 6.5)
 
-    // Smooth dark -> warm cafecito gallery transition after entry doors, then dim back for exit door loop
-    const enterLight = THREE.MathUtils.smoothstep(p, 0.08, 0.25)
-    const exitDim = 1 - THREE.MathUtils.smoothstep(p, 0.86, 0.99)
-    const lightMix = enterLight * exitDim
-
-    bgColor.lerpColors(DARK_BG, CAFECITO_GALLERY_BG, lightMix)
-    fog.color.copy(bgColor)
-    fog.density = THREE.MathUtils.lerp(0.048, 0.022, lightMix)
-
-    if (floorMatRef.current) {
-      floorMatRef.current.color.lerpColors(DARK_FLOOR, CAFECITO_FLOOR, lightMix)
-      floorMatRef.current.roughness = THREE.MathUtils.lerp(0.28, 0.72, lightMix)
-      floorMatRef.current.metalness = THREE.MathUtils.lerp(0.32, 0.06, lightMix)
-    }
-    if (ambientRef.current) {
-      ambientRef.current.intensity = THREE.MathUtils.lerp(0.22, 0.82, lightMix)
-    }
-    if (dirLightRef.current) {
-      dirLightRef.current.intensity = THREE.MathUtils.lerp(0.45, 1.32, lightMix)
-    }
+    // Keep dark obsidian atmosphere coherent from start to finish; ease overhead entry spot down inside showroom
     if (spotRef.current) {
-      spotRef.current.intensity = THREE.MathUtils.lerp(34, 4, lightMix)
+      spotRef.current.intensity = THREE.MathUtils.lerp(34, 6, THREE.MathUtils.smoothstep(p, 0.08, 0.3))
     }
+    fog.density = THREE.MathUtils.lerp(0.046, 0.032, THREE.MathUtils.smoothstep(p, 0.08, 0.35))
   })
 
   return (
     <>
-      <ambientLight ref={ambientRef} intensity={0.22} color="#FFF6EA" />
-      <directionalLight ref={dirLightRef} position={[4, 7, 5]} intensity={0.45} color="#FFF5E6" />
+      <ambientLight intensity={0.28} color="#F4F5F7" />
+      <directionalLight position={[4, 7, 5]} intensity={0.55} color="#FFFFFF" />
       <spotLight
         ref={spotRef}
         position={[0, 5.6, 3.2]}
@@ -383,10 +393,10 @@ function ChoreographyRig({
         color="#FFFFFF"
       />
 
-      {/* Continuous architectural floor running all the way through exit door */}
+      {/* Continuous dark obsidian architectural floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -26]} receiveShadow>
         <planeGeometry args={[48, 92]} />
-        <meshStandardMaterial ref={floorMatRef} color="#0D0D11" roughness={0.28} metalness={0.32} />
+        <meshStandardMaterial color={OBSIDIAN_FLOOR} roughness={0.3} metalness={0.32} />
       </mesh>
     </>
   )
@@ -400,6 +410,7 @@ function ShowroomWorldContent({
   onHoverProduct,
   onSelectProduct,
 }: ShowroomZSceneProps) {
+  const smoothProgressRef = useRef(0)
   const leftProduct = GARMENTS[(trioCenterIndex - 1 + GARMENTS.length) % GARMENTS.length]
   const centerProduct = GARMENTS[trioCenterIndex % GARMENTS.length]
   const rightProduct = GARMENTS[(trioCenterIndex + 1) % GARMENTS.length]
@@ -409,8 +420,12 @@ function ShowroomWorldContent({
 
   return (
     <>
-      <Environment preset="studio" environmentIntensity={0.48} />
-      <ChoreographyRig progressRef={progressRef} isMobile={isMobile} />
+      <Environment preset="studio" environmentIntensity={0.34} />
+      <ChoreographyRig
+        progressRef={progressRef}
+        smoothProgressRef={smoothProgressRef}
+        isMobile={isMobile}
+      />
 
       <Sparkles
         count={isMobile ? 28 : 65}
@@ -424,13 +439,13 @@ function ShowroomWorldContent({
 
       {/* Entry 3D NORTH logo */}
       <Suspense fallback={null}>
-        <HeroCenterLogo progressRef={progressRef} isMobile={isMobile} />
+        <HeroCenterLogo smoothProgressRef={smoothProgressRef} isMobile={isMobile} />
       </Suspense>
 
       {/* Entry Double Doors (z = 0) */}
-      <DoubleDoorsPortal z={0} openStart={0.03} openEnd={0.22} progressRef={progressRef} />
+      <DoubleDoorsPortal z={0} openStart={0.03} openEnd={0.22} smoothProgressRef={smoothProgressRef} />
 
-      {/* Left & Right Showroom Garments */}
+      {/* Left & Right Showroom Garments with white uplighting */}
       <Suspense fallback={null}>
         {SIDE_SLOTS.map((slot) => {
           const prod = GARMENTS[slot.garmentIdx]
@@ -489,15 +504,15 @@ function ShowroomWorldContent({
 
       <ContactShadows
         position={[0, 0.01, -48.2]}
-        opacity={0.28}
+        opacity={0.35}
         scale={10}
         blur={2.5}
         far={3.5}
-        color="#1A1714"
+        color="#000000"
       />
 
-      {/* Exit Double Doors (z = -54) returning back to Inicio */}
-      <DoubleDoorsPortal z={-54} openStart={0.84} openEnd={0.96} progressRef={progressRef} />
+      {/* Exit Double Doors (z = -54) */}
+      <DoubleDoorsPortal z={-54} openStart={0.86} openEnd={0.98} smoothProgressRef={smoothProgressRef} />
     </>
   )
 }
