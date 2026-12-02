@@ -68,24 +68,18 @@ function createNeonSignTexture(label: string): THREE.CanvasTexture | null {
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
 
-  ctx.fillStyle = '#0D0E12'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-  // Subtle metallic hairline architectural border
-  ctx.strokeStyle = 'rgba(226, 234, 248, 0.38)'
-  ctx.lineWidth = 6
-  ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36)
-
-  // Soft white glow behind text
+  // Pure floating glowing letters (transparent background, zero box/frame)
   ctx.save()
-  ctx.font = '600 112px "Cormorant Garamond", Georgia, serif'
+  ctx.font = '600 124px "Cormorant Garamond", Georgia, serif'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.shadowColor = 'rgba(232, 242, 255, 0.95)'
-  ctx.shadowBlur = 28
+  ctx.shadowColor = 'rgba(232, 242, 255, 0.96)'
+  ctx.shadowBlur = 32
   ctx.fillStyle = '#F6FAFF'
   ctx.fillText(label.split('').join(' '), canvas.width / 2, canvas.height / 2 + 4)
-  ctx.shadowBlur = 8
+  ctx.shadowBlur = 10
   ctx.fillStyle = '#FFFFFF'
   ctx.fillText(label.split('').join(' '), canvas.width / 2, canvas.height / 2 + 4)
   ctx.restore()
@@ -111,6 +105,7 @@ function EndPathwayDoor({
 }) {
   const leftLeafRef = useRef<THREE.Group>(null)
   const rightLeafRef = useRef<THREE.Group>(null)
+  const signGroupRef = useRef<THREE.Group>(null)
   const signMatRef = useRef<THREE.MeshStandardMaterial>(null)
   const signLightRef = useRef<THREE.PointLight>(null)
   const hoveredRef = useRef(false)
@@ -122,7 +117,7 @@ function EndPathwayDoor({
     }
   }, [signTex])
 
-  useFrame((_, rawDt) => {
+  useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.033)
     const active = hoveredRef.current && smoothProgressRef.current >= 0.88
     const targetOpen = active ? 0.24 : 0
@@ -132,16 +127,20 @@ function EndPathwayDoor({
     if (rightLeafRef.current) {
       rightLeafRef.current.rotation.y = THREE.MathUtils.damp(rightLeafRef.current.rotation.y, targetOpen, 7, dt)
     }
+    if (signGroupRef.current) {
+      signGroupRef.current.position.y =
+        3.85 + 0.90 + Math.sin(state.clock.elapsedTime * 1.45 + position[0]) * 0.04
+    }
     if (signMatRef.current) {
       signMatRef.current.emissiveIntensity = THREE.MathUtils.damp(
         signMatRef.current.emissiveIntensity,
-        active ? 2.75 : 1.85,
+        active ? 2.8 : 1.9,
         7,
         dt,
       )
     }
     if (signLightRef.current) {
-      signLightRef.current.intensity = THREE.MathUtils.damp(signLightRef.current.intensity, active ? 5.8 : 3.4, 7, dt)
+      signLightRef.current.intensity = THREE.MathUtils.damp(signLightRef.current.intensity, active ? 5.6 : 3.2, 7, dt)
     }
   })
 
@@ -195,12 +194,6 @@ function EndPathwayDoor({
         <meshStandardMaterial color="#8E929B" roughness={0.25} metalness={0.9} />
       </mesh>
 
-      {/* Subtle warm-white backlit interior threshold behind doors */}
-      <mesh position={[0, doorHeight / 2, -0.25]}>
-        <planeGeometry args={[leafWidth * 2 - 0.08, doorHeight - 0.1]} />
-        <meshStandardMaterial color="#15171E" emissive="#DCE6F5" emissiveIntensity={0.22} />
-      </mesh>
-
       {/* Floor linear light threshold */}
       <mesh position={[0, 0.012, 0.42]}>
         <boxGeometry args={[leafWidth * 2, 0.014, 0.06]} />
@@ -239,34 +232,41 @@ function EndPathwayDoor({
         </mesh>
       </group>
 
-      {/* Glowing architectural sign directly above door frame */}
-      <group position={[0, doorHeight + 0.82, 0.18]}>
-        <mesh position={[0, 0, -0.05]}>
-          <boxGeometry args={[2.52, 0.68, 0.08]} />
-          <meshStandardMaterial color="#101115" roughness={0.45} metalness={0.55} />
-        </mesh>
+      {/* Floating illuminated letters directly above freestanding door frame (zero box/frame) */}
+      <group ref={signGroupRef} position={[0, doorHeight + 0.90, 0.18]}>
         {signTex && (
           <mesh position={[0, 0, 0.005]}>
-            <planeGeometry args={[2.42, 0.60]} />
+            <planeGeometry args={[2.58, 0.64]} />
             <meshStandardMaterial
               ref={signMatRef}
               map={signTex}
-              emissive="#F0F6FF"
+              emissive="#F4F8FF"
               emissiveMap={signTex}
-              emissiveIntensity={1.85}
+              emissiveIntensity={1.9}
+              transparent
+              alphaTest={0.02}
+              depthWrite={false}
               roughness={0.25}
             />
           </mesh>
         )}
         <pointLight
           ref={signLightRef}
-          position={[0, -0.1, 0.85]}
+          position={[0, -0.35, 1.4]}
           color="#F4F8FF"
-          intensity={3.4}
-          distance={4.5}
-          decay={2.0}
+          intensity={3.6}
+          distance={5.5}
+          decay={1.9}
         />
       </group>
+      {/* Balanced architectural front fill so both obsidian doors share matching edge highlights */}
+      <pointLight
+        position={[0, 2.0, 2.2]}
+        color="#E8EEF8"
+        intensity={2.8}
+        distance={5.2}
+        decay={2.0}
+      />
     </group>
   )
 }
@@ -699,14 +699,14 @@ function ChoreographyRig({
     const p = THREE.MathUtils.clamp(smoothProgressRef.current + clampedStep, 0, 1)
     smoothProgressRef.current = p
 
-    // Deterministic Z-axis forward travel: stops stably framing the two end doors (-49.4) without rebounding
+    // Deterministic Z-axis forward travel: stops stably framing both freestanding doors below navbar without rebounding
     const startZ = isMobile ? 8.2 : 7.3
-    const endZ = isMobile ? -47.2 : -49.4
+    const endZ = isMobile ? -46.8 : -48.0
     const targetZ = THREE.MathUtils.lerp(startZ, endZ, p)
     const px = isMobile ? 0 : state.pointer.x * 0.2
     const py = isMobile ? 0 : state.pointer.y * 0.09
     const endLift = THREE.MathUtils.smoothstep(p, 0.86, 1.0)
-    const lookY = THREE.MathUtils.lerp(1.46, 1.82, endLift)
+    const lookY = THREE.MathUtils.lerp(1.46, 1.92, endLift)
 
     camera.position.set(px, 1.56 + py, targetZ)
     camera.lookAt(px * 0.35, lookY, targetZ - 6.5)
@@ -722,6 +722,7 @@ function ChoreographyRig({
     <>
       <ambientLight intensity={0.28} color="#F4F5F7" />
       <directionalLight position={[4, 7, 5]} intensity={0.55} color="#FFFFFF" />
+      <directionalLight position={[-4, 6, 5]} intensity={0.40} color="#E6ECF5" />
       <spotLight
         ref={spotRef}
         position={[0, 5.6, 3.2]}
@@ -732,9 +733,9 @@ function ChoreographyRig({
         color="#FFFFFF"
       />
 
-      {/* Continuous dark obsidian architectural floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -26]} receiveShadow>
-        <planeGeometry args={[48, 92]} />
+      {/* Continuous dark obsidian architectural floor seamlessly fading into far fog */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -45]} receiveShadow>
+        <planeGeometry args={[64, 150]} />
         <meshStandardMaterial color={OBSIDIAN_FLOOR} roughness={0.46} metalness={0.18} />
       </mesh>
     </>
@@ -861,23 +862,18 @@ function ShowroomWorldContent({
         color="#000000"
       />
 
-      {/* Far Back Hall Architectural Wall & Dual-Pathway Doors ("JUGAR" left / "INICIO" right) */}
-      <mesh position={[0, 3.2, -57.2]}>
-        <boxGeometry args={[28, 8, 0.6]} />
-        <meshStandardMaterial color="#0A0A0D" roughness={0.7} metalness={0.25} />
-      </mesh>
-
+      {/* Two Freestanding Dual-Pathway Doors matching entrance obsidian architecture ("JUGAR" left / "INICIO" right) */}
       <EndPathwayDoor
         label="JUGAR"
-        position={[isMobile ? -1.04 : -2.25, 0, -56.6]}
-        scale={isMobile ? 0.56 : 0.86}
+        position={[isMobile ? -1.04 : -2.1, 0, -56.6]}
+        scale={isMobile ? 0.50 : 0.74}
         smoothProgressRef={smoothProgressRef}
         onActivate={onEnterJuego}
       />
       <EndPathwayDoor
         label="INICIO"
-        position={[isMobile ? 1.04 : 2.25, 0, -56.6]}
-        scale={isMobile ? 0.56 : 0.86}
+        position={[isMobile ? 1.04 : 2.1, 0, -56.6]}
+        scale={isMobile ? 0.50 : 0.74}
         smoothProgressRef={smoothProgressRef}
         onActivate={onReturnToStart}
       />
