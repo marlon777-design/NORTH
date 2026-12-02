@@ -15,9 +15,29 @@ import CatalogCloudTransition from './components/ui/CatalogCloudTransition'
 import JuegoView from './components/juego/JuegoView'
 
 const CART_STORAGE_KEY = 'north-cart-v2'
+const VIEW_STORAGE_KEY = 'north-active-view'
+
+type AppViewMode = 'inicio' | 'catalogo' | 'juego'
+
+function resolveInitialViewMode(): AppViewMode {
+  if (typeof window === 'undefined') return 'inicio'
+  const hash = window.location.hash.replace('#', '').toLowerCase()
+  if (hash === 'catalogo' || hash === 'juego' || hash === 'inicio') {
+    return hash
+  }
+  try {
+    const saved = sessionStorage.getItem(VIEW_STORAGE_KEY)
+    if (saved === 'catalogo' || saved === 'juego' || saved === 'inicio') {
+      return saved
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'inicio'
+}
 
 export default function App() {
-  const [viewMode, setViewMode] = useState<'inicio' | 'catalogo' | 'juego'>('inicio')
+  const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 860 : false,
   )
@@ -36,7 +56,41 @@ export default function App() {
     scrollY: 0,
   })
   const [portalTick, setPortalTick] = useState(0)
-  const [catalogCloudActive, setCatalogCloudActive] = useState(false)
+  const [overscrollTick, setOverscrollTick] = useState(0)
+  const [bootIntroActive, setBootIntroActive] = useState(true)
+  const [cloudTransition, setCloudTransition] = useState<'catalogo' | 'inicio' | null>(null)
+  const overscrollLockRef = useRef(false)
+  const overscrollTimerRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
+    }
+  }, [])
+
+  // Keep active section synchronized with URL hash & sessionStorage so reloads stay on the current view
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(VIEW_STORAGE_KEY, viewMode)
+    } catch {
+      // Ignore storage errors
+    }
+    const targetHash = `#${viewMode}`
+    if (window.location.hash !== targetHash) {
+      window.history.replaceState(null, '', targetHash)
+    }
+  }, [viewMode])
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = window.location.hash.replace('#', '').toLowerCase()
+      if (hash === 'inicio' || hash === 'catalogo' || hash === 'juego') {
+        setViewMode(hash)
+      }
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
 
   // Cart state
   const [cartOpen, setCartOpen] = useState(false)
@@ -149,15 +203,79 @@ export default function App() {
       })
     }
 
+    let wheelAccum = 0
+    let touchStartY: number | null = null
+
+    const triggerOverscrollToInicio = () => {
+      if (overscrollLockRef.current || modalProduct || bootIntroActive || cloudTransition) return
+      overscrollLockRef.current = true
+      setOverscrollTick((t) => t + 1)
+      if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
+      overscrollTimerRef.current = window.setTimeout(() => {
+        setCloudTransition('inicio')
+      }, 190)
+    }
+
+    const atEndOfHall = () => {
+      const maxScroll = Math.max(
+        document.documentElement.scrollHeight - window.innerHeight,
+        1,
+      )
+      return window.scrollY >= maxScroll - 8 && showroomProgressRef.current >= 0.95
+    }
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY <= 0) {
+        wheelAccum = 0
+        return
+      }
+      if (!atEndOfHall()) {
+        wheelAccum = 0
+        return
+      }
+      wheelAccum += e.deltaY
+      if (wheelAccum >= 32) {
+        wheelAccum = 0
+        triggerOverscrollToInicio()
+      }
+    }
+
+    const onTouchStart = (e: TouchEvent) => {
+      touchStartY = e.touches[0]?.clientY ?? null
+    }
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (touchStartY === null || !atEndOfHall()) return
+      const curY = e.touches[0]?.clientY ?? touchStartY
+      if (touchStartY - curY > 28) {
+        touchStartY = null
+        triggerOverscrollToInicio()
+      }
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') && atEndOfHall()) {
+        triggerOverscrollToInicio()
+      }
+    }
+
     update()
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', update, { passive: true })
+    window.addEventListener('wheel', onWheel, { passive: true })
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: true })
+    window.addEventListener('keydown', onKeyDown)
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId)
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', update)
+      window.removeEventListener('wheel', onWheel)
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('keydown', onKeyDown)
     }
-  }, [viewMode, modalProduct])
+  }, [viewMode, modalProduct, bootIntroActive, cloudTransition])
 
   // Open 360° modal while saving exact scroll & view position
   const handleInspectProduct = useCallback(
@@ -184,7 +302,9 @@ export default function App() {
   }, [])
 
   const handleGoInicio = useCallback(() => {
-    setCatalogCloudActive(false)
+    if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
+    overscrollLockRef.current = false
+    setCloudTransition(null)
     setModalProduct(null)
     setPinnedProduct(null)
     setHoveredProduct(null)
@@ -203,6 +323,16 @@ export default function App() {
     })
   }, [viewMode])
 
+  const handleResetInicioInstant = useCallback(() => {
+    showroomProgressRef.current = 0
+    setPinnedProduct(null)
+    setHoveredProduct(null)
+    setPastEntranceDoor(false)
+    setInTrioZone(false)
+    setPortalTick((t) => t + 1)
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [])
+
   const handleGoCatalogo = useCallback(() => {
     setModalProduct(null)
     setPinnedProduct(null)
@@ -215,7 +345,9 @@ export default function App() {
   }, [])
 
   const handleEnterJuego = useCallback(() => {
-    setCatalogCloudActive(false)
+    if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
+    overscrollLockRef.current = false
+    setCloudTransition(null)
     setModalProduct(null)
     setPinnedProduct(null)
     setHoveredProduct(null)
@@ -225,15 +357,18 @@ export default function App() {
   }, [])
 
   const handleStartCatalogCloud = useCallback(() => {
+    overscrollLockRef.current = true
     setModalProduct(null)
     setPinnedProduct(null)
     setHoveredProduct(null)
     document.body.style.cursor = 'auto'
-    setCatalogCloudActive(true)
+    setCloudTransition('catalogo')
   }, [])
 
   const handleCloudDone = useCallback(() => {
-    setCatalogCloudActive(false)
+    overscrollLockRef.current = false
+    setBootIntroActive(false)
+    setCloudTransition(null)
   }, [])
 
   const handleAddToCart = useCallback((product: GarmentProduct, size: GarmentSize) => {
@@ -297,6 +432,7 @@ export default function App() {
           <ShowroomZScene
             progressRef={showroomProgressRef}
             portalTick={portalTick}
+            overscrollTick={overscrollTick}
             activeProductId={pastEntranceDoor ? (activeShowroomProduct?.id ?? null) : null}
             trioCenterIndex={trioCenterIndex}
             isMobile={isMobile}
@@ -471,11 +607,19 @@ export default function App() {
         onGoCatalogo={handleGoCatalogo}
       />
 
-      {/* Fast Dark Obsidian Cloud + 3D NORTH Decelerating Spin -> Catalog */}
+      {/* Fast Dark Obsidian Cloud + 3D NORTH Decelerating Spin (default boot preloader & seamless transitions) */}
       <CatalogCloudTransition
-        active={catalogCloudActive}
+        active={bootIntroActive || Boolean(cloudTransition)}
         isMobile={isMobile}
-        onSwitchToCatalog={handleGoCatalogo}
+        immediateOpaque={bootIntroActive && !cloudTransition}
+        minHoldMs={bootIntroActive && !cloudTransition ? 1050 : 840}
+        onSwitchView={
+          cloudTransition === 'inicio'
+            ? handleResetInicioInstant
+            : cloudTransition === 'catalogo'
+              ? handleGoCatalogo
+              : undefined
+        }
         onDone={handleCloudDone}
       />
     </div>

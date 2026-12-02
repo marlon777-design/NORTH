@@ -1,10 +1,23 @@
-import { Canvas, useFrame } from '@react-three/fiber'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Center, Environment, useGLTF } from '@react-three/drei'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'meshoptimizer'
 
 useGLTF.preload('/models/north-logo.glb', false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
+
+function IntroCamSync({ isMobile }: { isMobile: boolean }) {
+  const { camera } = useThree()
+  useEffect(() => {
+    const startZ = isMobile ? 8.2 : 7.3
+    camera.position.set(0, 1.56, startZ)
+    camera.lookAt(0, 1.46, startZ - 6.5)
+    const persp = camera as THREE.PerspectiveCamera
+    persp.fov = isMobile ? 46 : 36
+    persp.updateProjectionMatrix()
+  }, [camera, isMobile])
+  return null
+}
 
 function FastDeceleratingLogo({ isMobile }: { isMobile: boolean }) {
   const gltf = useGLTF('/models/north-logo.glb', false, false, (l) => {
@@ -19,12 +32,12 @@ function FastDeceleratingLogo({ isMobile }: { isMobile: boolean }) {
     const front = gltf.scene.clone(true)
     const back = gltf.scene.clone(true)
     const mat = new THREE.MeshPhysicalMaterial({
-      color: '#C2C7D0',
-      metalness: 0.92,
-      roughness: 0.20,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.12,
-      envMapIntensity: 1.55,
+      color: '#B8BCC4',
+      metalness: 0.9,
+      roughness: 0.22,
+      clearcoat: 0.6,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.45,
     })
     for (const root of [front, back]) {
       root.traverse((child) => {
@@ -48,23 +61,23 @@ function FastDeceleratingLogo({ isMobile }: { isMobile: boolean }) {
     elapsedRef.current += dt
     const t = elapsedRef.current
 
-    // Whip around quickly for 1 full 360° turn, then brake rapidly into a calm slow drift
-    const spinProgress = Math.min(t / 0.84, 1)
+    // Give a brisk initial 360° spin then decelerate into calm alignment with HeroCenterLogo
+    const spinProgress = Math.min(t / 0.86, 1)
     const theta = Math.PI * 2 * (1 - Math.pow(1 - spinProgress, 3.6)) + t * 0.22
     groupRef.current.rotation.y = theta
-    groupRef.current.rotation.x = Math.sin(t * 2.2) * 0.04 * (1 - spinProgress)
+    groupRef.current.rotation.x = Math.sin(t * 2.0) * 0.04 * (1 - spinProgress)
 
     const isFront = Math.cos(theta) >= 0
     if (frontRef.current) frontRef.current.visible = isFront
     if (backRef.current) backRef.current.visible = !isFront
 
     const settle = 1 - Math.pow(1 - Math.min(t / 0.42, 1), 3)
-    const baseScale = isMobile ? 0.92 : 1.32
-    groupRef.current.scale.setScalar(baseScale * (0.76 + 0.24 * settle))
+    const baseScale = isMobile ? 0.72 : 1.08
+    groupRef.current.scale.setScalar(baseScale * (0.86 + 0.14 * settle))
   })
 
   return (
-    <group ref={groupRef}>
+    <group ref={groupRef} position={[0, 1.65, 2.3]}>
       <group ref={frontRef}>
         <Center>
           <primitive object={frontModel} />
@@ -82,56 +95,66 @@ function FastDeceleratingLogo({ isMobile }: { isMobile: boolean }) {
 interface CatalogCloudTransitionProps {
   active: boolean
   isMobile: boolean
-  onSwitchToCatalog: () => void
+  immediateOpaque?: boolean
+  minHoldMs?: number
+  onSwitchView?: () => void
   onDone: () => void
 }
 
 export default function CatalogCloudTransition({
   active,
   isMobile,
-  onSwitchToCatalog,
+  immediateOpaque = false,
+  minHoldMs = 840,
+  onSwitchView,
   onDone,
 }: CatalogCloudTransitionProps) {
-  const [stage, setStage] = useState<'enter' | 'hold' | 'dissolve'>('enter')
+  const [stage, setStage] = useState<'enter' | 'hold' | 'dissolve'>(
+    immediateOpaque ? 'hold' : 'enter',
+  )
 
   useEffect(() => {
     if (!active) return
-    setStage('enter')
+    setStage(immediateOpaque ? 'hold' : 'enter')
 
-    const tHold = window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => setStage('hold'))
-    })
+    let tHold = 0
+    if (!immediateOpaque) {
+      tHold = window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => setStage('hold'))
+      })
+    }
+
     const tSwitch = window.setTimeout(() => {
-      onSwitchToCatalog()
+      onSwitchView?.()
       setStage('dissolve')
-    }, 840)
+    }, minHoldMs)
     const tFinish = window.setTimeout(() => {
       onDone()
-    }, 1180)
+    }, minHoldMs + 340)
 
     return () => {
-      window.cancelAnimationFrame(tHold)
+      if (tHold) window.cancelAnimationFrame(tHold)
       window.clearTimeout(tSwitch)
       window.clearTimeout(tFinish)
     }
-  }, [active, onSwitchToCatalog, onDone])
+  }, [active, immediateOpaque, minHoldMs, onSwitchView, onDone])
 
   if (!active) return null
 
   const opacityClass =
-    stage === 'hold' ? 'opacity-100' : stage === 'dissolve' ? 'opacity-0 pointer-events-none' : 'opacity-0'
+    stage === 'hold' ? 'opacity-100' : 'opacity-0 pointer-events-none'
 
   return (
     <div
       aria-hidden="true"
       className={`fixed inset-0 z-50 overflow-hidden transition-opacity duration-300 ease-out ${opacityClass}`}
     >
-      {/* Layered dark obsidian smoke/cloud haze */}
+      {/* Layered dark obsidian smoke/cloud haze masking initial loading & seamless transitions */}
       <div
         className="absolute inset-0 backdrop-blur-md"
         style={{
           background:
-            'radial-gradient(ellipse 90% 80% at 50% 50%, rgba(16,16,22,0.94) 0%, rgba(8,8,10,0.97) 58%, rgba(5,5,7,0.99) 100%)',
+            'radial-gradient(ellipse 90% 80% at 50% 50%, rgba(14,14,20,0.96) 0%, rgba(8,8,10,0.985) 58%, rgba(5,5,7,1) 100%)',
         }}
       />
       <div
@@ -140,27 +163,29 @@ export default function CatalogCloudTransition({
         }`}
         style={{
           background:
-            'radial-gradient(circle 42% at 32% 45%, rgba(44,46,56,0.34), transparent 70%), radial-gradient(circle 46% at 68% 55%, rgba(36,38,48,0.36), transparent 72%), radial-gradient(circle 34% at 50% 50%, rgba(216,199,180,0.08), transparent 68%)',
+            'radial-gradient(circle 42% at 32% 45%, rgba(44,46,56,0.36), transparent 70%), radial-gradient(circle 46% at 68% 55%, rgba(36,38,48,0.38), transparent 72%), radial-gradient(circle 34% at 50% 50%, rgba(216,199,180,0.08), transparent 68%)',
           filter: 'blur(28px)',
         }}
       />
 
-      {/* Fast-spin -> slow-drift 3D NORTH logo suspended inside the dark cloud */}
+      {/* Exact Hero-aligned 3D NORTH logo spinning fast then slowing calmly */}
       <div className="relative z-10 h-full w-full pointer-events-none">
         <Canvas
           dpr={[1, 2]}
-          camera={{ position: [0, 0, 5.2], fov: 36, near: 0.1, far: 40 }}
+          camera={{ position: [0, 1.56, isMobile ? 8.2 : 7.3], fov: isMobile ? 46 : 36, near: 0.1, far: 40 }}
           gl={{
             alpha: true,
             antialias: true,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.05,
+            toneMappingExposure: 1.0,
           }}
         >
-          <Environment preset="studio" environmentIntensity={0.48} />
-          <ambientLight intensity={0.35} color="#F4F5F7" />
-          <spotLight position={[0, 4.5, 4.5]} intensity={32} angle={0.55} penumbra={0.9} color="#FFFFFF" />
-          <directionalLight position={[-3, 2, 3]} intensity={0.8} color="#DCE4F2" />
+          <IntroCamSync isMobile={isMobile} />
+          <Environment preset="studio" environmentIntensity={0.42} />
+          <ambientLight intensity={0.32} color="#F4F5F7" />
+          <spotLight position={[0, 5.6, 3.2]} intensity={32} angle={0.48} penumbra={0.92} color="#FFFFFF" />
+          <directionalLight position={[4, 7, 5]} intensity={0.55} color="#FFFFFF" />
+          <directionalLight position={[-4, 6, 5]} intensity={0.4} color="#E6ECF5" />
           <Suspense fallback={null}>
             <FastDeceleratingLogo isMobile={isMobile} />
           </Suspense>

@@ -77,7 +77,7 @@ body::-webkit-scrollbar {
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: none;
   }
 }
 
@@ -91,7 +91,7 @@ body::-webkit-scrollbar {
 }
 
 .animate-catalog-enter {
-  animation: catalogCardEnter 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: catalogCardEnter 0.62s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .animate-catalog-float {

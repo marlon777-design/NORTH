@@ -51,6 +51,7 @@ function getLinearGlowTexture(): THREE.CanvasTexture | null {
 interface ShowroomZSceneProps {
   progressRef: MutableRefObject<number>
   portalTick?: number
+  overscrollTick?: number
   activeProductId: string | null
   trioCenterIndex: number
   isMobile: boolean
@@ -686,6 +687,7 @@ function ChoreographyRig({
   smoothProgressRef,
   isMobile,
   portalTick = 0,
+  overscrollTick = 0,
   loopCommandRef,
   loopActiveRef,
   onEnterJuego,
@@ -694,7 +696,8 @@ function ChoreographyRig({
   smoothProgressRef: MutableRefObject<number>
   isMobile: boolean
   portalTick?: number
-  loopCommandRef: MutableRefObject<'catalogo' | 'juego' | null>
+  overscrollTick?: number
+  loopCommandRef: MutableRefObject<'catalogo' | 'juego' | 'overscroll' | null>
   loopActiveRef: MutableRefObject<boolean>
   onEnterJuego: () => void
 }) {
@@ -706,7 +709,7 @@ function ChoreographyRig({
   const startZOrigin = isMobile ? 8.2 : 7.3
 
   const animRef = useRef({
-    mode: 'idle' as 'idle' | 'catalogo' | 'juego',
+    mode: 'idle' as 'idle' | 'catalogo' | 'juego' | 'overscroll',
     t: 0,
     startX: 0,
     startY: 1.56,
@@ -714,6 +717,12 @@ function ChoreographyRig({
     startLookX: 0,
     startLookY: 1.94,
   })
+
+  useEffect(() => {
+    if (overscrollTick > 0 && animRef.current.mode === 'idle') {
+      loopCommandRef.current = 'overscroll'
+    }
+  }, [overscrollTick, loopCommandRef])
 
   useEffect(() => {
     if (portalTick > 0) {
@@ -740,7 +749,7 @@ function ChoreographyRig({
     const px = isMobile ? 0 : state.pointer.x * 0.2
     const py = isMobile ? 0 : state.pointer.y * 0.09
 
-    // Check if either exit door triggered an entry motion
+    // Check if either exit door or end-scroll overscroll triggered a pull-through motion
     if (loopCommandRef.current && animRef.current.mode === 'idle') {
       const cmd = loopCommandRef.current
       loopCommandRef.current = null
@@ -756,6 +765,21 @@ function ChoreographyRig({
         startLookX: px * 0.35,
         startLookY: THREE.MathUtils.lerp(1.46, 1.94, endLift),
       }
+    }
+
+    if (animRef.current.mode === 'overscroll') {
+      // Pull the camera straight forward right BETWEEN the two end doors ("por medio de las puertas")
+      animRef.current.t = Math.min(1, animRef.current.t + dt / 0.72)
+      const t = animRef.current.t
+      const e = t * t * (3 - 2 * t)
+      const camX = THREE.MathUtils.lerp(animRef.current.startX, 0, THREE.MathUtils.smoothstep(t, 0, 0.45))
+      const camZ = THREE.MathUtils.lerp(animRef.current.startZ, -66.5, e)
+      const lookX = THREE.MathUtils.lerp(animRef.current.startLookX, 0, THREE.MathUtils.smoothstep(t, 0, 0.4))
+      const lookY = THREE.MathUtils.lerp(animRef.current.startLookY, 1.56, e)
+
+      camera.position.set(camX, 1.56, camZ)
+      camera.lookAt(lookX, lookY, camZ - 6.5)
+      return
     }
 
     if (animRef.current.mode === 'catalogo') {
@@ -843,6 +867,7 @@ function ChoreographyRig({
 function ShowroomWorldContent({
   progressRef,
   portalTick = 0,
+  overscrollTick = 0,
   activeProductId,
   trioCenterIndex,
   isMobile,
@@ -853,7 +878,7 @@ function ShowroomWorldContent({
   onEnterCatalogo,
 }: ShowroomZSceneProps) {
   const smoothProgressRef = useRef(0)
-  const loopCommandRef = useRef<'catalogo' | 'juego' | null>(null)
+  const loopCommandRef = useRef<'catalogo' | 'juego' | 'overscroll' | null>(null)
   const loopActiveRef = useRef(false)
   const leftProduct = GARMENTS[(trioCenterIndex - 1 + GARMENTS.length) % GARMENTS.length]
   const centerProduct = GARMENTS[trioCenterIndex % GARMENTS.length]
@@ -870,6 +895,7 @@ function ShowroomWorldContent({
         smoothProgressRef={smoothProgressRef}
         isMobile={isMobile}
         portalTick={portalTick}
+        overscrollTick={overscrollTick}
         loopCommandRef={loopCommandRef}
         loopActiveRef={loopActiveRef}
         onEnterJuego={onEnterJuego}

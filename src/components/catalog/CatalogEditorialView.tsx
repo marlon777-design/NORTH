@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import {
   GARMENTS,
   formatCOP,
@@ -12,6 +12,8 @@ interface CatalogEditorialViewProps {
   onAddToCart: (product: GarmentProduct, size: GarmentSize) => void
 }
 
+const CATALOG_STATE_KEY = 'north-catalog-state'
+
 const CATEGORIES: GarmentCategory[] = [
   'Todas',
   'Camisas',
@@ -23,6 +25,23 @@ const CATEGORIES: GarmentCategory[] = [
 ]
 
 const ITEMS_PER_PAGE = 6
+
+function loadSavedCatalogState(): { category: GarmentCategory; page: number } {
+  if (typeof window === 'undefined') return { category: 'Todas', page: 1 }
+  try {
+    const raw = sessionStorage.getItem(CATALOG_STATE_KEY)
+    if (!raw) return { category: 'Todas', page: 1 }
+    const parsed = JSON.parse(raw) as { category?: GarmentCategory; page?: number }
+    const validCat = CATEGORIES.includes(parsed.category as GarmentCategory)
+      ? (parsed.category as GarmentCategory)
+      : 'Todas'
+    const validPage =
+      typeof parsed.page === 'number' && parsed.page >= 1 ? Math.floor(parsed.page) : 1
+    return { category: validCat, page: validPage }
+  } catch {
+    return { category: 'Todas', page: 1 }
+  }
+}
 
 function EditorialGarmentBlock({
   product,
@@ -37,9 +56,58 @@ function EditorialGarmentBlock({
 }) {
   const [size, setSize] = useState<GarmentSize>('M')
   const [added, setAdded] = useState(false)
+  const [revealed, setRevealed] = useState(false)
   const [tilt, setTilt] = useState({ rx: 0, ry: 0, px: 50, py: 50, hover: false })
+  const articleRef = useRef<HTMLElement>(null)
+  const parallaxRef = useRef<HTMLDivElement>(null)
 
   const even = index % 2 === 0
+
+  // Scroll-triggered reveal & continuous 2D scroll-linked parallax/sway (zero WebGL / zero setState per frame)
+  useEffect(() => {
+    const el = articleRef.current
+    if (!el) return
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            setRevealed(true)
+          }
+        }
+      },
+      { threshold: 0.08 },
+    )
+    io.observe(el)
+
+    let rafId = 0
+    const syncScrollMotion = () => {
+      rafId = 0
+      const box = parallaxRef.current
+      if (!box || window.innerHeight <= 0) return
+      const rect = box.getBoundingClientRect()
+      const center = rect.top + rect.height * 0.5
+      const norm = Math.max(-1, Math.min(1, (window.innerHeight * 0.5 - center) / (window.innerHeight * 0.75)))
+      const shiftY = (norm * -18).toFixed(2)
+      const zoom = (1 + (1 - Math.abs(norm)) * 0.055).toFixed(4)
+      box.style.transform = `translate3d(0, ${shiftY}px, 0) scale(${zoom})`
+    }
+
+    const onScroll = () => {
+      if (rafId) return
+      rafId = window.requestAnimationFrame(syncScrollMotion)
+    }
+
+    syncScrollMotion()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll, { passive: true })
+    return () => {
+      io.disconnect()
+      if (rafId) window.cancelAnimationFrame(rafId)
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [even])
 
   const handleMove = (e: MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -47,11 +115,15 @@ function EditorialGarmentBlock({
     const ny = (e.clientY - rect.top) / rect.height
     setTilt({
       rx: -(ny - 0.5) * 9,
-      ry: (nx - 0.5) * 12,
+      ry: (nx - 0.5) * 11,
       px: nx * 100,
       py: ny * 100,
       hover: true,
     })
+  }
+
+  const handleLeave = () => {
+    setTilt((prev) => ({ ...prev, rx: 0, ry: 0, hover: false }))
   }
 
   const handleAdd = () => {
@@ -62,21 +134,26 @@ function EditorialGarmentBlock({
 
   return (
     <article
-      style={{ animationDelay: `${index * 75}ms` }}
-      className="animate-catalog-enter mx-auto max-w-6xl py-10 sm:py-14 border-b border-white/[0.06] last:border-b-0"
+      ref={articleRef}
+      style={{
+        transitionDelay: `${Math.min(index * 65, 260)}ms`,
+      }}
+      className={`mx-auto max-w-6xl py-10 sm:py-14 border-b border-white/[0.06] last:border-b-0 transition-all duration-700 ease-out ${
+        revealed ? 'opacity-100 translate-y-0 scale-100' : 'opacity-0 translate-y-8 scale-[0.975]'
+      }`}
     >
       <div
         className={`grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-12 items-center ${
           even ? '' : 'lg:[&>*:first-child]:order-2'
         }`}
       >
-        {/* Garment Card: Warm Cafecito Backdrop + Cursor 3D Parallax + Ambient Levitation */}
+        {/* Garment Card: Warm Cafecito Backdrop + Scroll-Reactive Parallax + Cursor Perspective Tilt */}
         <div className="lg:col-span-6">
           <div className="group overflow-hidden rounded-2xl border border-[#B39B82]/50 hover:border-[#D8C7B4]/90 shadow-[0_24px_60px_rgba(0,0,0,0.48)] hover:shadow-[0_28px_72px_rgba(197,175,151,0.18)] transition-all duration-500">
             <div
               onClick={onInspect}
               onMouseMove={handleMove}
-              onMouseLeave={() => setTilt({ rx: 0, ry: 0, px: 50, py: 50, hover: false })}
+              onMouseLeave={handleLeave}
               style={{
                 background:
                   'radial-gradient(ellipse 75% 70% at 50% 44%, #DFD0BE 0%, #D8C7B4 55%, #C9B49C 100%)',
@@ -87,8 +164,8 @@ function EditorialGarmentBlock({
               <div
                 aria-hidden="true"
                 style={{
-                  opacity: tilt.hover ? 0.55 : 0,
-                  background: `radial-gradient(circle 220px at ${tilt.px}% ${tilt.py}%, rgba(255,255,255,0.42), transparent 72%)`,
+                  opacity: tilt.hover ? 0.52 : 0,
+                  background: `radial-gradient(circle 220px at ${tilt.px}% ${tilt.py}%, rgba(255,255,255,0.44), transparent 72%)`,
                 }}
                 className="pointer-events-none absolute inset-0 transition-opacity duration-300"
               />
@@ -100,28 +177,37 @@ function EditorialGarmentBlock({
                 }`}
               />
 
-              {/* Continuous ambient floating motion wrapper */}
+              {/* Scroll-driven animated artwork wrapper + smooth hover perspective tilt */}
               <div
-                style={{ animationDelay: `${(index % 3) * 0.65}s` }}
-                className="h-full w-full animate-catalog-float"
+                ref={parallaxRef}
+                className="h-full w-full will-change-transform transition-transform duration-150 ease-out"
               >
-                <img
-                  src={product.thumb}
-                  alt={product.name}
-                  loading="lazy"
-                  style={{
-                    transform: tilt.hover
-                      ? `perspective(950px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(1.06)`
-                      : 'perspective(950px) rotateX(0deg) rotateY(0deg) scale(1)',
-                  }}
-                  className="h-full w-full object-contain p-3 transition-transform duration-300 ease-out"
-                />
+                <div
+                  style={{ animationDelay: `${(index % 3) * 0.65}s` }}
+                  className="h-full w-full animate-catalog-float"
+                >
+                  <img
+                    src={product.thumb}
+                    alt={product.name}
+                    loading="lazy"
+                    style={{
+                      WebkitMaskImage:
+                        'radial-gradient(closest-side at 50% 48%, #000 54%, transparent 92%)',
+                      maskImage:
+                        'radial-gradient(closest-side at 50% 48%, #000 54%, transparent 92%)',
+                      transform: tilt.hover
+                        ? `perspective(950px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(1.06)`
+                        : 'perspective(950px) rotateX(0deg) rotateY(0deg) scale(1)',
+                    }}
+                    className="h-full w-full object-contain transition-transform duration-300 ease-out"
+                  />
+                </div>
               </div>
 
-              <span className="pointer-events-none absolute top-3.5 left-3.5 glass-light rounded-full px-3 py-1 text-[9.5px] font-mono tracking-[0.16em] uppercase text-[#1A1714] transition-transform duration-300 group-hover:translate-x-0.5">
+              <span className="pointer-events-none absolute top-3.5 left-3.5 z-10 glass-light rounded-full px-3 py-1 text-[9.5px] font-mono tracking-[0.16em] uppercase text-[#1A1714] transition-transform duration-300 group-hover:translate-x-0.5">
                 {product.gsm}
               </span>
-              <span className="pointer-events-none absolute top-3.5 right-3.5 glass-light rounded-full px-3 py-1 text-[9.5px] font-mono tracking-[0.16em] uppercase text-[#1A1714] transition-transform duration-300 group-hover:-translate-x-0.5">
+              <span className="pointer-events-none absolute top-3.5 right-3.5 z-10 glass-light rounded-full px-3 py-1 text-[9.5px] font-mono tracking-[0.16em] uppercase text-[#1A1714] transition-transform duration-300 group-hover:-translate-x-0.5">
                 Vista 360° ↗
               </span>
             </div>
@@ -242,9 +328,17 @@ export default function CatalogEditorialView({
   onInspectProduct,
   onAddToCart,
 }: CatalogEditorialViewProps) {
-  const [category, setCategory] = useState<GarmentCategory>('Todas')
-  const [page, setPage] = useState(1)
-  const topAnchorRef = useRef<HTMLDivElement | null>(null)
+  const initialState = loadSavedCatalogState()
+  const [category, setCategory] = useState<GarmentCategory>(initialState.category)
+  const [page, setPage] = useState(initialState.page)
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(CATALOG_STATE_KEY, JSON.stringify({ category, page }))
+    } catch {
+      // Ignore storage write errors
+    }
+  }, [category, page])
 
   const items =
     category === 'Todas'
@@ -271,7 +365,6 @@ export default function CatalogEditorialView({
 
   return (
     <main
-      ref={topAnchorRef}
       className="min-h-screen pt-24 sm:pt-28 pb-24 px-4 sm:px-8 md:px-12"
       style={{
         background:
@@ -307,7 +400,7 @@ export default function CatalogEditorialView({
           </div>
         </div>
 
-        {/* Paginated, animated editorial garment feed */}
+        {/* Paginated, animated scroll editorial garment feed */}
         <div key={`${category}-${currentPage}`}>
           {visibleItems.map((product, idx) => (
             <EditorialGarmentBlock
