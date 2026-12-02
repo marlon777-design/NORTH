@@ -12,6 +12,7 @@ import GarmentViewerModal from './components/catalog/GarmentViewerModal'
 import Navbar from './components/ui/Navbar'
 import CartDrawer from './components/ui/CartDrawer'
 import CatalogCloudTransition from './components/ui/CatalogCloudTransition'
+import JuegoView from './components/juego/JuegoView'
 
 const CART_STORAGE_KEY = 'north-cart-v2'
 
@@ -183,6 +184,7 @@ export default function App() {
   }, [])
 
   const handleGoInicio = useCallback(() => {
+    setCatalogCloudActive(false)
     setModalProduct(null)
     setPinnedProduct(null)
     setHoveredProduct(null)
@@ -213,6 +215,7 @@ export default function App() {
   }, [])
 
   const handleEnterJuego = useCallback(() => {
+    setCatalogCloudActive(false)
     setModalProduct(null)
     setPinnedProduct(null)
     setHoveredProduct(null)
@@ -280,10 +283,11 @@ export default function App() {
     <div className="relative bg-obsidian text-white">
       {/* Static plain NORTH logo + Frosted glass Navbar + Cart */}
       <Navbar
-        viewMode={viewMode === 'catalogo' ? 'catalogo' : 'inicio'}
+        viewMode={viewMode}
         cartCount={cartCount}
         onGoInicio={handleGoInicio}
         onGoCatalogo={handleGoCatalogo}
+        onGoJuego={handleEnterJuego}
         onOpenCart={() => setCartOpen(true)}
       />
 
@@ -441,25 +445,10 @@ export default function App() {
           onAddToCart={handleAddToCart}
         />
       ) : (
-        <main className="min-h-screen bg-[#08080A] text-white flex flex-col items-center justify-center px-6 text-center select-none">
-          <div className="glass-dark max-w-md w-full rounded-3xl p-8 border border-white/15">
-            <p className="text-[10px] font-mono tracking-[0.28em] uppercase text-[#D8C7B4]">
-              PUERTA JUGAR · ACCESO ACTIVO
-            </p>
-            <h1 className="mt-3 font-display text-3xl sm:text-4xl tracking-wide text-white">
-              Atraco Nocturno en NORTH
-            </h1>
-            <p className="mt-3 text-sm text-zinc-300 leading-relaxed">
-              Has cruzado la puerta JUGAR. La arena jugable 3D completa se habilitará en la Fase 7.
-            </p>
-            <button
-              onClick={handleGoInicio}
-              className="mt-6 px-6 py-2.5 rounded-full bg-[#D8C7B4] text-[#1A1714] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#C5AF97] transition-colors cursor-pointer"
-            >
-              Volver al inicio
-            </button>
-          </div>
-        </main>
+        <JuegoView
+          onGoInicio={handleGoInicio}
+          onGoCatalogo={handleGoCatalogo}
+        />
       )}
 
       {/* 360° Garment Inspector Modal (with exact scroll/view restore on X) */}

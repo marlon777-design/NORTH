@@ -1,8 +1,11 @@
+export type NavViewMode = 'inicio' | 'catalogo' | 'juego'
+
 interface NavbarProps {
-  viewMode: 'inicio' | 'catalogo'
+  viewMode: NavViewMode
   cartCount: number
   onGoInicio: () => void
   onGoCatalogo: () => void
+  onGoJuego: () => void
   onOpenCart: () => void
 }
 
@@ -11,11 +14,18 @@ export default function Navbar({
   cartCount,
   onGoInicio,
   onGoCatalogo,
+  onGoJuego,
   onOpenCart,
 }: NavbarProps) {
+  const navItems: { mode: NavViewMode; label: string; onClick: () => void }[] = [
+    { mode: 'inicio', label: 'Inicio', onClick: onGoInicio },
+    { mode: 'catalogo', label: 'Catálogo', onClick: onGoCatalogo },
+    { mode: 'juego', label: 'Juego', onClick: onGoJuego },
+  ]
+
   return (
     <header className="fixed top-0 inset-x-0 z-40 pointer-events-none select-none">
-      <div className="mx-auto flex items-center justify-between gap-2 px-4 sm:px-8 md:px-12 py-3.5 sm:py-5">
+      <div className="mx-auto flex items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-8 md:px-12 py-3 sm:py-5">
         {/* Static plain NORTH wordmark — NO button, NO box, NO rotation */}
         <a
           href="#inicio"
@@ -23,7 +33,7 @@ export default function Navbar({
             e.preventDefault()
             onGoInicio()
           }}
-          className="pointer-events-auto font-display text-lg sm:text-2xl font-semibold tracking-[0.26em] text-white/95 hover:text-[#D8C7B4] transition-colors cursor-pointer drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]"
+          className="pointer-events-auto font-display text-sm sm:text-2xl font-semibold tracking-[0.18em] sm:tracking-[0.26em] text-white/95 hover:text-[#D8C7B4] transition-colors cursor-pointer drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]"
         >
           NORTH
         </a>
@@ -33,33 +43,31 @@ export default function Navbar({
           aria-label="Navegación principal"
           className="pointer-events-auto glass-dark rounded-full p-0.5 sm:p-1 flex items-center gap-0.5 sm:gap-1"
         >
-          <button
-            onClick={onGoInicio}
-            className={`px-3 sm:px-5 py-1.5 rounded-full text-[9.5px] sm:text-[11px] tracking-[0.14em] sm:tracking-[0.18em] uppercase transition-all cursor-pointer ${
-              viewMode === 'inicio'
-                ? 'bg-white/24 text-white border border-white/30 backdrop-blur-md shadow-sm'
-                : 'text-white/70 hover:text-white'
-            }`}
-          >
-            Inicio
-          </button>
-          <button
-            onClick={onGoCatalogo}
-            className={`px-3 sm:px-5 py-1.5 rounded-full text-[9.5px] sm:text-[11px] tracking-[0.14em] sm:tracking-[0.18em] uppercase transition-all cursor-pointer ${
-              viewMode === 'catalogo'
-                ? 'bg-white/24 text-white border border-white/30 backdrop-blur-md shadow-sm'
-                : 'text-white/70 hover:text-white'
-            }`}
-          >
-            Catálogo
-          </button>
+          {navItems.map((item) => {
+            const active = viewMode === item.mode
+            return (
+              <button
+                key={item.mode}
+                type="button"
+                aria-current={active ? 'page' : undefined}
+                onClick={item.onClick}
+                className={`px-2 sm:px-5 py-1 sm:py-1.5 rounded-full text-[8.5px] sm:text-[11px] tracking-[0.08em] sm:tracking-[0.18em] uppercase transition-all cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-white/24 text-white border border-white/30 backdrop-blur-md shadow-sm'
+                    : 'text-white/70 hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
         </nav>
 
         {/* Floating frosted glass Cart button */}
         <button
           onClick={onOpenCart}
           aria-label="Abrir carrito de compras"
-          className="pointer-events-auto glass-dark rounded-full px-3 sm:px-4 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2 text-white/90 hover:border-white/35 hover:text-white transition-all cursor-pointer flex-shrink-0"
+          className="pointer-events-auto glass-dark rounded-full px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2 text-white/90 hover:border-white/35 hover:text-white transition-all cursor-pointer flex-shrink-0"
         >
           <svg
             width="15"
