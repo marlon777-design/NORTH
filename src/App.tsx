@@ -15,7 +15,7 @@ import CartDrawer from './components/ui/CartDrawer'
 const CART_STORAGE_KEY = 'north-cart-v2'
 
 export default function App() {
-  const [viewMode, setViewMode] = useState<'inicio' | 'catalogo'>('inicio')
+  const [viewMode, setViewMode] = useState<'inicio' | 'catalogo' | 'juego'>('inicio')
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 860 : false,
   )
@@ -113,8 +113,8 @@ export default function App() {
         introTextRef.current.style.visibility = op < 0.02 ? 'hidden' : 'visible'
       }
 
-      // Show trio carousel arrows once inside the final 3-garment centerpiece zone
-      setInTrioZone(p >= 0.72)
+      // Show trio carousel arrows inside the 3-garment centerpiece zone before approaching the final two doors
+      setInTrioZone(p >= 0.72 && p < 0.92)
 
       // Clear any hovered/pinned showroom state and reset cursor while outside the entrance doors
       const unlocked = p >= DOOR_PASS_THRESHOLD
@@ -159,7 +159,7 @@ export default function App() {
   const handleInspectProduct = useCallback(
     (product: GarmentProduct) => {
       savedScrollRef.current = {
-        mode: viewMode,
+        mode: viewMode === 'catalogo' ? 'catalogo' : 'inicio',
         scrollY: window.scrollY,
       }
       setModalProduct(product)
@@ -199,6 +199,22 @@ export default function App() {
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0, behavior: 'auto' })
     })
+  }, [])
+
+  const handleEnterJuego = useCallback(() => {
+    setModalProduct(null)
+    setPinnedProduct(null)
+    setHoveredProduct(null)
+    document.body.style.cursor = 'auto'
+    setViewMode('juego')
+    window.scrollTo({ top: 0, behavior: 'auto' })
+  }, [])
+
+  const handleReturnToStart = useCallback(() => {
+    setPinnedProduct(null)
+    setHoveredProduct(null)
+    document.body.style.cursor = 'auto'
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
   const handleAddToCart = useCallback((product: GarmentProduct, size: GarmentSize) => {
@@ -248,7 +264,7 @@ export default function App() {
     <div className="relative bg-obsidian text-white">
       {/* Static plain NORTH logo + Frosted glass Navbar + Cart */}
       <Navbar
-        viewMode={viewMode}
+        viewMode={viewMode === 'catalogo' ? 'catalogo' : 'inicio'}
         cartCount={cartCount}
         onGoInicio={handleGoInicio}
         onGoCatalogo={handleGoCatalogo}
@@ -257,7 +273,7 @@ export default function App() {
 
       {viewMode === 'inicio' ? (
         <>
-          {/* 3D Z-Axis Showroom: Entry Doors -> Side Garments -> 3-Piece Trio -> Exit Door Loop */}
+          {/* 3D Z-Axis Showroom: Entry Doors -> Side Garments -> 3-Piece Trio -> Dual Exit Doors */}
           <ShowroomZScene
             progressRef={showroomProgressRef}
             activeProductId={pastEntranceDoor ? (activeShowroomProduct?.id ?? null) : null}
@@ -273,6 +289,8 @@ export default function App() {
               setPinnedProduct(p)
               setQuickAdded(false)
             }}
+            onEnterJuego={handleEnterJuego}
+            onReturnToStart={handleReturnToStart}
           />
 
           {/* Initial dark vault prompt (kept identical to original design) */}
@@ -400,11 +418,31 @@ export default function App() {
             <div className="h-[520vh]" />
           </main>
         </>
-      ) : (
+      ) : viewMode === 'catalogo' ? (
         <CatalogEditorialView
           onInspectProduct={handleInspectProduct}
           onAddToCart={handleAddToCart}
         />
+      ) : (
+        <main className="min-h-screen bg-[#08080A] text-white flex flex-col items-center justify-center px-6 text-center select-none">
+          <div className="glass-dark max-w-md w-full rounded-3xl p-8 border border-white/15">
+            <p className="text-[10px] font-mono tracking-[0.28em] uppercase text-[#D8C7B4]">
+              PUERTA JUGAR · ACCESO ACTIVO
+            </p>
+            <h1 className="mt-3 font-display text-3xl sm:text-4xl tracking-wide text-white">
+              Atraco Nocturno en NORTH
+            </h1>
+            <p className="mt-3 text-sm text-zinc-300 leading-relaxed">
+              Has cruzado la puerta JUGAR. La arena jugable 3D completa se habilitará en la Fase 7.
+            </p>
+            <button
+              onClick={handleGoInicio}
+              className="mt-6 px-6 py-2.5 rounded-full bg-[#D8C7B4] text-[#1A1714] text-xs font-semibold tracking-[0.18em] uppercase hover:bg-[#C5AF97] transition-colors cursor-pointer"
+            >
+              Volver al inicio
+            </button>
+          </div>
+        </main>
       )}
 
       {/* 360° Garment Inspector Modal (with exact scroll/view restore on X) */}
