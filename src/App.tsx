@@ -57,14 +57,39 @@ export default function App() {
   })
   const [portalTick, setPortalTick] = useState(0)
   const [overscrollTick, setOverscrollTick] = useState(0)
-  const [bootIntroActive, setBootIntroActive] = useState(true)
+  const [bootHaze, setBootHaze] = useState<'wait' | 'fade' | 'done'>(() =>
+    resolveInitialViewMode() === 'inicio' ? 'wait' : 'done',
+  )
   const [cloudTransition, setCloudTransition] = useState<'catalogo' | 'inicio' | null>(null)
   const overscrollLockRef = useRef(false)
   const overscrollTimerRef = useRef<number | null>(null)
+  const bootSafetyRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (bootHaze !== 'wait') return
+    bootSafetyRef.current = window.setTimeout(() => {
+      setBootHaze('fade')
+      const doneId = window.setTimeout(() => setBootHaze('done'), 460)
+      overscrollTimerRef.current = doneId
+    }, 850)
+    return () => {
+      if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
+    }
+  }, [bootHaze])
+
+  const handleHeroLogoReady = useCallback(() => {
+    setBootHaze((prev) => {
+      if (prev !== 'wait') return prev
+      if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
+      window.setTimeout(() => setBootHaze('done'), 460)
+      return 'fade'
+    })
+  }, [])
 
   useEffect(() => {
     return () => {
       if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
+      if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
     }
   }, [])
 
@@ -207,7 +232,7 @@ export default function App() {
     let touchStartY: number | null = null
 
     const triggerOverscrollToInicio = () => {
-      if (overscrollLockRef.current || modalProduct || bootIntroActive || cloudTransition) return
+      if (overscrollLockRef.current || modalProduct || bootHaze === 'wait' || cloudTransition) return
       overscrollLockRef.current = true
       setOverscrollTick((t) => t + 1)
       if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
@@ -275,7 +300,7 @@ export default function App() {
       window.removeEventListener('touchmove', onTouchMove)
       window.removeEventListener('keydown', onKeyDown)
     }
-  }, [viewMode, modalProduct, bootIntroActive, cloudTransition])
+  }, [viewMode, modalProduct, bootHaze, cloudTransition])
 
   // Open 360° modal while saving exact scroll & view position
   const handleInspectProduct = useCallback(
@@ -367,7 +392,6 @@ export default function App() {
 
   const handleCloudDone = useCallback(() => {
     overscrollLockRef.current = false
-    setBootIntroActive(false)
     setCloudTransition(null)
   }, [])
 
@@ -448,6 +472,7 @@ export default function App() {
             }}
             onEnterJuego={handleEnterJuego}
             onEnterCatalogo={handleStartCatalogCloud}
+            onLogoReady={handleHeroLogoReady}
           />
 
           {/* Initial dark vault prompt (kept identical to original design) */}
@@ -607,18 +632,26 @@ export default function App() {
         onGoCatalogo={handleGoCatalogo}
       />
 
-      {/* Fast Dark Obsidian Cloud + 3D NORTH Decelerating Spin (default boot preloader & seamless transitions) */}
+      {/* Lightweight Obsidian Boot Veil (single-canvas fast-to-slow Hero NORTH entry) */}
+      {bootHaze !== 'done' && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none fixed inset-0 z-30 transition-opacity duration-500 ease-out ${
+            bootHaze === 'wait' ? 'opacity-100' : 'opacity-0'
+          }`}
+          style={{
+            background:
+              'radial-gradient(ellipse 85% 75% at 50% 45%, rgba(16,16,22,0.88) 0%, rgba(8,8,10,0.97) 58%, rgba(6,6,8,1) 100%)',
+          }}
+        />
+      )}
+
+      {/* Fast Dark Obsidian Cloud + 3D NORTH Decelerating Spin (end-door / overscroll transitions) */}
       <CatalogCloudTransition
-        active={bootIntroActive || Boolean(cloudTransition)}
+        active={Boolean(cloudTransition)}
         isMobile={isMobile}
-        immediateOpaque={bootIntroActive && !cloudTransition}
-        minHoldMs={bootIntroActive && !cloudTransition ? 1050 : 840}
         onSwitchView={
-          cloudTransition === 'inicio'
-            ? handleResetInicioInstant
-            : cloudTransition === 'catalogo'
-              ? handleGoCatalogo
-              : undefined
+          cloudTransition === 'inicio' ? handleResetInicioInstant : handleGoCatalogo
         }
         onDone={handleCloudDone}
       />

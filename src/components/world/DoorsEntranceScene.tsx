@@ -11,11 +11,8 @@ import * as THREE from 'three'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { GARMENTS, type GarmentProduct } from '../../data/northCatalog'
 
-// Preload logo + all 30 garments
+// Preload hero NORTH logo immediately; defer 30 garment GLBs cleanly after first paint
 useGLTF.preload('/models/north-logo.glb', false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
-GARMENTS.forEach((g) => {
-  useGLTF.preload(g.model, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
-})
 
 export const DOOR_PASS_THRESHOLD = 0.18
 
@@ -60,6 +57,7 @@ interface ShowroomZSceneProps {
   onSelectProduct: (product: GarmentProduct) => void
   onEnterJuego: () => void
   onEnterCatalogo: () => void
+  onLogoReady?: () => void
 }
 
 function createNeonSignTexture(label: string): THREE.CanvasTexture | null {
@@ -313,9 +311,11 @@ const SIDE_SLOTS: { garmentIdx: number; side: -1 | 1; z: number }[] = [
 function HeroCenterLogo({
   smoothProgressRef,
   isMobile,
+  onLogoReady,
 }: {
   smoothProgressRef: MutableRefObject<number>
   isMobile: boolean
+  onLogoReady?: () => void
 }) {
   const gltf = useGLTF('/models/north-logo.glb', false, false, (l) => {
     l.setMeshoptDecoder(MeshoptDecoder)
@@ -323,6 +323,7 @@ function HeroCenterLogo({
   const groupRef = useRef<THREE.Group>(null)
   const frontRef = useRef<THREE.Group>(null)
   const backRef = useRef<THREE.Group>(null)
+  const bootElapsedRef = useRef(0)
 
   const { frontModel, backModel, disposeMaterial } = useMemo(() => {
     const front = gltf.scene.clone(true)
@@ -349,23 +350,34 @@ function HeroCenterLogo({
     }
   }, [gltf.scene])
 
-  useEffect(() => disposeMaterial, [disposeMaterial])
+  useEffect(() => {
+    onLogoReady?.()
+    return disposeMaterial
+  }, [onLogoReady, disposeMaterial])
 
-  useFrame((state) => {
+  useFrame((state, rawDt) => {
     if (!groupRef.current) return
+    const dt = Math.min(rawDt, 0.033)
     const p = smoothProgressRef.current
+    bootElapsedRef.current += dt
 
-    groupRef.current.rotation.y = state.clock.elapsedTime * 0.45
+    // Seamless fast whip spin on first load decelerating smoothly into steady ambient rotation
+    const bootU = Math.min(bootElapsedRef.current / 0.95, 1)
+    const introTurn = Math.PI * 2 * (1 - Math.pow(1 - bootU, 3.4))
+    const theta = introTurn + state.clock.elapsedTime * 0.45
+
+    groupRef.current.rotation.y = theta
     groupRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.65) * 0.06
 
-    const isFront = Math.cos(groupRef.current.rotation.y) >= 0
+    const isFront = Math.cos(theta) >= 0
     if (frontRef.current) frontRef.current.visible = isFront
     if (backRef.current) backRef.current.visible = !isFront
 
     const fade = 1 - THREE.MathUtils.smoothstep(p, 0.05, 0.18)
     groupRef.current.visible = fade > 0.01
     const baseScale = isMobile ? 0.72 : 1.08
-    groupRef.current.scale.setScalar(baseScale * (0.85 + 0.15 * fade))
+    const introSettle = 0.88 + 0.12 * (1 - Math.pow(1 - bootU, 3))
+    groupRef.current.scale.setScalar(baseScale * introSettle * (0.85 + 0.15 * fade))
     groupRef.current.position.y = 1.65 + (1 - fade) * 1.1
   })
 
@@ -876,6 +888,7 @@ function ShowroomWorldContent({
   onSelectProduct,
   onEnterJuego,
   onEnterCatalogo,
+  onLogoReady,
 }: ShowroomZSceneProps) {
   const smoothProgressRef = useRef(0)
   const loopCommandRef = useRef<'catalogo' | 'juego' | 'overscroll' | null>(null)
@@ -887,9 +900,26 @@ function ShowroomWorldContent({
   const sideX = isMobile ? 1.48 : 2.15
   const trioX = isMobile ? 1.52 : 2.1
 
+  // Stagger-preload the 30 garment GLBs quietly in batches after initial hero entrance settles
+  useEffect(() => {
+    const timers: number[] = []
+    for (let i = 0; i < GARMENTS.length; i += 6) {
+      const batch = GARMENTS.slice(i, i + 6)
+      const id = window.setTimeout(() => {
+        batch.forEach((g) => {
+          useGLTF.preload(g.model, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
+        })
+      }, 650 + (i / 6) * 260)
+      timers.push(id)
+    }
+    return () => timers.forEach((id) => window.clearTimeout(id))
+  }, [])
+
   return (
     <>
-      <Environment preset="studio" environmentIntensity={0.34} />
+      <Suspense fallback={null}>
+        <Environment preset="studio" environmentIntensity={0.34} />
+      </Suspense>
       <ChoreographyRig
         progressRef={progressRef}
         smoothProgressRef={smoothProgressRef}
@@ -911,9 +941,9 @@ function ShowroomWorldContent({
         color="#D4D4D8"
       />
 
-      {/* Entry 3D NORTH logo */}
+      {/* Entry 3D NORTH logo (single instance seamlessly continuing from load haze) */}
       <Suspense fallback={null}>
-        <HeroCenterLogo smoothProgressRef={smoothProgressRef} isMobile={isMobile} />
+        <HeroCenterLogo smoothProgressRef={smoothProgressRef} isMobile={isMobile} onLogoReady={onLogoReady} />
       </Suspense>
 
       {/* Entry Double Doors (z = 0) */}

@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Center, Environment, useGLTF } from '@react-three/drei'
+import { Center, useGLTF } from '@react-three/drei'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { MeshoptDecoder } from 'meshoptimizer'
@@ -181,11 +181,12 @@ export default function CatalogCloudTransition({
           }}
         >
           <IntroCamSync isMobile={isMobile} />
-          <Environment preset="studio" environmentIntensity={0.42} />
-          <ambientLight intensity={0.32} color="#F4F5F7" />
-          <spotLight position={[0, 5.6, 3.2]} intensity={32} angle={0.48} penumbra={0.92} color="#FFFFFF" />
-          <directionalLight position={[4, 7, 5]} intensity={0.55} color="#FFFFFF" />
-          <directionalLight position={[-4, 6, 5]} intensity={0.4} color="#E6ECF5" />
+          <ambientLight intensity={0.48} color="#F4F5F7" />
+          <hemisphereLight args={['#FFFFFF', '#181920', 1.1]} />
+          <spotLight position={[0, 5.6, 3.8]} intensity={36} angle={0.5} penumbra={0.9} color="#FFFFFF" />
+          <directionalLight position={[4, 6, 5]} intensity={1.25} color="#FFFFFF" />
+          <directionalLight position={[-4, 4, 4]} intensity={0.95} color="#DCE4F2" />
+          <directionalLight position={[0, -3, 3]} intensity={0.45} color="#D8C7B4" />
           <Suspense fallback={null}>
             <FastDeceleratingLogo isMobile={isMobile} />
           </Suspense>
