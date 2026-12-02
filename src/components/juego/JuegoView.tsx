@@ -7,6 +7,7 @@ import HeistArenaScene, {
   type HeistInputState,
   type HeistRadarSnapshot,
   type NearInteraction,
+  type RoundEndReason,
 } from './HeistArenaScene'
 import {
   playAlarmSiren,
@@ -22,7 +23,7 @@ interface JuegoViewProps {
   onGoCatalogo: () => void
 }
 
-type RoundStatus = 'playing' | 'escaped' | 'caught' | 'timeout'
+type RoundStatus = 'playing' | RoundEndReason
 
 function readRecordCOP(): number {
   try {
@@ -68,6 +69,7 @@ export default function JuegoView({ onGoInicio, onGoCatalogo }: JuegoViewProps) 
   const radarPlayerRef = useRef<SVGGElement | null>(null)
   const radarCamsRef = useRef<(SVGCircleElement | null)[]>([])
   const radarLasersRef = useRef<(SVGLineElement | null)[]>([])
+  const radarGuardsRef = useRef<(SVGGElement | null)[]>([])
   const radarRotorRef = useRef<SVGLineElement | null>(null)
 
   const radarRef = useRef<HeistRadarSnapshot>({
@@ -77,6 +79,7 @@ export default function JuegoView({ onGoInicio, onGoCatalogo }: JuegoViewProps) 
     jamSeconds: 0,
     cameras: [],
     lasers: [],
+    guards: [],
     rotorAngle: 0,
   })
 
@@ -257,6 +260,14 @@ export default function JuegoView({ onGoInicio, onGoCatalogo }: JuegoViewProps) 
         radarRotorRef.current.setAttribute('x2', (cx + dx).toFixed(1))
         radarRotorRef.current.setAttribute('y2', (cy + dz).toFixed(1))
       }
+      snap.guards.forEach((g, idx) => {
+        const el = radarGuardsRef.current[idx]
+        if (!el) return
+        const gx = mapX(g.x).toFixed(1)
+        const gz = mapZ(g.z).toFixed(1)
+        const deg = ((-g.yaw * 180) / Math.PI).toFixed(1)
+        el.setAttribute('transform', `translate(${gx} ${gz}) rotate(${deg})`)
+      })
       rafId = window.requestAnimationFrame(syncRadar)
     }
 
@@ -287,11 +298,11 @@ export default function JuegoView({ onGoInicio, onGoCatalogo }: JuegoViewProps) 
   }, [])
 
   const handleEndRound = useCallback(
-    (reason: 'escaped' | 'caught' | 'timeout') => {
+    (reason: RoundEndReason) => {
       resetInputs()
       exitPointerLockSafe()
       setNear(null)
-      if (reason === 'caught' || reason === 'timeout') {
+      if (reason === 'guard' || reason === 'scanner' || reason === 'timeout') {
         playAlarmSiren(muted)
         setAlarmFlash(true)
         if (alarmTimerRef.current) window.clearTimeout(alarmTimerRef.current)
@@ -563,6 +574,25 @@ export default function JuegoView({ onGoInicio, onGoCatalogo }: JuegoViewProps) 
                     strokeWidth="0.9"
                   />
                 ))}
+                {/* Patrolling Security Guards & Flashlight Cones */}
+                {[0, 1].map((i) => (
+                  <g
+                    key={`rg-${i}`}
+                    ref={(el) => {
+                      radarGuardsRef.current[i] = el
+                    }}
+                    transform="translate(45 60)"
+                  >
+                    <polygon
+                      points="0,2 -7.5,18 7.5,18"
+                      fill={jamRemaining > 0 ? 'rgba(56,189,248,0.16)' : 'rgba(245,158,11,0.28)'}
+                    />
+                    <polygon
+                      points="0,3.8 -2.8,-2.6 0,-1.2 2.8,-2.6"
+                      fill={jamRemaining > 0 ? '#38BDF8' : '#F59E0B'}
+                    />
+                  </g>
+                ))}
                 {/* Player FPS Arrow */}
                 <g ref={radarPlayerRef} transform="translate(45 117)">
                   <polygon points="0,-5 3.6,3.6 0,1.6 -3.6,3.6" fill="#FFFFFF" />
@@ -733,9 +763,11 @@ export default function JuegoView({ onGoInicio, onGoCatalogo }: JuegoViewProps) 
               >
                 {status === 'escaped'
                   ? 'ATRACO COMPLETADO'
-                  : status === 'timeout'
-                    ? 'TIEMPO AGOTADO'
-                    : 'ALARMA ACTIVADA'}
+                  : status === 'guard'
+                    ? 'GUARDIA TE DETECTÓ'
+                    : status === 'timeout'
+                      ? 'TIEMPO AGOTADO'
+                      : 'ALARMA DE ESCÁNER'}
               </p>
               {isNewRecord && status === 'escaped' && (
                 <span className="rounded-full bg-[#D8C7B4] px-3 py-0.5 text-[9.5px] font-mono font-semibold tracking-[0.16em] uppercase text-[#1A1714]">
@@ -753,7 +785,9 @@ export default function JuegoView({ onGoInicio, onGoCatalogo }: JuegoViewProps) 
                 ? `Lograste escapar por SALIDA con ${stolenList.length} ${
                     stolenList.length === 1 ? 'prenda' : 'prendas'
                   } de NORTH.`
-                : 'Los sensores nocturnos bloquearon la bóveda. Perdiste el botín sin asegurar de este intento.'}
+                : status === 'guard'
+                  ? 'Un guardia de seguridad te interceptó con su linterna. Perdiste el botín sin asegurar de este intento.'
+                  : 'Los sensores láser y cámaras bloquearon la bóveda. Perdiste el botín sin asegurar de este intento.'}
             </p>
 
             <div className="mt-4 max-h-44 overflow-y-auto no-scrollbar rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2">
