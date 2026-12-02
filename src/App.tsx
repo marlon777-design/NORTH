@@ -1,32 +1,40 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  GARMENTS,
   type CartEntry,
   type GarmentProduct,
   type GarmentSize,
 } from './data/northCatalog'
-import CornerNorthLogo from './components/world/CornerNorthLogo'
-import DoorsEntranceScene from './components/world/DoorsEntranceScene'
-import CatalogGridSection from './components/catalog/CatalogGridSection'
+import ShowroomZScene from './components/world/DoorsEntranceScene'
+import CatalogEditorialView from './components/catalog/CatalogEditorialView'
 import GarmentViewerModal from './components/catalog/GarmentViewerModal'
 import Navbar from './components/ui/Navbar'
 import CartDrawer from './components/ui/CartDrawer'
 
-const CART_STORAGE_KEY = 'north-cart-v1'
+const CART_STORAGE_KEY = 'north-cart-v2'
 
 export default function App() {
+  const [viewMode, setViewMode] = useState<'inicio' | 'catalogo'>('inicio')
   const [isMobile, setIsMobile] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 860 : false,
   )
-  const [activeSection, setActiveSection] = useState<'nosotros' | 'catalogo'>('nosotros')
-  const [selectedProduct, setSelectedProduct] = useState<GarmentProduct | null>(null)
+
+  // Showroom interactive states
+  const [hoveredProduct, setHoveredProduct] = useState<GarmentProduct | null>(null)
+  const [pinnedProduct, setPinnedProduct] = useState<GarmentProduct | null>(null)
+  const [trioCenterIndex, setTrioCenterIndex] = useState(0)
+  const [inTrioZone, setInTrioZone] = useState(false)
+  const [inExitLoopHint, setInExitLoopHint] = useState(false)
+
+  // Modal + Scroll-restore ref (fixes the "X" button bug completely)
+  const [modalProduct, setModalProduct] = useState<GarmentProduct | null>(null)
+  const savedScrollRef = useRef<{ mode: 'inicio' | 'catalogo'; scrollY: number }>({
+    mode: 'inicio',
+    scrollY: 0,
+  })
+
+  // Cart state
   const [cartOpen, setCartOpen] = useState(false)
-
-  // Normalized scroll progress across the 3D Doors Entrance -> Storefront section
-  const entranceProgressRef = useRef(0)
-  const entranceSectionRef = useRef<HTMLDivElement | null>(null)
-  const introTextRef = useRef<HTMLDivElement | null>(null)
-  const galleryTextRef = useRef<HTMLDivElement | null>(null)
-
   const [cart, setCart] = useState<CartEntry[]>(() => {
     try {
       const raw = localStorage.getItem(CART_STORAGE_KEY)
@@ -35,12 +43,17 @@ export default function App() {
       return []
     }
   })
+  const [quickAdded, setQuickAdded] = useState(false)
+
+  // Showroom scroll progress ref (zero re-render per scroll frame)
+  const showroomProgressRef = useRef(0)
+  const introTextRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart))
     } catch {
-      // Ignore storage quota errors
+      // Ignore storage errors
     }
   }, [cart])
 
@@ -52,37 +65,55 @@ export default function App() {
     return () => mq.removeEventListener('change', sync)
   }, [])
 
-  // Drive entrance choreography & hero text opacity via refs (zero React re-renders per scroll frame)
+  // Lock background scroll cleanly while 360° modal is open
   useEffect(() => {
+    if (modalProduct) {
+      document.body.style.overflow = 'hidden'
+    } else {
+      document.body.style.overflow = ''
+    }
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [modalProduct])
+
+  // Drive Z-axis Showroom scroll + seamless exit-door loop in 'inicio' mode ONLY
+  useEffect(() => {
+    if (viewMode !== 'inicio') return
+
     let rafId = 0
+    let isLooping = false
 
     const update = () => {
-      const heroEl = entranceSectionRef.current
-      if (!heroEl) return
-      const scrollable = Math.max(heroEl.offsetHeight - window.innerHeight, 1)
-      const p = Math.min(Math.max(window.scrollY / scrollable, 0), 1)
-      entranceProgressRef.current = p
+      if (modalProduct || isLooping) return
+      const maxScroll = Math.max(
+        document.documentElement.scrollHeight - window.innerHeight,
+        1,
+      )
+      const y = window.scrollY
+      const p = Math.min(Math.max(y / maxScroll, 0), 1)
+      showroomProgressRef.current = p
 
-      // Intro copy visible at 0%, fades away smoothly as doors open
       if (introTextRef.current) {
-        const op = Math.max(0, 1 - p / 0.16)
+        const op = Math.max(0, 1 - p / 0.12)
         introTextRef.current.style.opacity = op.toFixed(3)
         introTextRef.current.style.visibility = op < 0.02 ? 'hidden' : 'visible'
       }
 
-      // Storefront copy fades in once inside the bright gallery after crossing the doors
-      if (galleryTextRef.current) {
-        const fadeIn = Math.min(Math.max((p - 0.48) / 0.18, 0), 1)
-        const fadeOut = Math.min(Math.max((1 - p) / 0.14, 0), 1)
-        const op = fadeIn * fadeOut
-        galleryTextRef.current.style.opacity = op.toFixed(3)
-        galleryTextRef.current.style.visibility = op < 0.02 ? 'hidden' : 'visible'
-      }
+      // Show trio carousel arrows around the 3-garment centerpiece (68%..88%)
+      setInTrioZone(p >= 0.68 && p <= 0.89)
+      setInExitLoopHint(p > 0.89)
 
-      const catalogEl = document.getElementById('catalogo')
-      if (catalogEl) {
-        const rect = catalogEl.getBoundingClientRect()
-        setActiveSection(rect.top <= window.innerHeight * 0.45 ? 'catalogo' : 'nosotros')
+      // Exit door loop back to Inicio (0%) when reaching the very end
+      if (y >= maxScroll - 3) {
+        isLooping = true
+        showroomProgressRef.current = 0
+        setPinnedProduct(null)
+        setHoveredProduct(null)
+        window.scrollTo({ top: 2, behavior: 'auto' })
+        window.requestAnimationFrame(() => {
+          isLooping = false
+        })
       }
     }
 
@@ -102,17 +133,50 @@ export default function App() {
       window.removeEventListener('scroll', onScroll)
       window.removeEventListener('resize', update)
     }
+  }, [viewMode, modalProduct])
+
+  // Open 360° modal while saving exact scroll & view position
+  const handleInspectProduct = useCallback(
+    (product: GarmentProduct) => {
+      savedScrollRef.current = {
+        mode: viewMode,
+        scrollY: window.scrollY,
+      }
+      setModalProduct(product)
+    },
+    [viewMode],
+  )
+
+  // Close 360° modal ("X" button) and restore exact previous view & scrollY
+  const handleCloseModal = useCallback(() => {
+    const { mode, scrollY } = savedScrollRef.current
+    setModalProduct(null)
+    setViewMode(mode)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.scrollTo({ top: scrollY, behavior: 'auto' })
+      })
+    })
   }, [])
 
-  const scrollToNosotros = useCallback(() => {
-    setSelectedProduct(null)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+  const handleGoInicio = useCallback(() => {
+    setModalProduct(null)
+    setPinnedProduct(null)
+    setHoveredProduct(null)
+    setViewMode('inicio')
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    })
   }, [])
 
-  const scrollToCatalogo = useCallback(() => {
-    setSelectedProduct(null)
-    const el = document.getElementById('catalogo')
-    if (el) el.scrollIntoView({ behavior: 'smooth' })
+  const handleGoCatalogo = useCallback(() => {
+    setModalProduct(null)
+    setPinnedProduct(null)
+    setHoveredProduct(null)
+    setViewMode('catalogo')
+    window.requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'auto' })
+    })
   }, [])
 
   const handleAddToCart = useCallback((product: GarmentProduct, size: GarmentSize) => {
@@ -154,35 +218,42 @@ export default function App() {
     setCart([])
   }, [])
 
+  const activeShowroomProduct = pinnedProduct ?? hoveredProduct
+  const trioCenterProduct = GARMENTS[trioCenterIndex % GARMENTS.length]
   const cartCount = useMemo(() => cart.reduce((s, i) => s + i.quantity, 0), [cart])
 
   return (
     <div className="relative bg-obsidian text-white">
-      {/* Permanently spinning 3D NORTH logo fixed in top-left corner */}
-      <CornerNorthLogo onClick={scrollToNosotros} />
-
-      {/* Glassmorphic top navigation */}
+      {/* Static plain NORTH logo + Frosted glass Navbar + Cart */}
       <Navbar
-        activeSection={activeSection}
+        viewMode={viewMode}
         cartCount={cartCount}
-        onGoNosotros={scrollToNosotros}
-        onGoCatalogo={scrollToCatalogo}
+        onGoInicio={handleGoInicio}
+        onGoCatalogo={handleGoCatalogo}
         onOpenCart={() => setCartOpen(true)}
       />
 
-      {/* Section 1: 3D Doors Opening Choreography + Dark-to-Light Storefront */}
-      <section
-        id="nosotros"
-        ref={entranceSectionRef}
-        className="relative h-[280vh] w-full"
-      >
-        <div className="sticky top-0 h-screen w-full overflow-hidden">
-          <DoorsEntranceScene progressRef={entranceProgressRef} isMobile={isMobile} />
+      {viewMode === 'inicio' ? (
+        <>
+          {/* 3D Z-Axis Showroom: Entry Doors -> Side Garments -> 3-Piece Trio -> Exit Door Loop */}
+          <ShowroomZScene
+            progressRef={showroomProgressRef}
+            activeProductId={activeShowroomProduct?.id ?? null}
+            trioCenterIndex={trioCenterIndex}
+            isMobile={isMobile}
+            onHoverProduct={(p) => {
+              if (!pinnedProduct) setHoveredProduct(p)
+            }}
+            onSelectProduct={(p) => {
+              setPinnedProduct(p)
+              setQuickAdded(false)
+            }}
+          />
 
-          {/* Initial dark vault editorial prompt */}
+          {/* Initial dark vault prompt (kept identical to original design) */}
           <div
             ref={introTextRef}
-            className="pointer-events-none absolute inset-x-0 bottom-12 sm:bottom-16 z-10 flex flex-col items-center text-center px-5 select-none"
+            className="pointer-events-none fixed inset-x-0 bottom-12 sm:bottom-16 z-20 flex flex-col items-center text-center px-5 select-none"
           >
             <p className="text-[10px] font-mono tracking-[0.32em] uppercase text-zinc-400">
               ESTUDIO TEXTIL · ARCHIVO 01
@@ -192,12 +263,11 @@ export default function App() {
             </p>
             <button
               onClick={() => {
-                const heroEl = entranceSectionRef.current
-                if (!heroEl) return
-                window.scrollTo({
-                  top: (heroEl.offsetHeight - window.innerHeight) * 0.62,
-                  behavior: 'smooth',
-                })
+                const maxScroll = Math.max(
+                  document.documentElement.scrollHeight - window.innerHeight,
+                  1,
+                )
+                window.scrollTo({ top: maxScroll * 0.28, behavior: 'smooth' })
               }}
               className="pointer-events-auto mt-5 glass-dark rounded-full px-5 py-2 text-[10px] tracking-[0.2em] uppercase text-white/90 hover:border-white/40 transition-all cursor-pointer"
             >
@@ -205,41 +275,132 @@ export default function App() {
             </button>
           </div>
 
-          {/* Luminous storefront copy revealed behind the open doors */}
-          <div
-            ref={galleryTextRef}
-            style={{ opacity: 0 }}
-            className="pointer-events-none absolute inset-x-0 bottom-10 sm:bottom-14 z-10 flex flex-col items-center text-center px-5 select-none"
-          >
-            <div className="glass-light rounded-full px-5 py-2 text-obsidian">
-              <span className="text-[10px] font-mono tracking-[0.24em] uppercase">
-                NORTH · COLECCIÓN DISPONIBLE ABAJO ↓
-              </span>
+          {/* Highlighted garment info card on hover/click inside showroom */}
+          {activeShowroomProduct && (
+            <div className="pointer-events-none fixed bottom-20 sm:bottom-24 inset-x-0 z-30 flex justify-center px-4">
+              <div className="pointer-events-auto glass-dark rounded-2xl p-4 sm:p-5 w-full max-w-md text-white select-none">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[9.5px] font-mono tracking-[0.22em] uppercase text-[#D8C7B4]">
+                      {activeShowroomProduct.code} · {activeShowroomProduct.shortColor}
+                    </p>
+                    <h3 className="font-display text-2xl text-white mt-0.5">
+                      {activeShowroomProduct.name}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-mono font-semibold text-[#D8C7B4]">
+                      ${activeShowroomProduct.price}
+                    </span>
+                    {pinnedProduct && (
+                      <button
+                        onClick={() => {
+                          setPinnedProduct(null)
+                          setHoveredProduct(null)
+                        }}
+                        aria-label="Quitar selección"
+                        className="glass-dark w-7 h-7 rounded-full flex items-center justify-center text-xs text-white/80 hover:text-white cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <p className="text-xs text-zinc-300 leading-relaxed mt-2">
+                  {activeShowroomProduct.craftDetail}
+                </p>
+
+                <div className="mt-3.5 flex items-center gap-2">
+                  <button
+                    onClick={() => handleInspectProduct(activeShowroomProduct)}
+                    className="glass-dark px-4 py-2 rounded-full text-[10px] tracking-[0.16em] uppercase text-white hover:bg-white/20 transition-all cursor-pointer"
+                  >
+                    Ver 360°
+                  </button>
+                  <button
+                    onClick={() => {
+                      handleAddToCart(activeShowroomProduct, 'M')
+                      setQuickAdded(true)
+                      setTimeout(() => setQuickAdded(false), 1400)
+                    }}
+                    className="px-4 py-2 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10px] font-semibold tracking-[0.16em] uppercase hover:bg-[#C5AF97] transition-colors cursor-pointer"
+                  >
+                    {quickAdded ? '✓ Añadido (M)' : 'Añadir al carrito'}
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      </section>
+          )}
 
-      {/* Section 2: Compact Black-Ground + White-Box 4-Column Catalog Grid */}
-      <CatalogGridSection onSelectProduct={setSelectedProduct} />
+          {/* Final 3-garment Trio arrows (cycle through all 16 garments) */}
+          {inTrioZone && (
+            <div className="pointer-events-none fixed bottom-5 sm:bottom-8 inset-x-0 z-30 flex justify-center px-4">
+              <div className="pointer-events-auto glass-dark rounded-full px-3 py-1.5 flex items-center gap-3 select-none">
+                <button
+                  onClick={() =>
+                    setTrioCenterIndex((i) => (i - 1 + GARMENTS.length) % GARMENTS.length)
+                  }
+                  aria-label="Prenda anterior en trío"
+                  className="glass-dark w-8 h-8 rounded-full flex items-center justify-center text-xs text-white hover:bg-white/20 cursor-pointer"
+                >
+                  ←
+                </button>
+                <button
+                  onClick={() => handleInspectProduct(trioCenterProduct)}
+                  className="px-2 text-center cursor-pointer"
+                >
+                  <span className="block text-[9px] font-mono tracking-[0.2em] uppercase text-[#D8C7B4]">
+                    {trioCenterProduct.code} · ${trioCenterProduct.price}
+                  </span>
+                  <span className="block text-[11px] font-medium tracking-wider text-white">
+                    {trioCenterProduct.name}
+                  </span>
+                </button>
+                <button
+                  onClick={() =>
+                    setTrioCenterIndex((i) => (i + 1) % GARMENTS.length)
+                  }
+                  aria-label="Siguiente prenda en trío"
+                  className="glass-dark w-8 h-8 rounded-full flex items-center justify-center text-xs text-white hover:bg-white/20 cursor-pointer"
+                >
+                  →
+                </button>
+              </div>
+            </div>
+          )}
 
-      {/* Footer */}
-      <footer className="bg-[#08080A] border-t border-white/[0.06] py-8 px-6 text-center select-none">
-        <p className="text-[10px] font-mono tracking-[0.28em] uppercase text-zinc-500">
-          NORTH · ESTUDIO 3D — © 2026
-        </p>
-      </footer>
+          {/* Exit door indicator */}
+          {inExitLoopHint && (
+            <div className="pointer-events-none fixed bottom-7 inset-x-0 z-20 flex justify-center px-4 select-none">
+              <div className="glass-dark rounded-full px-4 py-1.5 text-[10px] font-mono tracking-[0.2em] uppercase text-[#D8C7B4]">
+                Cruzando puerta de salida · Regreso al Inicio ↓
+              </div>
+            </div>
+          )}
 
-      {/* 360° Full-Body Garment Inspector Modal */}
+          {/* Scroll track ONLY for the Z-axis Showroom (no orphan black section below!) */}
+          <main className="relative z-0 pointer-events-none select-none" aria-hidden="true">
+            <div className="h-[520vh]" />
+          </main>
+        </>
+      ) : (
+        <CatalogEditorialView
+          onInspectProduct={handleInspectProduct}
+          onAddToCart={handleAddToCart}
+        />
+      )}
+
+      {/* 360° Garment Inspector Modal (with exact scroll/view restore on X) */}
       <GarmentViewerModal
-        product={selectedProduct}
+        product={modalProduct}
         isMobile={isMobile}
-        onClose={() => setSelectedProduct(null)}
-        onSelectProduct={setSelectedProduct}
+        onClose={handleCloseModal}
+        onSelectProduct={setModalProduct}
         onAddToCart={handleAddToCart}
       />
 
-      {/* Luxury Dark-Smoked Glass Cart Drawer */}
+      {/* Luxury Dark Smoked Glass Cart Drawer */}
       <CartDrawer
         open={cartOpen}
         items={cart}
@@ -247,7 +408,7 @@ export default function App() {
         onUpdateQty={handleUpdateQty}
         onRemove={handleRemove}
         onClear={handleClear}
-        onGoCatalogo={scrollToCatalogo}
+        onGoCatalogo={handleGoCatalogo}
       />
     </div>
   )

@@ -110,8 +110,8 @@ export default function CartDrawer({
                 key={item.key}
                 className="rounded-xl border border-white/12 bg-white/[0.04] p-3 flex items-center gap-3.5"
               >
-                {/* Clean white-box miniature matching gallery cards */}
-                <div className="w-16 h-20 rounded-lg bg-[#F6F6F4] flex-shrink-0 overflow-hidden p-1">
+                {/* Warm cafecito thumbnail frame matching catalog cards */}
+                <div className="w-16 h-20 rounded-lg bg-[#D8C7B4] flex-shrink-0 overflow-hidden p-1">
                   <img
                     src={item.thumb}
                     alt={item.name}

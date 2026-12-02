@@ -27,7 +27,7 @@ function ModalSpinner() {
   return (
     <mesh ref={ref}>
       <octahedronGeometry args={[0.18, 0]} />
-      <meshStandardMaterial color="#141416" wireframe transparent opacity={0.35} />
+      <meshStandardMaterial color="#1A1714" wireframe transparent opacity={0.35} />
     </mesh>
   )
 }
@@ -128,7 +128,6 @@ export default function GarmentViewerModal({
   useEffect(() => {
     if (!product) return
     setAdded(false)
-    // Preload neighbors silently
     const idx = GARMENTS.findIndex((g) => g.id === product.id)
     const prev = GARMENTS[(idx - 1 + GARMENTS.length) % GARMENTS.length]
     const next = GARMENTS[(idx + 1) % GARMENTS.length]
@@ -167,10 +166,10 @@ export default function GarmentViewerModal({
       className="fixed inset-0 z-50 select-none"
       style={{
         background:
-          'radial-gradient(ellipse 75% 70% at 50% 44%, #FFFFFF 0%, #F6F6F4 58%, #E6E4DF 100%)',
+          'radial-gradient(ellipse 75% 70% at 50% 44%, #DFD0BE 0%, #D8C7B4 56%, #C6B199 100%)',
       }}
     >
-      {/* Full-body calibrated 3D 360° Studio Canvas */}
+      {/* Full-body calibrated 3D 360° Cafecito Studio Canvas */}
       <div className="absolute inset-0 cursor-grab active:cursor-grabbing">
         <Canvas
           shadows
@@ -186,14 +185,14 @@ export default function GarmentViewerModal({
             alpha: true,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 0.98,
+            toneMappingExposure: 0.94,
           }}
         >
-          <ambientLight intensity={0.62} color="#FFFFFF" />
-          <directionalLight position={[3.2, 4.8, 4.2]} intensity={1.25} color="#FFFBF4" castShadow />
-          <directionalLight position={[-3.5, 2.2, 2.8]} intensity={0.55} color="#ECECE8" />
-          <directionalLight position={[0.4, 3.0, -4.0]} intensity={0.75} color="#F2EDE4" />
-          <Environment preset="studio" environmentIntensity={0.36} />
+          <ambientLight intensity={0.6} color="#FFF6EA" />
+          <directionalLight position={[3.2, 4.8, 4.2]} intensity={1.15} color="#FFF5E6" castShadow />
+          <directionalLight position={[-3.5, 2.2, 2.8]} intensity={0.5} color="#EADBCB" />
+          <directionalLight position={[0.4, 3.0, -4.0]} intensity={0.7} color="#E6D4BF" />
+          <Environment preset="studio" environmentIntensity={0.32} />
 
           <Suspense fallback={<ModalSpinner />}>
             <ModalGarmentModel key={product.id} path={product.model} />
@@ -205,29 +204,29 @@ export default function GarmentViewerModal({
             scale={4.2}
             blur={2.8}
             far={2.2}
-            color="#1A1A1D"
+            color="#1A1714"
           />
 
           <ModalCameraRig productId={product.id} isMobile={isMobile} />
         </Canvas>
       </div>
 
-      {/* Top overlay: product header & glass close button */}
+      {/* Top overlay: product header & glass close X button */}
       <div className="pointer-events-none relative z-10 flex items-start justify-between gap-4 px-4 sm:px-8 md:px-12 pt-4 sm:pt-7">
         <div className="glass-light rounded-2xl px-4 py-3 max-w-sm">
-          <p className="text-[10px] font-mono tracking-[0.22em] uppercase text-zinc-500">
+          <p className="text-[10px] font-mono tracking-[0.22em] uppercase text-[#1A1714]/65">
             {product.code} · {product.shortColor}
           </p>
-          <h2 className="mt-1 text-xs sm:text-sm font-medium tracking-[0.16em] uppercase text-obsidian">
+          <h2 className="mt-1 text-xs sm:text-sm font-semibold tracking-[0.16em] uppercase text-[#1A1714]">
             {product.name}
           </h2>
-          <p className="mt-1 text-[10px] text-zinc-600">{product.logoPlacement}</p>
+          <p className="mt-1 text-[10px] text-[#1A1714]/75">{product.logoPlacement}</p>
         </div>
 
         <button
           onClick={onClose}
           aria-label="Cerrar visor 3D"
-          className="pointer-events-auto glass-light w-10 h-10 rounded-full flex items-center justify-center text-obsidian hover:bg-white/75 transition-colors cursor-pointer"
+          className="pointer-events-auto glass-light w-10 h-10 rounded-full flex items-center justify-center text-[#1A1714] hover:bg-white/75 transition-colors cursor-pointer"
         >
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7">
             <path d="M2 2L14 14M14 2L2 14" />
@@ -237,12 +236,11 @@ export default function GarmentViewerModal({
 
       {/* Bottom centered frosted glass control bar */}
       <div className="pointer-events-none fixed bottom-4 sm:bottom-7 inset-x-0 z-10 flex flex-col items-center gap-2 px-4">
-        <p className="text-[9.5px] font-mono tracking-[0.22em] uppercase text-zinc-500">
+        <p className="text-[9.5px] font-mono tracking-[0.22em] uppercase text-[#1A1714]/60">
           Arrastra 360° para inspeccionar costuras y logo NORTH
         </p>
 
-        <div className="pointer-events-auto glass-light rounded-2xl sm:rounded-full px-3.5 sm:px-5 py-2.5 w-full max-w-3xl flex flex-wrap items-center justify-between gap-3 text-obsidian">
-          {/* Prev / Next + Price */}
+        <div className="pointer-events-auto glass-light rounded-2xl sm:rounded-full px-3.5 sm:px-5 py-2.5 w-full max-w-3xl flex flex-wrap items-center justify-between gap-3 text-[#1A1714]">
           <div className="flex items-center gap-2.5">
             <button
               onClick={goPrev}
@@ -251,7 +249,7 @@ export default function GarmentViewerModal({
             >
               ←
             </button>
-            <span className="text-xs font-mono font-semibold text-obsidian px-1">
+            <span className="text-xs font-mono font-semibold text-[#1A1714] px-1">
               ${product.price} USD
             </span>
             <button
@@ -263,7 +261,6 @@ export default function GarmentViewerModal({
             </button>
           </div>
 
-          {/* Size selector */}
           <div className="flex items-center gap-1">
             {product.sizes.map((s) => (
               <button
@@ -271,8 +268,8 @@ export default function GarmentViewerModal({
                 onClick={() => setSize(s)}
                 className={`w-8 h-8 rounded-full text-[10px] font-mono transition-all cursor-pointer ${
                   size === s
-                    ? 'bg-obsidian text-white font-semibold'
-                    : 'glass-light text-obsidian/75 hover:text-obsidian'
+                    ? 'bg-[#1A1714] text-[#F3ECE3] font-semibold'
+                    : 'glass-light text-[#1A1714]/80 hover:text-[#1A1714]'
                 }`}
               >
                 {s}
@@ -280,13 +277,12 @@ export default function GarmentViewerModal({
             ))}
           </div>
 
-          {/* Add to cart glass button */}
           <button
             onClick={handleAdd}
             className={`whitespace-nowrap px-5 py-2 rounded-full text-[10px] tracking-[0.18em] uppercase font-medium transition-all cursor-pointer ${
               added
-                ? 'bg-obsidian text-white'
-                : 'glass-light text-obsidian hover:bg-white/75'
+                ? 'bg-[#1A1714] text-[#F3ECE3]'
+                : 'glass-light text-[#1A1714] hover:bg-white/75'
             }`}
           >
             {added ? '✓ Añadido al carrito' : 'Añadir al carrito'}
