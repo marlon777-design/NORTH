@@ -11,6 +11,7 @@ import CatalogEditorialView from './components/catalog/CatalogEditorialView'
 import GarmentViewerModal from './components/catalog/GarmentViewerModal'
 import Navbar from './components/ui/Navbar'
 import CartDrawer from './components/ui/CartDrawer'
+import CatalogCloudTransition from './components/ui/CatalogCloudTransition'
 
 const CART_STORAGE_KEY = 'north-cart-v2'
 
@@ -34,6 +35,7 @@ export default function App() {
     scrollY: 0,
   })
   const [portalTick, setPortalTick] = useState(0)
+  const [catalogCloudActive, setCatalogCloudActive] = useState(false)
 
   // Cart state
   const [cartOpen, setCartOpen] = useState(false)
@@ -219,14 +221,16 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [])
 
-  const handleReturnToStart = useCallback(() => {
-    showroomProgressRef.current = 0
+  const handleStartCatalogCloud = useCallback(() => {
+    setModalProduct(null)
     setPinnedProduct(null)
     setHoveredProduct(null)
-    setPastEntranceDoor(false)
-    setInTrioZone(false)
     document.body.style.cursor = 'auto'
-    window.scrollTo({ top: 0, behavior: 'auto' })
+    setCatalogCloudActive(true)
+  }, [])
+
+  const handleCloudDone = useCallback(() => {
+    setCatalogCloudActive(false)
   }, [])
 
   const handleAddToCart = useCallback((product: GarmentProduct, size: GarmentSize) => {
@@ -303,7 +307,7 @@ export default function App() {
               setQuickAdded(false)
             }}
             onEnterJuego={handleEnterJuego}
-            onReturnToStart={handleReturnToStart}
+            onEnterCatalogo={handleStartCatalogCloud}
           />
 
           {/* Initial dark vault prompt (kept identical to original design) */}
@@ -476,6 +480,14 @@ export default function App() {
         onRemove={handleRemove}
         onClear={handleClear}
         onGoCatalogo={handleGoCatalogo}
+      />
+
+      {/* Fast Dark Obsidian Cloud + 3D NORTH Decelerating Spin -> Catalog */}
+      <CatalogCloudTransition
+        active={catalogCloudActive}
+        isMobile={isMobile}
+        onSwitchToCatalog={handleGoCatalogo}
+        onDone={handleCloudDone}
       />
     </div>
   )

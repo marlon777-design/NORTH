@@ -58,7 +58,7 @@ interface ShowroomZSceneProps {
   onHoverProduct: (product: GarmentProduct | null) => void
   onSelectProduct: (product: GarmentProduct) => void
   onEnterJuego: () => void
-  onReturnToStart: () => void
+  onEnterCatalogo: () => void
 }
 
 function createNeonSignTexture(label: string): THREE.CanvasTexture | null {
@@ -72,17 +72,18 @@ function createNeonSignTexture(label: string): THREE.CanvasTexture | null {
   ctx.clearRect(0, 0, canvas.width, canvas.height)
 
   // Pure floating glowing letters (transparent background, zero box/frame)
+  const fontSize = label.length > 6 ? 102 : 124
   ctx.save()
-  ctx.font = '600 124px "Cormorant Garamond", Georgia, serif'
+  ctx.font = `600 ${fontSize}px "Cormorant Garamond", Georgia, serif`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.shadowColor = 'rgba(232, 242, 255, 0.96)'
-  ctx.shadowBlur = 32
+  ctx.shadowBlur = 30
   ctx.fillStyle = '#F6FAFF'
-  ctx.fillText(label.split('').join(' '), canvas.width / 2, canvas.height / 2 + 4)
+  ctx.fillText(label.split('').join(' '), canvas.width / 2, canvas.height / 2 + 12, 920)
   ctx.shadowBlur = 10
   ctx.fillStyle = '#FFFFFF'
-  ctx.fillText(label.split('').join(' '), canvas.width / 2, canvas.height / 2 + 4)
+  ctx.fillText(label.split('').join(' '), canvas.width / 2, canvas.height / 2 + 12, 920)
   ctx.restore()
 
   const tex = new THREE.CanvasTexture(canvas)
@@ -688,16 +689,14 @@ function ChoreographyRig({
   loopCommandRef,
   loopActiveRef,
   onEnterJuego,
-  onReturnToStart,
 }: {
   progressRef: MutableRefObject<number>
   smoothProgressRef: MutableRefObject<number>
   isMobile: boolean
   portalTick?: number
-  loopCommandRef: MutableRefObject<'inicio' | 'juego' | null>
+  loopCommandRef: MutableRefObject<'catalogo' | 'juego' | null>
   loopActiveRef: MutableRefObject<boolean>
   onEnterJuego: () => void
-  onReturnToStart: () => void
 }) {
   const { camera, scene, size } = useThree()
   const spotRef = useRef<THREE.SpotLight>(null)
@@ -707,21 +706,18 @@ function ChoreographyRig({
   const startZOrigin = isMobile ? 8.2 : 7.3
 
   const animRef = useRef({
-    mode: 'idle' as 'idle' | 'inicio' | 'juego',
+    mode: 'idle' as 'idle' | 'catalogo' | 'juego',
     t: 0,
-    handedOff: false,
     startX: 0,
     startY: 1.56,
     startZ: -48.6,
     startLookX: 0,
     startLookY: 1.94,
-    startFog: 0.018,
   })
 
   useEffect(() => {
     if (portalTick > 0) {
       animRef.current.mode = 'idle'
-      animRef.current.handedOff = false
       loopActiveRef.current = false
       loopCommandRef.current = null
       smoothProgressRef.current = THREE.MathUtils.clamp(progressRef.current, 0, 1)
@@ -744,7 +740,7 @@ function ChoreographyRig({
     const px = isMobile ? 0 : state.pointer.x * 0.2
     const py = isMobile ? 0 : state.pointer.y * 0.09
 
-    // Check if either exit door triggered a continuous dark-void doorway walk-through
+    // Check if either exit door triggered an entry motion
     if (loopCommandRef.current && animRef.current.mode === 'idle') {
       const cmd = loopCommandRef.current
       loopCommandRef.current = null
@@ -754,70 +750,25 @@ function ChoreographyRig({
       animRef.current = {
         mode: cmd,
         t: 0,
-        handedOff: false,
         startX: camera.position.x,
         startY: camera.position.y,
         startZ: camera.position.z,
         startLookX: px * 0.35,
         startLookY: THREE.MathUtils.lerp(1.46, 1.94, endLift),
-        startFog: fog.density,
       }
     }
 
-    if (animRef.current.mode === 'inicio') {
-      animRef.current.t = Math.min(1, animRef.current.t + dt / 1.45)
+    if (animRef.current.mode === 'catalogo') {
+      animRef.current.t = Math.min(1, animRef.current.t + dt / 0.55)
       const t = animRef.current.t
-      const handoffT = 0.56
+      const e = t * t * (3 - 2 * t)
+      const camX = THREE.MathUtils.lerp(animRef.current.startX, doorX, THREE.MathUtils.smoothstep(t, 0, 0.72))
+      const camZ = THREE.MathUtils.lerp(animRef.current.startZ, -60.5, e)
+      const lookX = THREE.MathUtils.lerp(animRef.current.startLookX, doorX, THREE.MathUtils.smoothstep(t, 0, 0.6))
+      const lookY = THREE.MathUtils.lerp(animRef.current.startLookY, 1.56, e)
 
-      if (t < handoffT) {
-        // Stage 1: Walk straight through open "INICIO" door into pure dark obsidian void (#08080A)
-        const s = t / handoffT
-        const eZ = s * s * (3 - 2 * s)
-        const eX = THREE.MathUtils.smoothstep(s, 0.04, 0.55)
-        const eLookX = THREE.MathUtils.smoothstep(s, 0.02, 0.45)
-
-        const camX = THREE.MathUtils.lerp(animRef.current.startX, doorX, eX)
-        const camY = THREE.MathUtils.lerp(animRef.current.startY, 1.56, eX)
-        const camZ = THREE.MathUtils.lerp(animRef.current.startZ, -64.6, eZ)
-        const lookX = THREE.MathUtils.lerp(animRef.current.startLookX, doorX, eLookX)
-        const lookY = THREE.MathUtils.lerp(animRef.current.startLookY, 1.56, eZ)
-
-        camera.position.set(camX, camY, camZ)
-        camera.lookAt(lookX, lookY, camZ - 6.5)
-
-        fog.density = THREE.MathUtils.lerp(animRef.current.startFog, 0.34, THREE.MathUtils.smoothstep(s, 0.35, 1.0))
-        return
-      }
-
-      // Reset silently inside pure obsidian darkness before emerging back at the entrance
-      if (!animRef.current.handedOff) {
-        animRef.current.handedOff = true
-        progressRef.current = 0
-        smoothProgressRef.current = 0
-        onReturnToStart()
-      }
-
-      // Stage 2: Emerge forward smoothly out of dark void onto the start entrance doors + NORTH 3D logo
-      const s2 = (t - handoffT) / (1 - handoffT)
-      const e2 = 1 - Math.pow(1 - s2, 3)
-      const camZ = THREE.MathUtils.lerp(startZOrigin + 4.8, startZOrigin, e2)
-      const lookY = 1.46
-
-      camera.position.set(px * e2, 1.56 + py * e2, camZ)
-      camera.lookAt(px * 0.35 * e2, lookY, camZ - 6.5)
-
-      fog.density = THREE.MathUtils.lerp(0.34, 0.046, e2)
-      if (spotRef.current) {
-        spotRef.current.intensity = THREE.MathUtils.lerp(4, 34, e2)
-      }
-
-      if (t >= 1) {
-        animRef.current.mode = 'idle'
-        animRef.current.handedOff = false
-        loopActiveRef.current = false
-        fog.density = 0.046
-        if (spotRef.current) spotRef.current.intensity = 34
-      }
+      camera.position.set(camX, 1.56, camZ)
+      camera.lookAt(lookX, lookY, camZ - 6.5)
       return
     }
 
@@ -899,10 +850,10 @@ function ShowroomWorldContent({
   onHoverProduct,
   onSelectProduct,
   onEnterJuego,
-  onReturnToStart,
+  onEnterCatalogo,
 }: ShowroomZSceneProps) {
   const smoothProgressRef = useRef(0)
-  const loopCommandRef = useRef<'inicio' | 'juego' | null>(null)
+  const loopCommandRef = useRef<'catalogo' | 'juego' | null>(null)
   const loopActiveRef = useRef(false)
   const leftProduct = GARMENTS[(trioCenterIndex - 1 + GARMENTS.length) % GARMENTS.length]
   const centerProduct = GARMENTS[trioCenterIndex % GARMENTS.length]
@@ -922,7 +873,6 @@ function ShowroomWorldContent({
         loopCommandRef={loopCommandRef}
         loopActiveRef={loopActiveRef}
         onEnterJuego={onEnterJuego}
-        onReturnToStart={onReturnToStart}
       />
 
       <Sparkles
@@ -1017,7 +967,7 @@ function ShowroomWorldContent({
         color="#000000"
       />
 
-      {/* Two Freestanding Dual-Pathway Doors placed deeper in hall with comfortable breathing room ("JUGAR" left / "INICIO" right) */}
+      {/* Two Freestanding Dual-Pathway Doors placed deeper in hall with comfortable breathing room ("JUGAR" left / "CATÁLOGO" right) */}
       <EndPathwayDoor
         label="JUGAR"
         position={[isMobile ? -1.32 : -2.68, 0, -62.5]}
@@ -1029,13 +979,14 @@ function ShowroomWorldContent({
         }}
       />
       <EndPathwayDoor
-        label="INICIO"
+        label="CATÁLOGO"
         position={[isMobile ? 1.32 : 2.68, 0, -62.5]}
         scale={isMobile ? 0.60 : 0.90}
         smoothProgressRef={smoothProgressRef}
         disabledRef={loopActiveRef}
         onActivate={() => {
-          loopCommandRef.current = 'inicio'
+          loopCommandRef.current = 'catalogo'
+          onEnterCatalogo()
         }}
       />
     </>
