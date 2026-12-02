@@ -1,70 +1,73 @@
+/**
+ * @file App.tsx
+ * @description Orquestador raíz de la aplicación web NORTH.
+ * Gestiona las tres vistas principales (`inicio`, `catalogo`, `juego`), persistencia de ruta,
+ * desplazamiento inverso en galería 3D, visor 360°, carrito de compras y transiciones con nube oscura.
+ */
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  GARMENTS,
-  formatCOP,
-  type CartEntry,
-  type GarmentProduct,
-  type GarmentSize,
-} from './data/northCatalog'
-import ShowroomZScene, { DOOR_PASS_THRESHOLD } from './components/world/DoorsEntranceScene'
-import CatalogEditorialView from './components/catalog/CatalogEditorialView'
-import GarmentViewerModal from './components/catalog/GarmentViewerModal'
-import Navbar from './components/ui/Navbar'
-import CartDrawer from './components/ui/CartDrawer'
-import CatalogCloudTransition from './components/ui/CatalogCloudTransition'
-import JuegoView from './components/juego/JuegoView'
+  PRENDAS,
+  formatearCOP,
+  type ItemCarrito,
+  type PrendaCatalogo,
+  type TallaPrenda,
+} from './datos/catalogoNorth'
+import EscenaGaleriaPrincipal, { UMBRAL_PASO_PUERTA } from './componentes/mundo/EscenaGaleriaPrincipal'
+import VistaCatalogoEditorial from './componentes/catalogo/VistaCatalogoEditorial'
+import ModalVisorPrenda from './componentes/catalogo/ModalVisorPrenda'
+import BarraNavegacion, { type ModoVistaPrincipal } from './componentes/interfaz/BarraNavegacion'
+import PanelCarrito from './componentes/interfaz/PanelCarrito'
+import TransicionNubeCatalogo from './componentes/interfaz/TransicionNubeCatalogo'
+import VistaJuego from './componentes/juego/VistaJuego'
 
-const CART_STORAGE_KEY = 'north-cart-v2'
-const VIEW_STORAGE_KEY = 'north-active-view'
+const CLAVE_CARRITO = 'north-cart-v2'
+const CLAVE_VISTA_ACTIVA = 'north-active-view'
 
-type AppViewMode = 'inicio' | 'catalogo' | 'juego'
-
-function resolveInitialViewMode(): AppViewMode {
+function resolverModoVistaInicial(): ModoVistaPrincipal {
   if (typeof window === 'undefined') return 'inicio'
   const hash = window.location.hash.replace('#', '').toLowerCase()
   if (hash === 'catalogo' || hash === 'juego' || hash === 'inicio') {
     return hash
   }
   try {
-    const saved = sessionStorage.getItem(VIEW_STORAGE_KEY)
-    if (saved === 'catalogo' || saved === 'juego' || saved === 'inicio') {
-      return saved
+    const guardada = sessionStorage.getItem(CLAVE_VISTA_ACTIVA)
+    if (guardada === 'catalogo' || guardada === 'juego' || guardada === 'inicio') {
+      return guardada
     }
   } catch {
-    // Ignore storage read errors
+    // Ignorar errores de lectura de almacenamiento
   }
   return 'inicio'
 }
 
 export default function App() {
-  const [viewMode, setViewMode] = useState<AppViewMode>(resolveInitialViewMode)
-  const [isMobile, setIsMobile] = useState(() =>
+  const [modoVista, setModoVista] = useState<ModoVistaPrincipal>(resolverModoVistaInicial)
+  const [esMovil, setEsMovil] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth < 860 : false,
   )
 
-  // Showroom interactive states
-  const [hoveredProduct, setHoveredProduct] = useState<GarmentProduct | null>(null)
-  const [pinnedProduct, setPinnedProduct] = useState<GarmentProduct | null>(null)
-  const [trioCenterIndex, setTrioCenterIndex] = useState(0)
-  const [inTrioZone, setInTrioZone] = useState(false)
-  const [pastEntranceDoor, setPastEntranceDoor] = useState(false)
+  const [prendaHover, setPrendaHover] = useState<PrendaCatalogo | null>(null)
+  const [prendaFijada, setPrendaFijada] = useState<PrendaCatalogo | null>(null)
+  const [indiceCentroTrio, setIndiceCentroTrio] = useState(0)
+  const [enZonaTrio, setEnZonaTrio] = useState(false)
+  const [pasoPuertaEntrada, setPasoPuertaEntrada] = useState(false)
 
-  // Modal + Scroll-restore ref (fixes the "X" button bug completely)
-  const [modalProduct, setModalProduct] = useState<GarmentProduct | null>(null)
-  const savedScrollRef = useRef<{ mode: 'inicio' | 'catalogo'; scrollY: number }>({
-    mode: 'inicio',
+  const [prendaModal, setPrendaModal] = useState<PrendaCatalogo | null>(null)
+  const scrollGuardadoRef = useRef<{ modo: 'inicio' | 'catalogo'; scrollY: number }>({
+    modo: 'inicio',
     scrollY: 0,
   })
-  const [portalTick, setPortalTick] = useState(0)
-  const [overscrollTick, setOverscrollTick] = useState(0)
-  const [bootHaze, setBootHaze] = useState<'wait' | 'fade' | 'done'>(() =>
-    resolveInitialViewMode() === 'inicio' ? 'wait' : 'done',
+  const [pulsoPortal, setPulsoPortal] = useState(0)
+  const [pulsoSobresalto, setPulsoSobresalto] = useState(0)
+  const [veloInicio, setVeloInicio] = useState<'esperar' | 'desvanecer' | 'listo'>(() =>
+    resolverModoVistaInicial() === 'inicio' ? 'esperar' : 'listo',
   )
-  const [cloudTransition, setCloudTransition] = useState<'catalogo' | 'inicio' | null>(null)
-  const overscrollLockRef = useRef(false)
-  const overscrollTimerRef = useRef<number | null>(null)
-  const bootSafetyRef = useRef<number | null>(null)
-  const inicioNeedBottomRef = useRef(resolveInitialViewMode() === 'inicio')
+  const [transicionNube, setTransicionNube] = useState<'catalogo' | 'inicio' | null>(null)
+  const bloqueoSobresaltoRef = useRef(false)
+  const timerSobresaltoRef = useRef<number | null>(null)
+  const timerSeguridadInicioRef = useRef<number | null>(null)
+  const necesitaFondoInicialRef = useRef(resolverModoVistaInicial() === 'inicio')
 
   useEffect(() => {
     try {
@@ -72,277 +75,261 @@ export default function App() {
         window.history.scrollRestoration = 'manual'
       }
     } catch {
-      // Ignore unsupported scrollRestoration
+      // Ignorar si no es compatible
     }
   }, [])
 
   useEffect(() => {
-    if (bootHaze !== 'wait') return
-    bootSafetyRef.current = window.setTimeout(() => {
-      setBootHaze('fade')
-      overscrollTimerRef.current = window.setTimeout(() => setBootHaze('done'), 720)
+    if (veloInicio !== 'esperar') return
+    timerSeguridadInicioRef.current = window.setTimeout(() => {
+      setVeloInicio('desvanecer')
+      timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 720)
     }, 1550)
     return () => {
-      if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
+      if (timerSeguridadInicioRef.current) window.clearTimeout(timerSeguridadInicioRef.current)
     }
-  }, [bootHaze])
+  }, [veloInicio])
 
-  const handleHeroLogoReady = useCallback(() => {
-    if (bootHaze !== 'wait') return
-    if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
-    // Hold dark shadow framing ~1.15s so fast->slow 3D NORTH spin is clearly visible against dark shadow
-    bootSafetyRef.current = window.setTimeout(() => {
-      setBootHaze('fade')
-      overscrollTimerRef.current = window.setTimeout(() => setBootHaze('done'), 720)
+  const alEstarLogoHeroListo = useCallback(() => {
+    if (veloInicio !== 'esperar') return
+    if (timerSeguridadInicioRef.current) window.clearTimeout(timerSeguridadInicioRef.current)
+    timerSeguridadInicioRef.current = window.setTimeout(() => {
+      setVeloInicio('desvanecer')
+      timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 720)
     }, 1150)
-  }, [bootHaze])
+  }, [veloInicio])
 
   useEffect(() => {
     return () => {
-      if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
-      if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
+      if (timerSobresaltoRef.current) window.clearTimeout(timerSobresaltoRef.current)
+      if (timerSeguridadInicioRef.current) window.clearTimeout(timerSeguridadInicioRef.current)
     }
   }, [])
 
-  // Keep active section synchronized with URL hash & sessionStorage so reloads stay on the current view
+  // Sincronización de vista con hash URL y sessionStorage para mantener sección al recargar
   useEffect(() => {
     try {
-      sessionStorage.setItem(VIEW_STORAGE_KEY, viewMode)
+      sessionStorage.setItem(CLAVE_VISTA_ACTIVA, modoVista)
     } catch {
-      // Ignore storage errors
+      // Ignorar errores de almacenamiento
     }
-    const targetHash = `#${viewMode}`
-    if (window.location.hash !== targetHash) {
-      window.history.replaceState(null, '', targetHash)
+    const hashObj = `#${modoVista}`
+    if (window.location.hash !== hashObj) {
+      window.history.replaceState(null, '', hashObj)
     }
-  }, [viewMode])
+  }, [modoVista])
 
   useEffect(() => {
-    const onHashChange = () => {
+    const alCambiarHash = () => {
       const hash = window.location.hash.replace('#', '').toLowerCase()
       if (hash === 'inicio' || hash === 'catalogo' || hash === 'juego') {
-        setViewMode(hash)
+        setModoVista(hash)
       }
     }
-    window.addEventListener('hashchange', onHashChange)
-    return () => window.removeEventListener('hashchange', onHashChange)
+    window.addEventListener('hashchange', alCambiarHash)
+    return () => window.removeEventListener('hashchange', alCambiarHash)
   }, [])
 
-  // Cart state
-  const [cartOpen, setCartOpen] = useState(false)
-  const [cart, setCart] = useState<CartEntry[]>(() => {
+  const [carritoAbierto, setCarritoAbierto] = useState(false)
+  const [carrito, setCarrito] = useState<ItemCarrito[]>(() => {
     try {
-      const raw = localStorage.getItem(CART_STORAGE_KEY)
-      if (!raw) return []
-      const parsed: CartEntry[] = JSON.parse(raw)
-      return parsed.map((entry) => {
-        const live = GARMENTS.find((g) => g.id === entry.productId)
-        return live
-          ? {
-              ...entry,
-              name: live.name,
-              shortColor: live.shortColor,
-              price: live.price,
-              thumb: live.thumb,
-            }
-          : entry
+      const bruto = localStorage.getItem(CLAVE_CARRITO)
+      if (!bruto) return []
+      const datos = JSON.parse(bruto) as Array<Partial<ItemCarrito> & {
+        key?: string
+        productId?: string
+        name?: string
+        shortColor?: string
+        price?: number
+        thumb?: string
+        size?: TallaPrenda
+        quantity?: number
+      }>
+      return datos.map((entrada) => {
+        const prodId = entrada.productoId ?? entrada.productId ?? ''
+        const talla = (entrada.talla ?? entrada.size ?? 'M') as TallaPrenda
+        const viva = PRENDAS.find((g) => g.id === prodId)
+        return {
+          clave: entrada.clave ?? entrada.key ?? `${prodId}::${talla}`,
+          productoId: prodId,
+          nombre: viva?.nombre ?? entrada.nombre ?? entrada.name ?? 'Prenda NORTH',
+          colorCorto: viva?.colorCorto ?? entrada.colorCorto ?? entrada.shortColor ?? '',
+          precio: viva?.precio ?? entrada.precio ?? entrada.price ?? 0,
+          miniatura: viva?.miniatura ?? entrada.miniatura ?? entrada.thumb ?? '',
+          talla,
+          cantidad: entrada.cantidad ?? entrada.quantity ?? 1,
+        }
       })
     } catch {
       return []
     }
   })
-  const [quickAdded, setQuickAdded] = useState(false)
+  const [agregadoRapido, setAgregadoRapido] = useState(false)
 
-  // Showroom scroll progress ref (zero re-render per scroll frame)
-  const showroomProgressRef = useRef(0)
-  const introTextRef = useRef<HTMLDivElement | null>(null)
+  const progresoGaleriaRef = useRef(0)
+  const textoIntroRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
     try {
-      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart))
+      localStorage.setItem(CLAVE_CARRITO, JSON.stringify(carrito))
     } catch {
-      // Ignore storage errors
+      // Ignorar errores de almacenamiento
     }
-  }, [cart])
+  }, [carrito])
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 859px)')
-    const sync = () => setIsMobile(mq.matches)
-    sync()
-    mq.addEventListener('change', sync)
-    return () => mq.removeEventListener('change', sync)
+    const sincronizar = () => setEsMovil(mq.matches)
+    sincronizar()
+    mq.addEventListener('change', sincronizar)
+    return () => mq.removeEventListener('change', sincronizar)
   }, [])
 
-  // Lock background scroll cleanly while 360° modal is open
   useEffect(() => {
-    if (modalProduct) {
-      document.body.style.overflow = 'hidden'
-    } else {
-      document.body.style.overflow = ''
-    }
+    document.body.style.overflow = prendaModal ? 'hidden' : ''
     return () => {
       document.body.style.overflow = ''
     }
-  }, [modalProduct])
+  }, [prendaModal])
 
-  // Drive inverted Z-axis Showroom scroll deterministically:
-  // scrollY = maxScroll -> p = 0 (entrance); scroll UP -> move forward (p -> 1); scroll DOWN -> move backward (p -> 0)
+  // Desplazamiento inverso en el eje Z del showroom: scroll abajo -> atrás, scroll arriba -> avanzar
   useEffect(() => {
-    if (viewMode !== 'inicio') return
-
+    if (modoVista !== 'inicio') return
     let rafId = 0
 
-    if (inicioNeedBottomRef.current) {
-      inicioNeedBottomRef.current = false
-      const snapToEntrance = () => {
-        const maxScrollInit = Math.max(
-          document.documentElement.scrollHeight - window.innerHeight,
-          1,
-        )
-        window.scrollTo({ top: maxScrollInit, behavior: 'auto' })
+    const actualizar = () => {
+      if (prendaModal) return
+      const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1)
+      const y = Math.min(Math.max(window.scrollY, 0), maxScroll)
+      const p = Math.min(Math.max(1 - y / maxScroll, 0), 1)
+      progresoGaleriaRef.current = p
+
+      if (textoIntroRef.current) {
+        const op = Math.max(0, 1 - p / 0.12)
+        textoIntroRef.current.style.opacity = op.toFixed(3)
+        textoIntroRef.current.style.visibility = op < 0.02 ? 'hidden' : 'visible'
       }
-      snapToEntrance()
+
+      setEnZonaTrio(p >= 0.72 && p < 0.92)
+
+      const desbloqueado = p >= UMBRAL_PASO_PUERTA
+      setPasoPuertaEntrada(desbloqueado)
+      if (!desbloqueado) {
+        setPrendaHover(null)
+        setPrendaFijada(null)
+        document.body.style.cursor = 'auto'
+      }
+    }
+
+    if (necesitaFondoInicialRef.current) {
+      necesitaFondoInicialRef.current = false
+      const ajustarEntrada = () => {
+        const maxInit = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1)
+        window.scrollTo({ top: maxInit, behavior: 'auto' })
+      }
+      ajustarEntrada()
       window.requestAnimationFrame(() => {
-        snapToEntrance()
-        update()
+        ajustarEntrada()
+        actualizar()
       })
     }
 
-    const update = () => {
-      if (modalProduct) return
-      const maxScroll = Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        1,
-      )
-      const y = Math.min(Math.max(window.scrollY, 0), maxScroll)
-      const p = Math.min(Math.max(1 - y / maxScroll, 0), 1)
-      showroomProgressRef.current = p
-
-      if (introTextRef.current) {
-        const op = Math.max(0, 1 - p / 0.12)
-        introTextRef.current.style.opacity = op.toFixed(3)
-        introTextRef.current.style.visibility = op < 0.02 ? 'hidden' : 'visible'
-      }
-
-      // Show trio carousel arrows inside the 3-garment centerpiece zone before approaching the final two doors
-      setInTrioZone(p >= 0.72 && p < 0.92)
-
-      // Clear any hovered/pinned showroom state and reset cursor while outside the entrance doors
-      const unlocked = p >= DOOR_PASS_THRESHOLD
-      setPastEntranceDoor(unlocked)
-      if (!unlocked) {
-        setHoveredProduct(null)
-        setPinnedProduct(null)
+    const alScroll = () => {
+      const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1)
+      const sigP = Math.min(Math.max(1 - window.scrollY / maxScroll, 0), 1)
+      progresoGaleriaRef.current = sigP
+      if (sigP < UMBRAL_PASO_PUERTA && document.body.style.cursor !== 'auto') {
         document.body.style.cursor = 'auto'
       }
-    }
-
-    const onScroll = () => {
-      // Update progress ref immediately so fast reverse scroll never misses 0
-      const maxScroll = Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        1,
-      )
-      const nextP = Math.min(Math.max(1 - window.scrollY / maxScroll, 0), 1)
-      showroomProgressRef.current = nextP
-      if (nextP < DOOR_PASS_THRESHOLD && document.body.style.cursor !== 'auto') {
-        document.body.style.cursor = 'auto'
-      }
-
       if (rafId) return
       rafId = window.requestAnimationFrame(() => {
         rafId = 0
-        update()
+        actualizar()
       })
     }
 
-    let wheelAccum = 0
-    let touchStartY: number | null = null
+    let acumRueda = 0
+    let inicioToqueY: number | null = null
 
-    const triggerOverscrollToInicio = () => {
-      if (overscrollLockRef.current || modalProduct || bootHaze === 'wait' || cloudTransition) return
-      overscrollLockRef.current = true
-      setOverscrollTick((t) => t + 1)
-      if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
-      overscrollTimerRef.current = window.setTimeout(() => {
-        setCloudTransition('inicio')
+    const dispararCruceAlInicio = () => {
+      if (bloqueoSobresaltoRef.current || prendaModal || veloInicio === 'esperar' || transicionNube) {
+        return
+      }
+      bloqueoSobresaltoRef.current = true
+      setPulsoSobresalto((t) => t + 1)
+      if (timerSobresaltoRef.current) window.clearTimeout(timerSobresaltoRef.current)
+      timerSobresaltoRef.current = window.setTimeout(() => {
+        setTransicionNube('inicio')
       }, 190)
     }
 
-    const atEndOfHall = () => window.scrollY <= 8 && showroomProgressRef.current >= 0.95
+    const alFinalPasillo = () => window.scrollY <= 8 && progresoGaleriaRef.current >= 0.95
 
-    const onWheel = (e: WheelEvent) => {
-      // Forward travel corresponds to scrolling UP (deltaY < 0)
-      if (e.deltaY >= 0) {
-        wheelAccum = 0
+    const alMoverRueda = (e: WheelEvent) => {
+      if (e.deltaY >= 0 || !alFinalPasillo()) {
+        acumRueda = 0
         return
       }
-      if (!atEndOfHall()) {
-        wheelAccum = 0
-        return
-      }
-      wheelAccum += Math.abs(e.deltaY)
-      if (wheelAccum >= 32) {
-        wheelAccum = 0
-        triggerOverscrollToInicio()
+      acumRueda += Math.abs(e.deltaY)
+      if (acumRueda >= 32) {
+        acumRueda = 0
+        dispararCruceAlInicio()
       }
     }
 
-    const onTouchStart = (e: TouchEvent) => {
-      touchStartY = e.touches[0]?.clientY ?? null
+    const alTocarInicio = (e: TouchEvent) => {
+      inicioToqueY = e.touches[0]?.clientY ?? null
     }
 
-    const onTouchMove = (e: TouchEvent) => {
-      if (touchStartY === null || !atEndOfHall()) return
-      const curY = e.touches[0]?.clientY ?? touchStartY
-      if (curY - touchStartY > 28) {
-        touchStartY = null
-        triggerOverscrollToInicio()
+    const alMoverToque = (e: TouchEvent) => {
+      if (inicioToqueY === null || !alFinalPasillo()) return
+      const actY = e.touches[0]?.clientY ?? inicioToqueY
+      if (actY - inicioToqueY > 28) {
+        inicioToqueY = null
+        dispararCruceAlInicio()
       }
     }
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.key === 'ArrowUp' || e.key === 'PageUp') && atEndOfHall()) {
-        triggerOverscrollToInicio()
+    const alTecla = (e: KeyboardEvent) => {
+      if ((e.key === 'ArrowUp' || e.key === 'PageUp') && alFinalPasillo()) {
+        dispararCruceAlInicio()
       }
     }
 
-    update()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', update, { passive: true })
-    window.addEventListener('wheel', onWheel, { passive: true })
-    window.addEventListener('touchstart', onTouchStart, { passive: true })
-    window.addEventListener('touchmove', onTouchMove, { passive: true })
-    window.addEventListener('keydown', onKeyDown)
+    actualizar()
+    window.addEventListener('scroll', alScroll, { passive: true })
+    window.addEventListener('resize', actualizar, { passive: true })
+    window.addEventListener('wheel', alMoverRueda, { passive: true })
+    window.addEventListener('touchstart', alTocarInicio, { passive: true })
+    window.addEventListener('touchmove', alMoverToque, { passive: true })
+    window.addEventListener('keydown', alTecla)
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId)
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', update)
-      window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('touchstart', onTouchStart)
-      window.removeEventListener('touchmove', onTouchMove)
-      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('scroll', alScroll)
+      window.removeEventListener('resize', actualizar)
+      window.removeEventListener('wheel', alMoverRueda)
+      window.removeEventListener('touchstart', alTocarInicio)
+      window.removeEventListener('touchmove', alMoverToque)
+      window.removeEventListener('keydown', alTecla)
     }
-  }, [viewMode, modalProduct, bootHaze, cloudTransition])
+  }, [modoVista, prendaModal, veloInicio, transicionNube])
 
-  // Open 360° modal while saving exact scroll & view position
-  const handleInspectProduct = useCallback(
-    (product: GarmentProduct) => {
-      savedScrollRef.current = {
-        mode: viewMode === 'catalogo' ? 'catalogo' : 'inicio',
+  const alInspeccionarPrenda = useCallback(
+    (prenda: PrendaCatalogo) => {
+      scrollGuardadoRef.current = {
+        modo: modoVista === 'catalogo' ? 'catalogo' : 'inicio',
         scrollY: window.scrollY,
       }
-      setModalProduct(product)
+      setPrendaModal(prenda)
     },
-    [viewMode],
+    [modoVista],
   )
 
-  // Close 360° modal ("X" button) and restore exact previous view & scrollY
-  const handleCloseModal = useCallback(() => {
-    const { mode, scrollY } = savedScrollRef.current
-    inicioNeedBottomRef.current = false
-    setModalProduct(null)
-    setViewMode(mode)
+  const alCerrarModal = useCallback(() => {
+    const { modo, scrollY } = scrollGuardadoRef.current
+    necesitaFondoInicialRef.current = false
+    setPrendaModal(null)
+    setModoVista(modo)
     window.requestAnimationFrame(() => {
       window.requestAnimationFrame(() => {
         window.scrollTo({ top: scrollY, behavior: 'auto' })
@@ -350,171 +337,162 @@ export default function App() {
     })
   }, [])
 
-  const handleGoInicio = useCallback(() => {
-    if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
-    overscrollLockRef.current = false
-    setCloudTransition(null)
-    setModalProduct(null)
-    setPinnedProduct(null)
-    setHoveredProduct(null)
+  const alIrInicio = useCallback(() => {
+    if (timerSobresaltoRef.current) window.clearTimeout(timerSobresaltoRef.current)
+    bloqueoSobresaltoRef.current = false
+    setTransicionNube(null)
+    setPrendaModal(null)
+    setPrendaFijada(null)
+    setPrendaHover(null)
     document.body.style.cursor = 'auto'
-    if (viewMode === 'inicio') {
-      const maxScroll = Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        1,
-      )
+    if (modoVista === 'inicio') {
+      const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1)
       window.scrollTo({ top: maxScroll, behavior: 'smooth' })
       return
     }
-    showroomProgressRef.current = 0
-    setPastEntranceDoor(false)
-    setInTrioZone(false)
-    setPortalTick((t) => t + 1)
-    inicioNeedBottomRef.current = true
-    setViewMode('inicio')
-  }, [viewMode])
+    progresoGaleriaRef.current = 0
+    setPasoPuertaEntrada(false)
+    setEnZonaTrio(false)
+    setPulsoPortal((t) => t + 1)
+    necesitaFondoInicialRef.current = true
+    setModoVista('inicio')
+  }, [modoVista])
 
-  const handleResetInicioInstant = useCallback(() => {
-    const maxScroll = Math.max(
-      document.documentElement.scrollHeight - window.innerHeight,
-      1,
-    )
-    showroomProgressRef.current = 0
-    setPinnedProduct(null)
-    setHoveredProduct(null)
-    setPastEntranceDoor(false)
-    setInTrioZone(false)
-    setPortalTick((t) => t + 1)
+  const reiniciarInicioAlInstante = useCallback(() => {
+    const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1)
+    progresoGaleriaRef.current = 0
+    setPrendaFijada(null)
+    setPrendaHover(null)
+    setPasoPuertaEntrada(false)
+    setEnZonaTrio(false)
+    setPulsoPortal((t) => t + 1)
     window.scrollTo({ top: maxScroll, behavior: 'auto' })
   }, [])
 
-  const handleGoCatalogo = useCallback(() => {
-    setModalProduct(null)
-    setPinnedProduct(null)
-    setHoveredProduct(null)
+  const alIrCatalogo = useCallback(() => {
+    setPrendaModal(null)
+    setPrendaFijada(null)
+    setPrendaHover(null)
     document.body.style.cursor = 'auto'
-    setViewMode('catalogo')
+    setModoVista('catalogo')
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0, behavior: 'auto' })
     })
   }, [])
 
-  const handleEnterJuego = useCallback(() => {
-    if (overscrollTimerRef.current) window.clearTimeout(overscrollTimerRef.current)
-    overscrollLockRef.current = false
-    setCloudTransition(null)
-    setModalProduct(null)
-    setPinnedProduct(null)
-    setHoveredProduct(null)
+  const alEntrarJuego = useCallback(() => {
+    if (timerSobresaltoRef.current) window.clearTimeout(timerSobresaltoRef.current)
+    bloqueoSobresaltoRef.current = false
+    setTransicionNube(null)
+    setPrendaModal(null)
+    setPrendaFijada(null)
+    setPrendaHover(null)
     document.body.style.cursor = 'auto'
-    setViewMode('juego')
+    setModoVista('juego')
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [])
 
-  const handleStartCatalogCloud = useCallback(() => {
-    overscrollLockRef.current = true
-    setModalProduct(null)
-    setPinnedProduct(null)
-    setHoveredProduct(null)
+  const iniciarNubeCatalogo = useCallback(() => {
+    bloqueoSobresaltoRef.current = true
+    setPrendaModal(null)
+    setPrendaFijada(null)
+    setPrendaHover(null)
     document.body.style.cursor = 'auto'
-    setCloudTransition('catalogo')
+    setTransicionNube('catalogo')
   }, [])
 
-  const handleCloudDone = useCallback(() => {
-    overscrollLockRef.current = false
-    setCloudTransition(null)
+  const alFinalizarNube = useCallback(() => {
+    bloqueoSobresaltoRef.current = false
+    setTransicionNube(null)
   }, [])
 
-  const handleAddToCart = useCallback((product: GarmentProduct, size: GarmentSize) => {
-    const key = `${product.id}::${size}`
-    setCart((prev) => {
-      const existing = prev.find((i) => i.key === key)
-      if (existing) {
-        return prev.map((i) => (i.key === key ? { ...i, quantity: i.quantity + 1 } : i))
+  const alAgregarCarrito = useCallback((prenda: PrendaCatalogo, talla: TallaPrenda) => {
+    const clave = `${prenda.id}::${talla}`
+    setCarrito((prev) => {
+      const existente = prev.find((i) => i.clave === clave)
+      if (existente) {
+        return prev.map((i) => (i.clave === clave ? { ...i, cantidad: i.cantidad + 1 } : i))
       }
       return [
         ...prev,
         {
-          key,
-          productId: product.id,
-          name: product.name,
-          shortColor: product.shortColor,
-          price: product.price,
-          thumb: product.thumb,
-          size,
-          quantity: 1,
+          clave,
+          productoId: prenda.id,
+          nombre: prenda.nombre,
+          colorCorto: prenda.colorCorto,
+          precio: prenda.precio,
+          miniatura: prenda.miniatura,
+          talla,
+          cantidad: 1,
         },
       ]
     })
   }, [])
 
-  const handleUpdateQty = useCallback((key: string, delta: number) => {
-    setCart((prev) =>
+  const alActualizarCantidad = useCallback((clave: string, delta: number) => {
+    setCarrito((prev) =>
       prev
-        .map((i) => (i.key === key ? { ...i, quantity: i.quantity + delta } : i))
-        .filter((i) => i.quantity > 0),
+        .map((i) => (i.clave === clave ? { ...i, cantidad: i.cantidad + delta } : i))
+        .filter((i) => i.cantidad > 0),
     )
   }, [])
 
-  const handleRemove = useCallback((key: string) => {
-    setCart((prev) => prev.filter((i) => i.key !== key))
+  const alEliminarCarrito = useCallback((clave: string) => {
+    setCarrito((prev) => prev.filter((i) => i.clave !== clave))
   }, [])
 
-  const handleClear = useCallback(() => {
-    setCart([])
+  const alVaciarCarrito = useCallback(() => {
+    setCarrito([])
   }, [])
 
-  const activeShowroomProduct = pinnedProduct ?? hoveredProduct
-  const trioCenterProduct = GARMENTS[trioCenterIndex % GARMENTS.length]
-  const cartCount = useMemo(() => cart.reduce((s, i) => s + i.quantity, 0), [cart])
+  const prendaActivaGaleria = prendaFijada ?? prendaHover
+  const prendaCentroTrio = PRENDAS[indiceCentroTrio % PRENDAS.length]
+  const cantidadCarrito = useMemo(
+    () => carrito.reduce((s, i) => s + i.cantidad, 0),
+    [carrito],
+  )
 
   return (
     <div className="relative bg-obsidian text-white">
-      {/* Static plain NORTH logo + Frosted glass Navbar + Cart */}
-      <Navbar
-        viewMode={viewMode}
-        cartCount={cartCount}
-        onGoInicio={handleGoInicio}
-        onGoCatalogo={handleGoCatalogo}
-        onGoJuego={handleEnterJuego}
-        onOpenCart={() => setCartOpen(true)}
+      <BarraNavegacion
+        modoVista={modoVista}
+        cantidadCarrito={cantidadCarrito}
+        alIrInicio={alIrInicio}
+        alIrCatalogo={alIrCatalogo}
+        alIrJuego={alEntrarJuego}
+        alAbrirCarrito={() => setCarritoAbierto(true)}
       />
 
-      {viewMode === 'inicio' ? (
+      {modoVista === 'inicio' ? (
         <>
-          {/* 3D Z-Axis Showroom: Entry Doors -> Side Garments -> 3-Piece Trio -> Dual Exit Doors */}
-          <ShowroomZScene
-            progressRef={showroomProgressRef}
-            portalTick={portalTick}
-            overscrollTick={overscrollTick}
-            activeProductId={pastEntranceDoor ? (activeShowroomProduct?.id ?? null) : null}
-            trioCenterIndex={trioCenterIndex}
-            isMobile={isMobile}
-            canInteract={pastEntranceDoor}
-            onHoverProduct={(p) => {
-              if (showroomProgressRef.current < DOOR_PASS_THRESHOLD) return
-              if (!pinnedProduct) setHoveredProduct(p)
+          <EscenaGaleriaPrincipal
+            progresoRef={progresoGaleriaRef}
+            pulsoPortal={pulsoPortal}
+            pulsoSobresalto={pulsoSobresalto}
+            idPrendaActiva={pasoPuertaEntrada ? (prendaActivaGaleria?.id ?? null) : null}
+            indiceCentroTrio={indiceCentroTrio}
+            esMovil={esMovil}
+            puedeInteractuar={pasoPuertaEntrada}
+            alPasarCursorPrenda={(p) => {
+              if (progresoGaleriaRef.current < UMBRAL_PASO_PUERTA) return
+              if (!prendaFijada) setPrendaHover(p)
             }}
-            onSelectProduct={(p) => {
-              if (showroomProgressRef.current < DOOR_PASS_THRESHOLD) return
-              setPinnedProduct(p)
-              setQuickAdded(false)
+            alSeleccionarPrenda={(p) => {
+              if (progresoGaleriaRef.current < UMBRAL_PASO_PUERTA) return
+              setPrendaFijada(p)
+              setAgregadoRapido(false)
             }}
-            onEnterJuego={handleEnterJuego}
-            onEnterCatalogo={handleStartCatalogCloud}
-            onLogoReady={handleHeroLogoReady}
+            alEntrarJuego={alEntrarJuego}
+            alEntrarCatalogo={iniciarNubeCatalogo}
+            alEstarLogoListo={alEstarLogoHeroListo}
           />
 
-          {/* Initial dark vault prompt (hidden cleanly inside outer wrapper while boot haze is active) */}
           <div
             className={`pointer-events-none fixed inset-x-0 bottom-12 sm:bottom-16 z-20 transition-opacity duration-700 ease-out ${
-              bootHaze === 'wait' ? 'opacity-0 invisible' : 'opacity-100'
+              veloInicio === 'esperar' ? 'opacity-0 invisible' : 'opacity-100'
             }`}
           >
-            <div
-              ref={introTextRef}
-              className="flex flex-col items-center text-center px-5 select-none"
-            >
+            <div ref={textoIntroRef} className="flex flex-col items-center text-center px-5 select-none">
               <p className="text-[10px] font-mono tracking-[0.32em] uppercase text-zinc-400">
                 ESTUDIO TEXTIL · ARCHIVO 01
               </p>
@@ -536,28 +514,27 @@ export default function App() {
             </div>
           </div>
 
-          {/* Highlighted garment info card on hover/click inside showroom (only past entrance door) */}
-          {pastEntranceDoor && activeShowroomProduct && (
+          {pasoPuertaEntrada && prendaActivaGaleria && (
             <div className="pointer-events-none fixed bottom-20 sm:bottom-24 inset-x-0 z-30 flex justify-center px-4">
               <div className="pointer-events-auto glass-dark rounded-2xl p-4 sm:p-5 w-full max-w-md text-white select-none">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[9.5px] font-mono tracking-[0.22em] uppercase text-[#D8C7B4]">
-                      {activeShowroomProduct.code} · {activeShowroomProduct.shortColor}
+                      {prendaActivaGaleria.codigo} · {prendaActivaGaleria.colorCorto}
                     </p>
                     <h3 className="font-display text-2xl text-white mt-0.5">
-                      {activeShowroomProduct.name}
+                      {prendaActivaGaleria.nombre}
                     </h3>
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-mono font-semibold text-[#D8C7B4]">
-                      {formatCOP(activeShowroomProduct.price)}
+                      {formatearCOP(prendaActivaGaleria.precio)}
                     </span>
-                    {pinnedProduct && (
+                    {prendaFijada && (
                       <button
                         onClick={() => {
-                          setPinnedProduct(null)
-                          setHoveredProduct(null)
+                          setPrendaFijada(null)
+                          setPrendaHover(null)
                         }}
                         aria-label="Quitar selección"
                         className="glass-dark w-7 h-7 rounded-full flex items-center justify-center text-xs text-white/80 hover:text-white cursor-pointer"
@@ -569,38 +546,37 @@ export default function App() {
                 </div>
 
                 <p className="text-xs text-zinc-300 leading-relaxed mt-2">
-                  {activeShowroomProduct.craftDetail}
+                  {prendaActivaGaleria.detalleConfeccion}
                 </p>
 
                 <div className="mt-3.5 flex items-center gap-2">
                   <button
-                    onClick={() => handleInspectProduct(activeShowroomProduct)}
+                    onClick={() => alInspeccionarPrenda(prendaActivaGaleria)}
                     className="glass-dark px-4 py-2 rounded-full text-[10px] tracking-[0.16em] uppercase text-white hover:bg-white/20 transition-all cursor-pointer"
                   >
                     Ver 360°
                   </button>
                   <button
                     onClick={() => {
-                      handleAddToCart(activeShowroomProduct, 'M')
-                      setQuickAdded(true)
-                      setTimeout(() => setQuickAdded(false), 1400)
+                      alAgregarCarrito(prendaActivaGaleria, 'M')
+                      setAgregadoRapido(true)
+                      setTimeout(() => setAgregadoRapido(false), 1400)
                     }}
                     className="px-4 py-2 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10px] font-semibold tracking-[0.16em] uppercase hover:bg-[#C5AF97] transition-colors cursor-pointer"
                   >
-                    {quickAdded ? '✓ Añadido (M)' : 'Añadir al carrito'}
+                    {agregadoRapido ? '✓ Añadido (M)' : 'Añadir al carrito'}
                   </button>
                 </div>
               </div>
             </div>
           )}
 
-          {/* Final 3-garment Trio arrows (cycle through all 16 garments) */}
-          {inTrioZone && (
+          {enZonaTrio && (
             <div className="pointer-events-none fixed bottom-5 sm:bottom-8 inset-x-0 z-30 flex justify-center px-4">
               <div className="pointer-events-auto glass-dark rounded-full px-3 py-1.5 flex items-center gap-3 select-none">
                 <button
                   onClick={() =>
-                    setTrioCenterIndex((i) => (i - 1 + GARMENTS.length) % GARMENTS.length)
+                    setIndiceCentroTrio((i) => (i - 1 + PRENDAS.length) % PRENDAS.length)
                   }
                   aria-label="Prenda anterior en trío"
                   className="glass-dark w-8 h-8 rounded-full flex items-center justify-center text-xs text-white hover:bg-white/20 cursor-pointer"
@@ -608,20 +584,18 @@ export default function App() {
                   ←
                 </button>
                 <button
-                  onClick={() => handleInspectProduct(trioCenterProduct)}
+                  onClick={() => alInspeccionarPrenda(prendaCentroTrio)}
                   className="px-2 text-center cursor-pointer"
                 >
                   <span className="block text-[9px] font-mono tracking-[0.2em] uppercase text-[#D8C7B4]">
-                    {trioCenterProduct.code} · {formatCOP(trioCenterProduct.price)}
+                    {prendaCentroTrio.codigo} · {formatearCOP(prendaCentroTrio.precio)}
                   </span>
                   <span className="block text-[11px] font-medium tracking-wider text-white">
-                    {trioCenterProduct.name}
+                    {prendaCentroTrio.nombre}
                   </span>
                 </button>
                 <button
-                  onClick={() =>
-                    setTrioCenterIndex((i) => (i + 1) % GARMENTS.length)
-                  }
+                  onClick={() => setIndiceCentroTrio((i) => (i + 1) % PRENDAS.length)}
                   aria-label="Siguiente prenda en trío"
                   className="glass-dark w-8 h-8 rounded-full flex items-center justify-center text-xs text-white hover:bg-white/20 cursor-pointer"
                 >
@@ -631,49 +605,42 @@ export default function App() {
             </div>
           )}
 
-          {/* Scroll track ONLY for the Z-axis Showroom (stops stably at end without bouncing back) */}
           <main className="relative z-0 pointer-events-none select-none" aria-hidden="true">
             <div className="h-[520vh]" />
           </main>
         </>
-      ) : viewMode === 'catalogo' ? (
-        <CatalogEditorialView
-          onInspectProduct={handleInspectProduct}
-          onAddToCart={handleAddToCart}
+      ) : modoVista === 'catalogo' ? (
+        <VistaCatalogoEditorial
+          alInspeccionarPrenda={alInspeccionarPrenda}
+          alAgregarCarrito={alAgregarCarrito}
         />
       ) : (
-        <JuegoView
-          onGoInicio={handleGoInicio}
-          onGoCatalogo={handleGoCatalogo}
-        />
+        <VistaJuego alIrInicio={alIrInicio} alIrCatalogo={alIrCatalogo} />
       )}
 
-      {/* 360° Garment Inspector Modal (with exact scroll/view restore on X) */}
-      <GarmentViewerModal
-        product={modalProduct}
-        isMobile={isMobile}
-        onClose={handleCloseModal}
-        onSelectProduct={setModalProduct}
-        onAddToCart={handleAddToCart}
+      <ModalVisorPrenda
+        prenda={prendaModal}
+        esMovil={esMovil}
+        alCerrar={alCerrarModal}
+        alSeleccionarPrenda={setPrendaModal}
+        alAgregarCarrito={alAgregarCarrito}
       />
 
-      {/* Luxury Dark Smoked Glass Cart Drawer */}
-      <CartDrawer
-        open={cartOpen}
-        items={cart}
-        onClose={() => setCartOpen(false)}
-        onUpdateQty={handleUpdateQty}
-        onRemove={handleRemove}
-        onClear={handleClear}
-        onGoCatalogo={handleGoCatalogo}
+      <PanelCarrito
+        abierto={carritoAbierto}
+        elementos={carrito}
+        alCerrar={() => setCarritoAbierto(false)}
+        alActualizarCantidad={alActualizarCantidad}
+        alEliminar={alEliminarCarrito}
+        alVaciar={alVaciarCarrito}
+        alIrCatalogo={alIrCatalogo}
       />
 
-      {/* Dark Smoky Obsidian Boot Vignette framing Hero NORTH spin before doors & text emerge */}
-      {bootHaze !== 'done' && (
+      {veloInicio !== 'listo' && (
         <div
           aria-hidden="true"
           className={`pointer-events-none fixed inset-0 z-30 transition-opacity duration-700 ease-out ${
-            bootHaze === 'wait' ? 'opacity-100' : 'opacity-0'
+            veloInicio === 'esperar' ? 'opacity-100' : 'opacity-0'
           }`}
           style={{
             background:
@@ -682,14 +649,13 @@ export default function App() {
         />
       )}
 
-      {/* Fast Dark Obsidian Cloud + 3D NORTH Decelerating Spin (end-door / overscroll transitions) */}
-      <CatalogCloudTransition
-        active={Boolean(cloudTransition)}
-        isMobile={isMobile}
-        onSwitchView={
-          cloudTransition === 'inicio' ? handleResetInicioInstant : handleGoCatalogo
+      <TransicionNubeCatalogo
+        activa={Boolean(transicionNube)}
+        esMovil={esMovil}
+        alCambiarVista={
+          transicionNube === 'inicio' ? reiniciarInicioAlInstante : alIrCatalogo
         }
-        onDone={handleCloudDone}
+        alFinalizar={alFinalizarNube}
       />
     </div>
   )

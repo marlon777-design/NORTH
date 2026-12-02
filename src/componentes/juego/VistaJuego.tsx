@@ -1,0 +1,1061 @@
+/**
+ * @file VistaJuego.tsx
+ * @description Interfaz completa del modo de sigilo en primera persona ("Atraco Nocturno en NORTH").
+ * Gestiona el HUD en vivo, el mini-radar táctico SVG actualizado vía rAF sin re-renders,
+ * los controles de teclado/ratón/rueda/táctiles, agacharse [C], girar 180° [V],
+ * golpear por la espalda [F] y robar/sabotear [E].
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { formatearCOP, type PrendaCatalogo } from '../../datos/catalogoNorth'
+import EscenaAtraco, {
+  APARICION_EXTERIOR,
+  CUBIERTAS_SIGILO,
+  FACHADA_Z,
+  LIMITE_X_ARENA,
+  PILARES_COBERTURA,
+  POSICION_SABOTAJE,
+  PUESTOS_BOTIN,
+  type EstadoEntradaAtraco,
+  type InstantaneaRadar,
+  type InteraccionCercana,
+  type MotivoFinRonda,
+} from './EscenaAtraco'
+import {
+  reproducirAcordeEscape,
+  reproducirGolpeSigilo,
+  reproducirPulsoSabotaje,
+  reproducirSirenaAlarma,
+  reproducirSonidoRobo,
+} from './audioAtraco'
+
+export const CLAVE_RECORD_ATRACO = 'north_heist_record_cop'
+
+interface PropiedadesVistaJuego {
+  alIrInicio: () => void
+  alIrCatalogo: () => void
+}
+
+type EstadoRonda = 'jugando' | MotivoFinRonda
+
+function leerRecordCOP(): number {
+  try {
+    const bruto = localStorage.getItem(CLAVE_RECORD_ATRACO)
+    const valor = bruto ? Number(bruto) : 0
+    return Number.isFinite(valor) && valor > 0 ? valor : 0
+  } catch {
+    return 0
+  }
+}
+
+function liberarBloqueoPuntero() {
+  try {
+    if (document.pointerLockElement) {
+      document.exitPointerLock()
+    }
+  } catch {
+    // Ignorar errores de liberación
+  }
+}
+
+const RADAR_Z_MIN = -28.6
+const RADAR_Z_SPAN = 49.6
+const mapearRadarX = (wx: number) => 45 + (wx / (LIMITE_X_ARENA + 0.7)) * 39
+const mapearRadarZ = (wz: number) => 7 + ((wz - RADAR_Z_MIN) / RADAR_Z_SPAN) * 118
+
+export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVistaJuego) {
+  const [idRonda, setIdRonda] = useState(1)
+  const [estadoRonda, setEstadoRonda] = useState<EstadoRonda>('jugando')
+  const [segundosRestantes, setSegundosRestantes] = useState(75)
+  const [listaRobada, setListaRobada] = useState<PrendaCatalogo[]>([])
+  const [cercano, setCercano] = useState<InteraccionCercana>(null)
+  const [sabotajeRestante, setSabotajeRestante] = useState(0)
+  const [enfriamientoSabotaje, setEnfriamientoSabotaje] = useState(0)
+  const [sospechaPct, setSospechaPct] = useState(0)
+  const [agachado, setAgachado] = useState(false)
+  const [exterior, setExterior] = useState(true)
+  const [recordCOP, setRecordCOP] = useState<number>(leerRecordCOP)
+  const [nuevoRecord, setNuevoRecord] = useState(false)
+  const [destelloAlarma, setDestelloAlarma] = useState(false)
+  const [punteroBloqueado, setPunteroBloqueado] = useState(false)
+  const [silenciado, setSilenciado] = useState(false)
+
+  const botinSetRef = useRef<Set<string>>(new Set())
+  const listaRobadaRef = useRef<PrendaCatalogo[]>([])
+  const anilloProgresoRef = useRef<SVGCircleElement | null>(null)
+  const perillaJoyRef = useRef<HTMLDivElement | null>(null)
+  const alarmaTimerRef = useRef<number | null>(null)
+
+  const radarJugadorRef = useRef<SVGGElement | null>(null)
+  const radarCamarasRef = useRef<(SVGCircleElement | null)[]>([])
+  const radarLaseresRef = useRef<(SVGLineElement | null)[]>([])
+  const radarPoliciasRef = useRef<(SVGGElement | null)[]>([])
+  const radarRotorRef = useRef<SVGLineElement | null>(null)
+
+  const radarRef = useRef<InstantaneaRadar>({
+    px: APARICION_EXTERIOR.x,
+    pz: APARICION_EXTERIOR.z,
+    yaw: 0,
+    segundosSabotaje: 0,
+    sospecha: 0,
+    agachado: false,
+    exterior: true,
+    camaras: [],
+    laseres: [],
+    policias: [],
+    anguloRotor: 0,
+  })
+
+  const origenJoyRef = useRef<{ activo: boolean; x: number; y: number }>({
+    activo: false,
+    x: 0,
+    y: 0,
+  })
+  const arrastreVistaRef = useRef<{ activo: boolean; ultX: number; ultY: number }>({
+    activo: false,
+    ultX: 0,
+    ultY: 0,
+  })
+
+  const entradaRef = useRef<EstadoEntradaAtraco>({
+    adelante: false,
+    atras: false,
+    izquierda: false,
+    derecha: false,
+    girarIzquierda: false,
+    girarDerecha: false,
+    correr: false,
+    agacharse: false,
+    interactuar: false,
+    disparoGiro180: 0,
+    disparoGolpe: 0,
+    impulsoRueda: 0,
+    joyX: 0,
+    joyY: 0,
+    deltaVistaX: 0,
+    deltaVistaY: 0,
+  })
+
+  const idsRecolectados = useMemo(() => listaRobada.map((g) => g.id), [listaRobada])
+  const botinActualCOP = useMemo(
+    () => listaRobada.reduce((suma, item) => suma + item.precio, 0),
+    [listaRobada],
+  )
+  const idObjetivo = cercano?.tipo === 'prenda' ? cercano.prenda.id : null
+
+  const reiniciarEntradas = useCallback(() => {
+    const giroActual = entradaRef.current.disparoGiro180
+    const golpeActual = entradaRef.current.disparoGolpe
+    entradaRef.current = {
+      adelante: false,
+      atras: false,
+      izquierda: false,
+      derecha: false,
+      girarIzquierda: false,
+      girarDerecha: false,
+      correr: false,
+      agacharse: false,
+      interactuar: false,
+      disparoGiro180: giroActual,
+      disparoGolpe: golpeActual,
+      impulsoRueda: 0,
+      joyX: 0,
+      joyY: 0,
+      deltaVistaX: 0,
+      deltaVistaY: 0,
+    }
+    origenJoyRef.current.activo = false
+    arrastreVistaRef.current.activo = false
+    if (perillaJoyRef.current) {
+      perillaJoyRef.current.style.transform = 'translate3d(0px, 0px, 0px)'
+    }
+  }, [])
+
+  // Manejadores globales de teclado, ratón y Pointer Lock
+  useEffect(() => {
+    document.body.style.cursor = 'auto'
+
+    const fijarTecla = (codigo: string, tecla: string, abajo: boolean) => {
+      const k = tecla.toLowerCase()
+      if (k === 'w' || codigo === 'ArrowUp') entradaRef.current.adelante = abajo
+      else if (k === 's' || codigo === 'ArrowDown') entradaRef.current.atras = abajo
+      else if (k === 'a') entradaRef.current.izquierda = abajo
+      else if (k === 'd') entradaRef.current.derecha = abajo
+      else if (codigo === 'ArrowLeft' || k === 'q') entradaRef.current.girarIzquierda = abajo
+      else if (codigo === 'ArrowRight') entradaRef.current.girarDerecha = abajo
+      else if (codigo === 'ShiftLeft' || codigo === 'ShiftRight') entradaRef.current.correr = abajo
+      else if (k === 'e') entradaRef.current.interactuar = abajo
+    }
+
+    const alPresionar = (e: KeyboardEvent) => {
+      if (
+        e.code === 'ArrowUp' ||
+        e.code === 'ArrowDown' ||
+        e.code === 'ArrowLeft' ||
+        e.code === 'ArrowRight' ||
+        e.code === 'Space'
+      ) {
+        e.preventDefault()
+      }
+      const k = e.key.toLowerCase()
+      if ((k === 'c' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) {
+        entradaRef.current.agacharse = !entradaRef.current.agacharse
+      } else if ((k === 'v' || k === 'b') && !e.repeat) {
+        entradaRef.current.disparoGiro180 += 1
+      } else if (k === 'f' && !e.repeat) {
+        entradaRef.current.disparoGolpe += 1
+      }
+      fijarTecla(e.code, e.key, true)
+    }
+
+    const alSoltar = (e: KeyboardEvent) => fijarTecla(e.code, e.key, false)
+
+    const alMoverRaton = (e: MouseEvent) => {
+      if (document.pointerLockElement) {
+        entradaRef.current.deltaVistaX += e.movementX
+        entradaRef.current.deltaVistaY += e.movementY
+      } else if (arrastreVistaRef.current.activo) {
+        entradaRef.current.deltaVistaX += (e.clientX - arrastreVistaRef.current.ultX) * 1.85
+        entradaRef.current.deltaVistaY += (e.clientY - arrastreVistaRef.current.ultY) * 1.65
+        arrastreVistaRef.current.ultX = e.clientX
+        arrastreVistaRef.current.ultY = e.clientY
+      }
+    }
+
+    const alSoltarRaton = () => {
+      arrastreVistaRef.current.activo = false
+    }
+
+    const alCambiarBloqueo = () => {
+      setPunteroBloqueado(Boolean(document.pointerLockElement))
+    }
+
+    const alPerderFoco = () => {
+      reiniciarEntradas()
+      liberarBloqueoPuntero()
+    }
+
+    window.addEventListener('keydown', alPresionar)
+    window.addEventListener('keyup', alSoltar)
+    window.addEventListener('mousemove', alMoverRaton)
+    window.addEventListener('mouseup', alSoltarRaton)
+    window.addEventListener('blur', alPerderFoco)
+    document.addEventListener('pointerlockchange', alCambiarBloqueo)
+
+    return () => {
+      if (alarmaTimerRef.current) window.clearTimeout(alarmaTimerRef.current)
+      reiniciarEntradas()
+      liberarBloqueoPuntero()
+      document.body.style.cursor = 'auto'
+      window.removeEventListener('keydown', alPresionar)
+      window.removeEventListener('keyup', alSoltar)
+      window.removeEventListener('mousemove', alMoverRaton)
+      window.removeEventListener('mouseup', alSoltarRaton)
+      window.removeEventListener('blur', alPerderFoco)
+      document.removeEventListener('pointerlockchange', alCambiarBloqueo)
+    }
+  }, [reiniciarEntradas])
+
+  // Sincronización del mini-radar SVG vía requestAnimationFrame
+  useEffect(() => {
+    if (estadoRonda !== 'jugando') return
+    let rafId = 0
+
+    const sincronizarRadar = () => {
+      const snap = radarRef.current
+      if (radarJugadorRef.current) {
+        const px = mapearRadarX(snap.px).toFixed(1)
+        const pz = mapearRadarZ(snap.pz).toFixed(1)
+        const deg = ((-snap.yaw * 180) / Math.PI).toFixed(1)
+        radarJugadorRef.current.setAttribute('transform', `translate(${px} ${pz}) rotate(${deg})`)
+      }
+      snap.camaras.forEach((c, idx) => {
+        const el = radarCamarasRef.current[idx]
+        if (!el) return
+        el.setAttribute('cx', mapearRadarX(c.x).toFixed(1))
+        el.setAttribute('cy', mapearRadarZ(c.z).toFixed(1))
+        el.setAttribute('r', ((c.r / (LIMITE_X_ARENA + 0.7)) * 39).toFixed(1))
+      })
+      snap.laseres.forEach((l, idx) => {
+        const el = radarLaseresRef.current[idx]
+        if (!el) return
+        const y = mapearRadarZ(l.z).toFixed(1)
+        el.setAttribute('x1', mapearRadarX(l.minX).toFixed(1))
+        el.setAttribute('x2', mapearRadarX(l.maxX).toFixed(1))
+        el.setAttribute('y1', y)
+        el.setAttribute('y2', y)
+      })
+      if (radarRotorRef.current) {
+        const cx = mapearRadarX(0)
+        const cy = mapearRadarZ(-18.4)
+        const largo = (4.5 / (LIMITE_X_ARENA + 0.7)) * 39
+        const dx = Math.cos(snap.anguloRotor) * largo
+        const dz = Math.sin(snap.anguloRotor) * largo
+        radarRotorRef.current.setAttribute('x1', (cx - dx).toFixed(1))
+        radarRotorRef.current.setAttribute('y1', (cy - dz).toFixed(1))
+        radarRotorRef.current.setAttribute('x2', (cx + dx).toFixed(1))
+        radarRotorRef.current.setAttribute('y2', (cy + dz).toFixed(1))
+      }
+      snap.policias.forEach((p, idx) => {
+        const el = radarPoliciasRef.current[idx]
+        if (!el) return
+        const gx = mapearRadarX(p.x).toFixed(1)
+        const gz = mapearRadarZ(p.z).toFixed(1)
+        const deg = ((-p.yaw * 180) / Math.PI).toFixed(1)
+        el.setAttribute('transform', `translate(${gx} ${gz}) rotate(${deg})`)
+        const cono = el.firstElementChild as SVGPolygonElement | null
+        const flecha = el.lastElementChild as SVGPolygonElement | null
+        if (cono && flecha) {
+          if (p.estado === 'noqueado') {
+            cono.setAttribute('fill', 'transparent')
+            flecha.setAttribute('fill', '#475569')
+          } else if (snap.segundosSabotaje > 0) {
+            cono.setAttribute('fill', 'rgba(56,189,248,0.16)')
+            flecha.setAttribute('fill', '#38BDF8')
+          } else if (p.estado === 'persecucion') {
+            cono.setAttribute('fill', 'rgba(239,68,68,0.44)')
+            flecha.setAttribute('fill', '#EF4444')
+          } else if (p.estado === 'alerta') {
+            cono.setAttribute('fill', 'rgba(245,158,11,0.38)')
+            flecha.setAttribute('fill', '#F59E0B')
+          } else {
+            cono.setAttribute('fill', 'rgba(59,130,246,0.28)')
+            flecha.setAttribute('fill', '#60A5FA')
+          }
+        }
+      })
+      rafId = window.requestAnimationFrame(sincronizarRadar)
+    }
+
+    rafId = window.requestAnimationFrame(sincronizarRadar)
+    return () => window.cancelAnimationFrame(rafId)
+  }, [estadoRonda])
+
+  const alCompletarRobo = useCallback(
+    (prenda: PrendaCatalogo) => {
+      reproducirSonidoRobo(silenciado)
+      setListaRobada((prev) => {
+        if (prev.some((p) => p.id === prenda.id)) return prev
+        const siguiente = [...prev, prenda]
+        listaRobadaRef.current = siguiente
+        return siguiente
+      })
+    },
+    [silenciado],
+  )
+
+  const alActivarSabotaje = useCallback(() => {
+    reproducirPulsoSabotaje(silenciado)
+  }, [silenciado])
+
+  const alGolpearPolicia = useCallback(() => {
+    reproducirGolpeSigilo(silenciado)
+  }, [silenciado])
+
+  const alActualizarSabotaje = useCallback((rest: number, enf: number) => {
+    setSabotajeRestante(rest)
+    setEnfriamientoSabotaje(enf)
+  }, [])
+
+  const alActualizarSigilo = useCallback((sosp: number, agach: boolean, ext: boolean) => {
+    setSospechaPct(sosp)
+    setAgachado(agach)
+    setExterior(ext)
+  }, [])
+
+  const alTerminarRonda = useCallback(
+    (motivo: MotivoFinRonda) => {
+      reiniciarEntradas()
+      liberarBloqueoPuntero()
+      setCercano(null)
+      if (motivo === 'policia' || motivo === 'escaner' || motivo === 'tiempo') {
+        reproducirSirenaAlarma(silenciado)
+        setDestelloAlarma(true)
+        if (alarmaTimerRef.current) window.clearTimeout(alarmaTimerRef.current)
+        alarmaTimerRef.current = window.setTimeout(() => setDestelloAlarma(false), 680)
+      }
+      if (motivo === 'escapado') {
+        reproducirAcordeEscape(silenciado)
+        const finalCOP = listaRobadaRef.current.reduce((suma, item) => suma + item.precio, 0)
+        if (finalCOP > recordCOP) {
+          setRecordCOP(finalCOP)
+          setNuevoRecord(true)
+          try {
+            localStorage.setItem(CLAVE_RECORD_ATRACO, String(finalCOP))
+          } catch {
+            // Ignorar errores de almacenamiento
+          }
+        }
+      }
+      setEstadoRonda(motivo)
+    },
+    [silenciado, recordCOP, reiniciarEntradas],
+  )
+
+  const reiniciarRonda = useCallback(() => {
+    botinSetRef.current = new Set()
+    listaRobadaRef.current = []
+    reiniciarEntradas()
+    setListaRobada([])
+    setCercano(null)
+    setSabotajeRestante(0)
+    setEnfriamientoSabotaje(0)
+    setSospechaPct(0)
+    setAgachado(false)
+    setExterior(true)
+    setSegundosRestantes(75)
+    setNuevoRecord(false)
+    setDestelloAlarma(false)
+    setEstadoRonda('jugando')
+    setIdRonda((id) => id + 1)
+  }, [reiniciarEntradas])
+
+  const alternarAgachado = useCallback(() => {
+    entradaRef.current.agacharse = !entradaRef.current.agacharse
+    setAgachado(entradaRef.current.agacharse)
+  }, [])
+
+  const activarGiro180 = useCallback(() => {
+    entradaRef.current.disparoGiro180 += 1
+  }, [])
+
+  const activarGolpe = useCallback(() => {
+    entradaRef.current.disparoGolpe += 1
+  }, [])
+
+  const actualizarJoystick = (clienteX: number, clienteY: number) => {
+    const maxR = 34
+    const dx = clienteX - origenJoyRef.current.x
+    const dy = clienteY - origenJoyRef.current.y
+    const dist = Math.hypot(dx, dy)
+    const limitado = Math.min(dist, maxR)
+    const nx = dist > 0.5 ? (dx / dist) * (limitado / maxR) : 0
+    const ny = dist > 0.5 ? (dy / dist) * (limitado / maxR) : 0
+    entradaRef.current.joyX = nx
+    entradaRef.current.joyY = ny
+    if (perillaJoyRef.current) {
+      perillaJoyRef.current.style.transform = `translate3d(${(nx * maxR).toFixed(1)}px, ${(ny * maxR).toFixed(1)}px, 0px)`
+    }
+  }
+
+  return (
+    <main className="relative h-screen w-full overflow-hidden bg-[#07080B] text-white select-none">
+      {/* Mundo 3D en primera persona */}
+      <div
+        className="fixed inset-0 z-0"
+        onMouseDown={(e) => {
+          if (estadoRonda !== 'jugando') return
+          arrastreVistaRef.current = { activo: true, ultX: e.clientX, ultY: e.clientY }
+        }}
+        onWheel={(e) => {
+          if (estadoRonda !== 'jugando') return
+          const paso = e.deltaY > 0 ? -1.45 : 1.45
+          entradaRef.current.impulsoRueda = Math.max(
+            -2.4,
+            Math.min(2.4, entradaRef.current.impulsoRueda + paso),
+          )
+        }}
+        onTouchStart={(e) => {
+          if (estadoRonda !== 'jugando') return
+          const toque = e.touches[0]
+          if (toque) {
+            arrastreVistaRef.current = { activo: true, ultX: toque.clientX, ultY: toque.clientY }
+          }
+        }}
+        onTouchMove={(e) => {
+          if (!arrastreVistaRef.current.activo) return
+          const toque = e.touches[0]
+          if (!toque) return
+          entradaRef.current.deltaVistaX += (toque.clientX - arrastreVistaRef.current.ultX) * 1.75
+          entradaRef.current.deltaVistaY += (toque.clientY - arrastreVistaRef.current.ultY) * 1.5
+          arrastreVistaRef.current.ultX = toque.clientX
+          arrastreVistaRef.current.ultY = toque.clientY
+        }}
+        onTouchEnd={() => {
+          arrastreVistaRef.current.activo = false
+        }}
+      >
+        <EscenaAtraco
+          idRonda={idRonda}
+          jugando={estadoRonda === 'jugando'}
+          entradaRef={entradaRef}
+          anilloProgresoRef={anilloProgresoRef}
+          radarRef={radarRef}
+          botinSetRef={botinSetRef}
+          idsRecolectados={idsRecolectados}
+          idObjetivo={idObjetivo}
+          sabotajeRestante={sabotajeRestante}
+          enfriamientoSabotaje={enfriamientoSabotaje}
+          alCambiarCercano={setCercano}
+          alCompletarRobo={alCompletarRobo}
+          alActivarSabotaje={alActivarSabotaje}
+          alGolpearPolicia={alGolpearPolicia}
+          alActualizarSabotaje={alActualizarSabotaje}
+          alActualizarTiempo={setSegundosRestantes}
+          alActualizarSigilo={alActualizarSigilo}
+          alTerminarRonda={alTerminarRonda}
+        />
+      </div>
+
+      {/* Mira central */}
+      {estadoRonda === 'jugando' && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-10 flex items-center justify-center"
+        >
+          <div
+            className={`rounded-full transition-all duration-150 ${
+              cercano?.tipo === 'policia'
+                ? 'w-4 h-4 border-2 border-amber-400 bg-amber-400/25 shadow-[0_0_12px_rgba(251,191,36,0.75)]'
+                : cercano
+                  ? 'w-3.5 h-3.5 border-2 border-[#D8C7B4] bg-[#D8C7B4]/25 shadow-[0_0_12px_rgba(216,199,180,0.65)]'
+                  : 'w-1.5 h-1.5 bg-white/75 shadow-[0_0_6px_rgba(0,0,0,0.9)]'
+            }`}
+          />
+        </div>
+      )}
+
+      {/* Viñeta de alerta policial o captura */}
+      {(destelloAlarma || sospechaPct > 25) && estadoRonda === 'jugando' && (
+        <div
+          aria-hidden="true"
+          style={{ opacity: destelloAlarma ? 0.42 : Math.min(0.32, (sospechaPct / 100) * 0.34) }}
+          className="pointer-events-none fixed inset-0 z-10 bg-gradient-to-t from-red-600/45 via-transparent to-red-600/35 transition-opacity"
+        />
+      )}
+
+      {/* HUD superior bajo la barra de navegación */}
+      <div className="pointer-events-none fixed top-20 sm:top-24 inset-x-0 z-20 px-3 sm:px-8">
+        <div className="mx-auto max-w-6xl flex flex-wrap items-start justify-between gap-2.5">
+          {/* Contador de botín */}
+          <div className="glass-dark rounded-2xl px-4 py-2 flex items-center gap-3">
+            <div>
+              <p className="text-[9px] font-mono tracking-[0.2em] uppercase text-zinc-400">
+                Botín Robado
+              </p>
+              <p className="text-sm sm:text-base font-mono font-semibold text-[#D8C7B4]">
+                {formatearCOP(botinActualCOP)}
+              </p>
+            </div>
+            <div className="h-6 w-px bg-white/15" />
+            <span className="text-xs font-mono text-zinc-200">
+              {listaRobada.length}/{PUESTOS_BOTIN.length}
+            </span>
+          </div>
+
+          {/* Temporizador e indicador táctico */}
+          <div className="flex flex-col items-center gap-1.5">
+            <div
+              className={`glass-dark rounded-full px-5 py-2 font-mono text-sm sm:text-base font-semibold tracking-wider transition-colors ${
+                segundosRestantes <= 10
+                  ? 'border-red-400/60 text-red-300'
+                  : segundosRestantes <= 20
+                    ? 'border-amber-300/50 text-amber-200'
+                    : 'text-white'
+              }`}
+            >
+              ⏱ {segundosRestantes}s
+            </div>
+
+            {sospechaPct > 4 ? (
+              <div className="glass-dark rounded-full px-3.5 py-1 border border-red-400/70 flex items-center gap-2">
+                <span className="text-[10px] font-mono tracking-[0.14em] uppercase text-red-300 font-semibold animate-pulse">
+                  ⚠ Policía viéndote — Escóndete [C]
+                </span>
+                <div className="w-16 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-amber-400 to-red-500 transition-all duration-75"
+                    style={{ width: `${sospechaPct}%` }}
+                  />
+                </div>
+              </div>
+            ) : exterior && listaRobada.length === 0 ? (
+              <div className="rounded-full bg-[#D8C7B4]/15 border border-[#D8C7B4]/45 px-3.5 py-0.5 text-[10px] font-mono tracking-[0.15em] uppercase text-[#F3E5D2]">
+                Exterior · Entra por las puertas de vidrio
+              </div>
+            ) : agachado ? (
+              <div className="rounded-full bg-emerald-500/18 border border-emerald-400/45 px-3.5 py-0.5 text-[10px] font-mono tracking-[0.15em] uppercase text-emerald-200">
+                Sigilo · Agachado tras cobertura
+              </div>
+            ) : null}
+
+            {sabotajeRestante > 0 && (
+              <div className="rounded-full bg-cyan-500/20 border border-cyan-300/60 px-3 py-0.5 text-[10px] font-mono tracking-[0.16em] uppercase text-cyan-200">
+                Sensores y radios bloqueados · {sabotajeRestante}s
+              </div>
+            )}
+          </div>
+
+          {/* Derecha: Récord, audio y mini-radar SVG */}
+          <div className="flex flex-col items-end gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSilenciado((s) => !s)}
+                aria-label={silenciado ? 'Activar sonido' : 'Silenciar sonido'}
+                className="pointer-events-auto glass-dark w-9 h-9 rounded-full flex items-center justify-center text-xs text-zinc-300 hover:text-white cursor-pointer"
+              >
+                {silenciado ? '🔇' : '🔊'}
+              </button>
+              <div className="glass-dark rounded-2xl px-4 py-2 text-right">
+                <p className="text-[9px] font-mono tracking-[0.2em] uppercase text-zinc-400">
+                  Récord Personal
+                </p>
+                <p className="text-xs sm:text-sm font-mono font-semibold text-white">
+                  {formatearCOP(recordCOP)}
+                </p>
+              </div>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="hidden sm:block glass-dark rounded-2xl p-2 border border-white/10"
+            >
+              <svg width="90" height="132" viewBox="0 0 90 132">
+                <rect
+                  x="4"
+                  y="6"
+                  width="82"
+                  height="120"
+                  rx="4"
+                  fill="rgba(8,8,12,0.78)"
+                  stroke="rgba(255,255,255,0.12)"
+                  strokeWidth="1"
+                />
+                {/* Fachada con abertura central */}
+                <line
+                  x1="6"
+                  x2={mapearRadarX(-1.85).toFixed(1)}
+                  y1={mapearRadarZ(FACHADA_Z).toFixed(1)}
+                  y2={mapearRadarZ(FACHADA_Z).toFixed(1)}
+                  stroke="rgba(255,255,255,0.35)"
+                  strokeWidth="1.4"
+                />
+                <line
+                  x1={mapearRadarX(1.85).toFixed(1)}
+                  x2="84"
+                  y1={mapearRadarZ(FACHADA_Z).toFixed(1)}
+                  y2={mapearRadarZ(FACHADA_Z).toFixed(1)}
+                  stroke="rgba(255,255,255,0.35)"
+                  strokeWidth="1.4"
+                />
+                {/* Salida trasera y escape a la calle */}
+                <rect
+                  x="33"
+                  y="5"
+                  width="24"
+                  height="4"
+                  rx="1"
+                  fill={listaRobada.length > 0 ? '#34D399' : '#D8C7B4'}
+                />
+                <rect
+                  x="33"
+                  y="124"
+                  width="24"
+                  height="3"
+                  rx="1"
+                  fill={listaRobada.length > 0 ? '#34D399' : 'rgba(216,199,180,0.4)'}
+                />
+                {/* Columnas y mostradores de cobertura */}
+                {PILARES_COBERTURA.map((c, idx) => (
+                  <circle
+                    key={`cp-${idx}`}
+                    cx={mapearRadarX(c.x).toFixed(1)}
+                    cy={mapearRadarZ(c.z).toFixed(1)}
+                    r="1.6"
+                    fill="rgba(148,163,184,0.5)"
+                  />
+                ))}
+                {CUBIERTAS_SIGILO.map((blk, idx) => (
+                  <rect
+                    key={`cs-${idx}`}
+                    x={mapearRadarX(blk.x - blk.ancho * 0.5).toFixed(1)}
+                    y={(mapearRadarZ(blk.z) - 1.3).toFixed(1)}
+                    width={(mapearRadarX(blk.ancho * 0.5) - mapearRadarX(-blk.ancho * 0.5)).toFixed(1)}
+                    height="2.6"
+                    rx="0.8"
+                    fill="#94A3B8"
+                    opacity="0.7"
+                  />
+                ))}
+                {PUESTOS_BOTIN.map((puesto) =>
+                  idsRecolectados.includes(puesto.id) ? null : (
+                    <circle
+                      key={`r-${puesto.id}`}
+                      cx={mapearRadarX(puesto.x).toFixed(1)}
+                      cy={mapearRadarZ(puesto.z).toFixed(1)}
+                      r="1.9"
+                      fill="#D8C7B4"
+                      opacity="0.85"
+                    />
+                  ),
+                )}
+                <circle
+                  cx={mapearRadarX(POSICION_SABOTAJE.x).toFixed(1)}
+                  cy={mapearRadarZ(POSICION_SABOTAJE.z).toFixed(1)}
+                  r="2.4"
+                  fill={enfriamientoSabotaje <= 0 ? '#22D3EE' : '#52525B'}
+                />
+                {[0, 1, 2].map((i) => (
+                  <line
+                    key={`rl-${i}`}
+                    ref={(el) => {
+                      radarLaseresRef.current[i] = el
+                    }}
+                    x1="34"
+                    x2="56"
+                    y1="60"
+                    y2="60"
+                    stroke={sabotajeRestante > 0 ? '#38BDF8' : '#EF4444'}
+                    strokeWidth="1.4"
+                    opacity={sabotajeRestante > 0 ? 0.35 : 0.85}
+                  />
+                ))}
+                <line
+                  ref={radarRotorRef}
+                  x1="35"
+                  y1="40"
+                  x2="55"
+                  y2="40"
+                  stroke={sabotajeRestante > 0 ? '#38BDF8' : '#F87171'}
+                  strokeWidth="1.5"
+                  opacity={sabotajeRestante > 0 ? 0.35 : 0.9}
+                />
+                {[0, 1, 2].map((i) => (
+                  <circle
+                    key={`rc-${i}`}
+                    ref={(el) => {
+                      radarCamarasRef.current[i] = el
+                    }}
+                    cx="45"
+                    cy="60"
+                    r="5"
+                    fill={sabotajeRestante > 0 ? 'rgba(56,189,248,0.12)' : 'rgba(239,68,68,0.2)'}
+                    stroke={sabotajeRestante > 0 ? '#38BDF8' : '#EF4444'}
+                    strokeWidth="0.9"
+                  />
+                ))}
+                {[0, 1, 2].map((i) => (
+                  <g
+                    key={`rp-${i}`}
+                    ref={(el) => {
+                      radarPoliciasRef.current[i] = el
+                    }}
+                    transform="translate(45 60)"
+                  >
+                    <polygon points="0,2 -7.5,17 7.5,17" fill="rgba(59,130,246,0.28)" />
+                    <polygon points="0,3.8 -2.8,-2.6 0,-1.2 2.8,-2.6" fill="#60A5FA" />
+                  </g>
+                ))}
+                <g ref={radarJugadorRef} transform="translate(45 117)">
+                  <polygon points="0,-5 3.6,3.6 0,1.6 -3.6,3.6" fill="#FFFFFF" />
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Indicador de interacción elevado sobre la barra inferior para evitar superposiciones */}
+      {estadoRonda === 'jugando' && (
+        <div className="pointer-events-none fixed bottom-28 sm:bottom-[84px] inset-x-0 z-20 flex justify-center px-4">
+          {cercano?.tipo === 'policia' ? (
+            <button
+              type="button"
+              onClick={activarGolpe}
+              className="pointer-events-auto glass-dark rounded-full px-5 py-2.5 flex items-center gap-3 border border-amber-400/75 shadow-[0_12px_36px_rgba(0,0,0,0.75)] cursor-pointer"
+            >
+              <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-ping" />
+              <div className="text-left">
+                <p className="text-[11px] font-mono tracking-[0.14em] uppercase font-semibold text-amber-300">
+                  [F] Golpear por la espalda — Noquear policía
+                </p>
+                <p className="text-[11px] text-zinc-200">
+                  Incapacita al oficial 18s para infiltrarte sin ser visto
+                </p>
+              </div>
+            </button>
+          ) : cercano ? (
+            <button
+              type="button"
+              onPointerDown={() => {
+                entradaRef.current.interactuar = true
+              }}
+              onPointerUp={() => {
+                entradaRef.current.interactuar = false
+              }}
+              onPointerLeave={() => {
+                entradaRef.current.interactuar = false
+              }}
+              className="pointer-events-auto glass-dark rounded-full pl-3 pr-5 py-2 flex items-center gap-3 border border-[#D8C7B4]/65 shadow-[0_12px_36px_rgba(0,0,0,0.72)] cursor-pointer"
+            >
+              <svg className="w-10 h-10 -rotate-90" viewBox="0 0 44 44">
+                <circle
+                  cx="22"
+                  cy="22"
+                  r="18"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.18)"
+                  strokeWidth="3.5"
+                />
+                <circle
+                  ref={anilloProgresoRef}
+                  cx="22"
+                  cy="22"
+                  r="18"
+                  fill="none"
+                  stroke={cercano.tipo === 'sabotaje' ? '#22D3EE' : '#D8C7B4'}
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  strokeDasharray="113.1"
+                  strokeDashoffset="113.1"
+                />
+              </svg>
+              <div className="text-left">
+                <p
+                  className={`text-[11px] font-mono tracking-[0.14em] uppercase font-semibold ${
+                    cercano.tipo === 'sabotaje' ? 'text-cyan-300' : 'text-[#D8C7B4]'
+                  }`}
+                >
+                  {cercano.tipo === 'sabotaje'
+                    ? 'Mantén [E] para apagar sensores (7s)'
+                    : `Mantén [E] para robar — ${formatearCOP(cercano.prenda.precio)}`}
+                </p>
+                <p className="text-xs text-zinc-200">
+                  {cercano.tipo === 'sabotaje'
+                    ? 'Terminal de Seguridad NORTH'
+                    : cercano.prenda.nombre}
+                </p>
+              </div>
+            </button>
+          ) : (
+            <div className="glass-dark rounded-full px-4 py-1.5 text-[10px] font-mono tracking-[0.12em] uppercase text-zinc-300 text-center">
+              {listaRobada.length > 0
+                ? 'Escapa a la calle o por SALIDA al fondo · [C] Sigilo · [F] Golpear atrás'
+                : punteroBloqueado
+                  ? 'WASD / Rueda mover · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'
+                  : 'Arrastra 360° · WASD / Rueda · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Joystick izquierdo y barra de acciones táctiles inferior derecha sin choques */}
+      {estadoRonda === 'jugando' && (
+        <>
+          <div
+            aria-label="Joystick de movimiento"
+            onPointerDown={(e) => {
+              e.currentTarget.setPointerCapture(e.pointerId)
+              const rect = e.currentTarget.getBoundingClientRect()
+              origenJoyRef.current = {
+                activo: true,
+                x: rect.left + rect.width / 2,
+                y: rect.top + rect.height / 2,
+              }
+              actualizarJoystick(e.clientX, e.clientY)
+            }}
+            onPointerMove={(e) => {
+              if (!origenJoyRef.current.activo) return
+              actualizarJoystick(e.clientX, e.clientY)
+            }}
+            onPointerUp={() => {
+              origenJoyRef.current.activo = false
+              entradaRef.current.joyX = 0
+              entradaRef.current.joyY = 0
+              if (perillaJoyRef.current) {
+                perillaJoyRef.current.style.transform = 'translate3d(0px, 0px, 0px)'
+              }
+            }}
+            onPointerCancel={() => {
+              origenJoyRef.current.activo = false
+              entradaRef.current.joyX = 0
+              entradaRef.current.joyY = 0
+              if (perillaJoyRef.current) {
+                perillaJoyRef.current.style.transform = 'translate3d(0px, 0px, 0px)'
+              }
+            }}
+            className="fixed bottom-4 left-4 sm:bottom-6 sm:left-8 z-20 w-22 h-22 sm:w-24 sm:h-24 rounded-full glass-dark border border-white/20 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+          >
+            <div
+              ref={perillaJoyRef}
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#D8C7B4]/85 shadow-[0_0_16px_rgba(216,199,180,0.45)] pointer-events-none"
+            />
+          </div>
+
+          <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-8 z-20 flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 max-w-[70vw]">
+            <button
+              type="button"
+              onClick={activarGiro180}
+              title="Girar vista 180° hacia atrás [V]"
+              className="glass-dark px-3 py-2 sm:py-2.5 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase text-zinc-200 hover:border-white/40 cursor-pointer"
+            >
+              ↶ 180°
+            </button>
+            <button
+              type="button"
+              onClick={alternarAgachado}
+              className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase transition-all cursor-pointer ${
+                agachado
+                  ? 'bg-emerald-400/25 border border-emerald-300/65 text-emerald-100'
+                  : 'glass-dark text-zinc-200 hover:border-white/40'
+              }`}
+            >
+              {agachado ? 'Agachado [C]' : 'Agacharse [C]'}
+            </button>
+            <button
+              type="button"
+              onPointerDown={() => {
+                entradaRef.current.correr = true
+              }}
+              onPointerUp={() => {
+                entradaRef.current.correr = false
+              }}
+              onPointerLeave={() => {
+                entradaRef.current.correr = false
+              }}
+              className="glass-dark px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase text-zinc-200 active:bg-white/20 touch-none cursor-pointer"
+            >
+              Correr
+            </button>
+            <button
+              type="button"
+              onClick={activarGolpe}
+              className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full text-[10px] font-mono font-semibold tracking-[0.12em] uppercase transition-all cursor-pointer ${
+                cercano?.tipo === 'policia'
+                  ? 'bg-amber-400 text-[#1A1714] shadow-[0_0_20px_rgba(251,191,36,0.55)]'
+                  : 'glass-dark text-zinc-300 hover:border-white/40'
+              }`}
+            >
+              Golpear [F]
+            </button>
+            <button
+              type="button"
+              onPointerDown={() => {
+                entradaRef.current.interactuar = true
+              }}
+              onPointerUp={() => {
+                entradaRef.current.interactuar = false
+              }}
+              onPointerLeave={() => {
+                entradaRef.current.interactuar = false
+              }}
+              className={`px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full text-[10px] font-mono font-semibold tracking-[0.12em] uppercase transition-all touch-none cursor-pointer ${
+                cercano && cercano.tipo !== 'policia'
+                  ? 'bg-[#D8C7B4] text-[#1A1714] shadow-[0_0_20px_rgba(216,199,180,0.4)]'
+                  : 'glass-dark text-zinc-400'
+              }`}
+            >
+              Robar [E]
+            </button>
+          </div>
+        </>
+      )}
+
+      {/* Modal de resumen al finalizar la ronda */}
+      {estadoRonda !== 'jugando' && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+          <div className="glass-dark max-w-lg w-full rounded-3xl p-6 sm:p-8 border border-white/15 shadow-[0_32px_90px_rgba(0,0,0,0.75)]">
+            <div className="flex items-center justify-between gap-2">
+              <p
+                className={`text-[10px] font-mono tracking-[0.26em] uppercase ${
+                  estadoRonda === 'escapado' ? 'text-emerald-300' : 'text-red-300'
+                }`}
+              >
+                {estadoRonda === 'escapado'
+                  ? 'ATRACO COMPLETADO'
+                  : estadoRonda === 'policia'
+                    ? 'INTERCEPTADO POR LA POLICÍA'
+                    : estadoRonda === 'tiempo'
+                      ? 'TIEMPO AGOTADO'
+                      : 'ALARMA DE ESCÁNER'}
+              </p>
+              {nuevoRecord && estadoRonda === 'escapado' && (
+                <span className="rounded-full bg-[#D8C7B4] px-3 py-0.5 text-[9.5px] font-mono font-semibold tracking-[0.16em] uppercase text-[#1A1714]">
+                  ¡Nuevo Récord!
+                </span>
+              )}
+            </div>
+
+            <h2 className="mt-2 font-display text-3xl sm:text-4xl text-white tracking-wide">
+              {estadoRonda === 'escapado' ? '¡ATRACO EXITOSO!' : '¡ATRAPADO!'}
+            </h2>
+
+            <p className="mt-2 text-xs sm:text-sm text-zinc-300">
+              {estadoRonda === 'escapado'
+                ? `Lograste escapar con ${listaRobada.length} ${
+                    listaRobada.length === 1 ? 'prenda' : 'prendas'
+                  } exclusivas de NORTH.`
+                : estadoRonda === 'policia'
+                  ? 'La policía te descubrió con su linterna. Agáchate [C], acércate en silencio por su espalda y usa [F] para noquearlos.'
+                  : 'Los sensores láser y cámaras bloquearon la bóveda. Perdiste el botín sin asegurar de este intento.'}
+            </p>
+
+            <div className="mt-4 max-h-44 overflow-y-auto no-scrollbar rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2">
+              {listaRobada.length === 0 ? (
+                <p className="text-xs text-zinc-400 text-center py-3">
+                  Ninguna prenda sustraída en esta ronda.
+                </p>
+              ) : (
+                listaRobada.map((item) => (
+                  <div
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 text-xs border-b border-white/[0.06] last:border-b-0 pb-1.5 last:pb-0"
+                  >
+                    <span className="text-zinc-200 truncate">{item.nombre}</span>
+                    <span className="font-mono text-[#D8C7B4] flex-shrink-0">
+                      {formatearCOP(item.precio)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                <p className="text-[9px] font-mono uppercase tracking-[0.18em] text-zinc-400">
+                  Botín Asegurado
+                </p>
+                <p className="mt-1 text-base font-mono font-semibold text-[#D8C7B4]">
+                  {formatearCOP(estadoRonda === 'escapado' ? botinActualCOP : 0)}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-3">
+                <p className="text-[9px] font-mono uppercase tracking-[0.18em] text-zinc-400">
+                  Récord Personal
+                </p>
+                <p className="mt-1 text-base font-mono font-semibold text-white">
+                  {formatearCOP(recordCOP)}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={alIrCatalogo}
+                className="glass-dark px-4 py-2.5 rounded-full text-[10.5px] tracking-[0.16em] uppercase text-zinc-300 hover:text-white cursor-pointer"
+              >
+                Catálogo
+              </button>
+              <button
+                type="button"
+                onClick={alIrInicio}
+                className="glass-dark px-5 py-2.5 rounded-full text-[10.5px] tracking-[0.16em] uppercase text-white/90 hover:border-white/40 cursor-pointer"
+              >
+                Volver a la tienda
+              </button>
+              <button
+                type="button"
+                onClick={reiniciarRonda}
+                className="px-6 py-2.5 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10.5px] font-semibold tracking-[0.18em] uppercase hover:bg-[#C5AF97] transition-colors cursor-pointer"
+              >
+                Volver a jugar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </main>
+  )
+}
