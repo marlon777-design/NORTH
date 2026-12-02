@@ -62,7 +62,10 @@ export default function CartDrawer({
         <div className="flex items-center justify-between px-6 py-5 border-b border-white/10">
           <div>
             <p className="text-[9.5px] font-mono tracking-[0.26em] uppercase text-zinc-400">
-              NORTH · BOLSA DE COMPRA
+            <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.26em] uppercase text-[#C9B49C]/85">
+              <img src="/crest-logo.svg" alt="NORTH" className="h-4 w-auto opacity-90" />
+              · BOLSA DE COMPRA
+            </span>
             </p>
             <h2 className="font-display text-2xl text-white tracking-wide mt-0.5">
               Tu Selección

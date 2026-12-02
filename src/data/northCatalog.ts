@@ -43,7 +43,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Algodón peinado orgánico',
     gsm: '245 GSM',
     craftDetail: 'Cinta interior de cuello en contraste Arena y doble pespunte visto en hombros y dobladillo.',
-    logoPlacement: 'Pecho izquierdo bordado (4.2 cm)',
+    logoPlacement: 'Pecho izquierdo bordado (6.8 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -75,7 +75,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Punto estructurado respirable',
     gsm: '280 GSM',
     craftDetail: 'Cuello en contraste Verde Pino tejido en rib fino con caída relajada en mangas.',
-    logoPlacement: 'Espalda alta minimalista (8.8 cm)',
+    logoPlacement: 'Espalda alta centrada (14.0 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -91,7 +91,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Jersey compacto peinado',
     gsm: '260 GSM',
     craftDetail: 'Cinta interna y pespuntes finos en hilo Crema a lo largo de hombros y sisas.',
-    logoPlacement: 'Centrado al pecho (5.0 cm)',
+    logoPlacement: 'Centrado al pecho (11.2 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -107,7 +107,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Piqué de algodón de doble hilo',
     gsm: '250 GSM',
     craftDetail: 'Cuello rib 2x2 y tapeta frontal en tono Hueso con botones nacarados y pespunte oliva.',
-    logoPlacement: 'Pecho izquierdo junto a tapeta (4.0 cm)',
+    logoPlacement: 'Pecho izquierdo junto a tapeta (6.6 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -123,7 +123,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Piqué estructurado mate',
     gsm: '265 GSM',
     craftDetail: 'Cuello rib y tapeta en Arena tostada con botones en bronce satinado.',
-    logoPlacement: 'Manga izquierda exterior (3.2 cm)',
+    logoPlacement: 'Pecho derecho junto a tapeta (6.6 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -139,7 +139,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Piqué peinado de alta densidad',
     gsm: '255 GSM',
     craftDetail: 'Cuello marino en contraste limpio, botones crema y costura lateral reforzada.',
-    logoPlacement: 'Centrado bajo la tapeta (4.4 cm)',
+    logoPlacement: 'Centrado bajo la tapeta (10.5 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -155,7 +155,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Algodón piqué lavado',
     gsm: '260 GSM',
     craftDetail: 'Bolsillo pectoral aplicado en blanco, cuello rib contrastado y botones a juego.',
-    logoPlacement: 'Espalda alta minimalista (8.8 cm)',
+    logoPlacement: 'Espalda alta centrada (14.0 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -171,7 +171,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Felpa francesa sin cardar',
     gsm: '420 GSM',
     craftDetail: 'Franja pectoral arquitectónica, puños y pretina rib en grafito profundo.',
-    logoPlacement: 'Pecho izquierdo sobre panel grafito (4.2 cm)',
+    logoPlacement: 'Centrado sobre panel pectoral (10.8 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -187,7 +187,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Felpa pesada lavada a la piedra',
     gsm: '430 GSM',
     craftDetail: 'Cuerpo en café tabaco con puños y cintura elástica en tono Arena cálida.',
-    logoPlacement: 'Manga izquierda (3.6 cm)',
+    logoPlacement: 'Pecho izquierdo bordado (6.8 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -202,8 +202,8 @@ export const GARMENTS: GarmentProduct[] = [
     accent: '#C9B99B',
     fabric: 'Frisa doble de algodón pesado',
     gsm: '460 GSM',
-    craftDetail: 'Bolsillo canguro 3D, cordones gruesos con punteras de bronce y rib en Arena.',
-    logoPlacement: 'Espalda alta en tono Arena (9.8 cm)',
+    craftDetail: 'Bolsillo canguro entallado, cordones gruesos con punteras de bronce y rib en Arena.',
+    logoPlacement: 'Espalda alta en tono Arena (14.2 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -219,7 +219,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Frisa compacta cepillada',
     gsm: '450 GSM',
     craftDetail: 'Cremallera metálica completa con tirador de estudio y puños/pretina en Hueso.',
-    logoPlacement: 'Pecho izquierdo junto al cierre (4.0 cm)',
+    logoPlacement: 'Pecho izquierdo junto al cierre (6.8 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -235,7 +235,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Algodón orgánico de alto gramaje',
     gsm: '460 GSM',
     craftDetail: 'Bolsillo canguro, cordones y rib en contraste Café Tabaco con terminales metálicos.',
-    logoPlacement: 'Centrado al pecho (5.2 cm)',
+    logoPlacement: 'Pecho izquierdo en tono Tabaco (6.6 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -251,7 +251,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Nylon técnico mate repelente',
     gsm: '380 GSM',
     craftDetail: 'Celdas térmicas horizontales con cuello alto, cierre central y puños en Carbón.',
-    logoPlacement: 'Etiqueta frontal en dobladillo inferior (3.8 cm)',
+    logoPlacement: 'Etiqueta frontal en dobladillo inferior (6.8 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -267,7 +267,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Micro-sarga técnica acolchada',
     gsm: '390 GSM',
     craftDetail: 'Cuerpo en Arena tostada con cuello alto, tapeta y parche pectoral en Negro Carbón.',
-    logoPlacement: 'Pecho izquierdo sobre parche (4.0 cm)',
+    logoPlacement: 'Pecho izquierdo sobre parche (7.4 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
   {
@@ -283,7 +283,7 @@ export const GARMENTS: GarmentProduct[] = [
     fabric: 'Gabardina estructurada de algodón',
     gsm: '340 GSM',
     craftDetail: 'Doble bolsillo pectoral con solapa, botones en bronce satinado y pespunte Arena.',
-    logoPlacement: 'Sobre solapa izquierda (3.6 cm)',
+    logoPlacement: 'Centrado sobre bolsillo izquierdo (6.6 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
 ]

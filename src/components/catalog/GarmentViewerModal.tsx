@@ -237,7 +237,7 @@ export default function GarmentViewerModal({
       {/* Bottom centered frosted glass control bar */}
       <div className="pointer-events-none fixed bottom-4 sm:bottom-7 inset-x-0 z-10 flex flex-col items-center gap-2 px-4">
         <p className="text-[9.5px] font-mono tracking-[0.22em] uppercase text-[#1A1714]/60">
-          Arrastra 360° para inspeccionar costuras y logo NORTH
+          Arrastra 360° para inspeccionar costuras y emblema NORTH
         </p>
 
         <div className="pointer-events-auto glass-light rounded-2xl sm:rounded-full px-3.5 sm:px-5 py-2.5 w-full max-w-3xl flex flex-wrap items-center justify-between gap-3 text-[#1A1714]">
