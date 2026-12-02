@@ -241,7 +241,14 @@ function InteractiveShowroomGarment({
   const gltf = useGLTF(product.model, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
   const groupRef = useRef<THREE.Group>(null)
   const lightBarRef = useRef<THREE.Mesh>(null)
-  const uplightRef = useRef<THREE.PointLight>(null)
+  const uplightRef = useRef<THREE.SpotLight>(null)
+  const spotTarget = useMemo(() => new THREE.Object3D(), [])
+
+  useEffect(() => {
+    if (uplightRef.current) {
+      uplightRef.current.target = spotTarget
+    }
+  }, [spotTarget])
 
   const normalized = useMemo(() => {
     const clone = gltf.scene.clone(true)
@@ -296,7 +303,7 @@ function InteractiveShowroomGarment({
       mat.emissiveIntensity = THREE.MathUtils.damp(mat.emissiveIntensity, activeHi ? 2.3 : 1.6, 6, dt)
     }
     if (uplightRef.current) {
-      uplightRef.current.intensity = THREE.MathUtils.damp(uplightRef.current.intensity, activeHi ? 11.8 : 7.6, 6, dt)
+      uplightRef.current.intensity = THREE.MathUtils.damp(uplightRef.current.intensity, activeHi ? 34 : 22, 6, dt)
     }
   })
 
@@ -320,21 +327,17 @@ function InteractiveShowroomGarment({
           />
         </mesh>
 
-        {/* Upward-directed cool-white illumination revealing weave, seams & buttons against dark walls */}
-        <pointLight
+        {/* Upward-directed (+Y) cool-white spotlight beam revealing weave, seams & buttons without floor glare dots */}
+        <primitive object={spotTarget} position={[0, 1.85, 0]} />
+        <spotLight
           ref={uplightRef}
-          position={[0, 0.28, 0.14]}
-          color="#FFFFFF"
-          intensity={7.6}
-          distance={3.6}
-          decay={2.0}
-        />
-        <pointLight
-          position={[0, 0.52, 0.62]}
-          color="#F8FAFC"
-          intensity={3.0}
-          distance={3.2}
-          decay={2.2}
+          position={[0, 0.12, 0.68]}
+          angle={0.68}
+          penumbra={0.88}
+          intensity={22}
+          distance={4.6}
+          decay={1.6}
+          color="#F8FAFF"
         />
       </group>
 
