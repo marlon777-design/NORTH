@@ -17,11 +17,16 @@ GARMENTS.forEach((g) => {
   useGLTF.preload(g.model, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
 })
 
+export const DOOR_PASS_THRESHOLD = 0.18
+
+const NOOP_RAYCAST = () => null
+
 interface ShowroomZSceneProps {
   progressRef: MutableRefObject<number>
   activeProductId: string | null
   trioCenterIndex: number
   isMobile: boolean
+  canInteract: boolean
   onHoverProduct: (product: GarmentProduct | null) => void
   onSelectProduct: (product: GarmentProduct) => void
 }
@@ -217,6 +222,8 @@ function InteractiveShowroomGarment({
   baseScale,
   isHighlighted,
   anyHighlighted,
+  canInteract,
+  smoothProgressRef,
   onHover,
   onSelect,
 }: {
@@ -226,12 +233,14 @@ function InteractiveShowroomGarment({
   baseScale: number
   isHighlighted: boolean
   anyHighlighted: boolean
+  canInteract: boolean
+  smoothProgressRef: MutableRefObject<number>
   onHover: (p: GarmentProduct | null) => void
   onSelect: (p: GarmentProduct) => void
 }) {
   const gltf = useGLTF(product.model, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
   const groupRef = useRef<THREE.Group>(null)
-  const glowRingRef = useRef<THREE.Mesh>(null)
+  const lightBarRef = useRef<THREE.Mesh>(null)
   const uplightRef = useRef<THREE.PointLight>(null)
 
   const normalized = useMemo(() => {
@@ -248,19 +257,33 @@ function InteractiveShowroomGarment({
     return clone
   }, [gltf.scene, baseScale])
 
+  // Completely ignore pointer raycasting while user has not crossed entrance doors
+  useEffect(() => {
+    normalized.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        ;(child as THREE.Mesh).raycast = canInteract
+          ? THREE.Mesh.prototype.raycast
+          : NOOP_RAYCAST
+      }
+    })
+  }, [normalized, canInteract])
+
   useFrame((state, rawDt) => {
     if (!groupRef.current) return
     const dt = Math.min(rawDt, 0.033)
     const t = state.clock.elapsedTime
+    const unlocked = canInteract && smoothProgressRef.current >= DOOR_PASS_THRESHOLD
+    const activeHi = unlocked && isHighlighted
+    const activeAny = unlocked && anyHighlighted
 
     const inwardShift = basePosition[0] === 0 ? 0 : basePosition[0] < 0 ? 0.38 : -0.38
-    const targetX = basePosition[0] + (isHighlighted ? inwardShift : 0)
+    const targetX = basePosition[0] + (activeHi ? inwardShift : 0)
     const targetY =
       basePosition[1] +
-      (isHighlighted ? 0.16 : 0) +
+      (activeHi ? 0.16 : 0) +
       Math.sin(t * 1.1 + basePosition[2] * 0.3) * 0.035
-    const targetScale = isHighlighted ? 1.12 : anyHighlighted ? 0.94 : 1.0
-    const targetRotY = isHighlighted ? baseRotationY * 0.35 + Math.sin(t * 0.8) * 0.12 : baseRotationY
+    const targetScale = activeHi ? 1.12 : activeAny ? 0.94 : 1.0
+    const targetRotY = activeHi ? baseRotationY * 0.35 + Math.sin(t * 0.8) * 0.12 : baseRotationY
 
     groupRef.current.position.x = THREE.MathUtils.damp(groupRef.current.position.x, targetX, 6, dt)
     groupRef.current.position.y = THREE.MathUtils.damp(groupRef.current.position.y, targetY, 6, dt)
@@ -268,84 +291,95 @@ function InteractiveShowroomGarment({
     const sc = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 6, dt)
     groupRef.current.scale.setScalar(sc)
 
-    if (glowRingRef.current) {
-      const mat = glowRingRef.current.material as THREE.MeshStandardMaterial
-      mat.emissiveIntensity = THREE.MathUtils.damp(mat.emissiveIntensity, isHighlighted ? 2.1 : 1.15, 6, dt)
+    if (lightBarRef.current) {
+      const mat = lightBarRef.current.material as THREE.MeshStandardMaterial
+      mat.emissiveIntensity = THREE.MathUtils.damp(mat.emissiveIntensity, activeHi ? 2.3 : 1.6, 6, dt)
     }
     if (uplightRef.current) {
-      uplightRef.current.intensity = THREE.MathUtils.damp(uplightRef.current.intensity, isHighlighted ? 12.5 : 7.8, 6, dt)
+      uplightRef.current.intensity = THREE.MathUtils.damp(uplightRef.current.intensity, activeHi ? 11.8 : 7.6, 6, dt)
     }
   })
 
+  const barWidth = baseScale * 0.68
+
   return (
     <group position={[0, 0, 0]}>
-      {/* Dark obsidian pedestal base */}
-      <mesh position={[basePosition[0], 0.12, basePosition[2]]}>
-        <cylinderGeometry args={[0.72, 0.82, 0.24, 36]} />
-        <meshStandardMaterial color="#121216" roughness={0.55} metalness={0.35} />
-      </mesh>
+      {/* Sleek linear LED floor light bar aligned cleanly beneath the garment */}
+      <group position={[basePosition[0], 0, basePosition[2]]} rotation={[0, baseRotationY, 0]}>
+        <mesh position={[0, 0.016, 0]}>
+          <boxGeometry args={[barWidth + 0.08, 0.032, 0.12]} />
+          <meshStandardMaterial color="#111216" roughness={0.42} metalness={0.55} />
+        </mesh>
+        <mesh ref={lightBarRef} position={[0, 0.036, 0]}>
+          <boxGeometry args={[barWidth, 0.012, 0.068]} />
+          <meshStandardMaterial
+            color="#FFFFFF"
+            emissive="#F4F7FB"
+            emissiveIntensity={1.6}
+            roughness={0.22}
+          />
+        </mesh>
 
-      {/* Luminous white diffuser panel embedded on top of pedestal */}
-      <mesh position={[basePosition[0], 0.245, basePosition[2]]} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.62, 36]} />
-        <meshStandardMaterial
+        {/* Upward-directed cool-white illumination revealing weave, seams & buttons against dark walls */}
+        <pointLight
+          ref={uplightRef}
+          position={[0, 0.28, 0.14]}
           color="#FFFFFF"
-          emissive="#FFFFFF"
-          emissiveIntensity={0.85}
-          roughness={0.3}
+          intensity={7.6}
+          distance={3.6}
+          decay={2.0}
         />
-      </mesh>
-
-      {/* White emissive perimeter light strip */}
-      <mesh
-        ref={glowRingRef}
-        rotation={[-Math.PI / 2, 0, 0]}
-        position={[basePosition[0], 0.248, basePosition[2]]}
-      >
-        <ringGeometry args={[0.63, 0.69, 36]} />
-        <meshStandardMaterial
-          color="#FFFFFF"
-          emissive="#FFFFFF"
-          emissiveIntensity={1.15}
-          roughness={0.2}
+        <pointLight
+          position={[0, 0.52, 0.62]}
+          color="#F8FAFC"
+          intensity={3.0}
+          distance={3.2}
+          decay={2.2}
         />
-      </mesh>
-
-      {/* White uplighting pointing upward from below the garment */}
-      <pointLight
-        ref={uplightRef}
-        position={[basePosition[0], 0.44, basePosition[2] + 0.18]}
-        color="#FFFFFF"
-        intensity={7.8}
-        distance={5.4}
-        decay={1.8}
-      />
-      <pointLight
-        position={[basePosition[0] * 0.78, 0.52, basePosition[2] + 0.95]}
-        color="#F8FAFC"
-        intensity={3.4}
-        distance={4.8}
-        decay={2.0}
-      />
+      </group>
 
       <group
         ref={groupRef}
         position={basePosition}
         rotation={[0, baseRotationY, 0]}
-        onPointerOver={(e) => {
-          e.stopPropagation()
-          document.body.style.cursor = 'pointer'
-          onHover(product)
-        }}
-        onPointerOut={(e) => {
-          e.stopPropagation()
-          document.body.style.cursor = 'auto'
-          onHover(null)
-        }}
-        onClick={(e) => {
-          e.stopPropagation()
-          onSelect(product)
-        }}
+        onPointerOver={
+          canInteract
+            ? (e) => {
+                if (smoothProgressRef.current < DOOR_PASS_THRESHOLD) return
+                e.stopPropagation()
+                document.body.style.cursor = 'pointer'
+                onHover(product)
+              }
+            : undefined
+        }
+        onPointerMove={
+          canInteract
+            ? (e) => {
+                if (smoothProgressRef.current < DOOR_PASS_THRESHOLD) return
+                e.stopPropagation()
+                document.body.style.cursor = 'pointer'
+                onHover(product)
+              }
+            : undefined
+        }
+        onPointerOut={
+          canInteract
+            ? (e) => {
+                e.stopPropagation()
+                document.body.style.cursor = 'auto'
+                onHover(null)
+              }
+            : undefined
+        }
+        onClick={
+          canInteract
+            ? (e) => {
+                if (smoothProgressRef.current < DOOR_PASS_THRESHOLD) return
+                e.stopPropagation()
+                onSelect(product)
+              }
+            : undefined
+        }
       >
         <Center>
           <primitive object={normalized} />
@@ -433,6 +467,7 @@ function ShowroomWorldContent({
   activeProductId,
   trioCenterIndex,
   isMobile,
+  canInteract,
   onHoverProduct,
   onSelectProduct,
 }: ShowroomZSceneProps) {
@@ -471,7 +506,7 @@ function ShowroomWorldContent({
       {/* Entry Double Doors (z = 0) */}
       <DoubleDoorsPortal z={0} openStart={0.03} openEnd={0.22} smoothProgressRef={smoothProgressRef} />
 
-      {/* Left & Right Showroom Garments with white uplighting */}
+      {/* Left & Right Showroom Garments with white linear bottom lights */}
       <Suspense fallback={null}>
         {SIDE_SLOTS.map((slot) => {
           const prod = GARMENTS[slot.garmentIdx]
@@ -484,6 +519,8 @@ function ShowroomWorldContent({
               baseScale={isMobile ? 1.38 : 1.68}
               isHighlighted={activeProductId === prod.id}
               anyHighlighted={Boolean(activeProductId)}
+              canInteract={canInteract}
+              smoothProgressRef={smoothProgressRef}
               onHover={onHoverProduct}
               onSelect={onSelectProduct}
             />
@@ -501,6 +538,8 @@ function ShowroomWorldContent({
           baseScale={isMobile ? 1.32 : 1.58}
           isHighlighted={activeProductId === leftProduct.id}
           anyHighlighted={Boolean(activeProductId)}
+          canInteract={canInteract}
+          smoothProgressRef={smoothProgressRef}
           onHover={onHoverProduct}
           onSelect={onSelectProduct}
         />
@@ -512,6 +551,8 @@ function ShowroomWorldContent({
           baseScale={isMobile ? 1.48 : 1.78}
           isHighlighted={activeProductId === centerProduct.id}
           anyHighlighted={Boolean(activeProductId)}
+          canInteract={canInteract}
+          smoothProgressRef={smoothProgressRef}
           onHover={onHoverProduct}
           onSelect={onSelectProduct}
         />
@@ -523,6 +564,8 @@ function ShowroomWorldContent({
           baseScale={isMobile ? 1.32 : 1.58}
           isHighlighted={activeProductId === rightProduct.id}
           anyHighlighted={Boolean(activeProductId)}
+          canInteract={canInteract}
+          smoothProgressRef={smoothProgressRef}
           onHover={onHoverProduct}
           onSelect={onSelectProduct}
         />

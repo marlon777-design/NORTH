@@ -6,7 +6,7 @@ import {
   type GarmentProduct,
   type GarmentSize,
 } from './data/northCatalog'
-import ShowroomZScene from './components/world/DoorsEntranceScene'
+import ShowroomZScene, { DOOR_PASS_THRESHOLD } from './components/world/DoorsEntranceScene'
 import CatalogEditorialView from './components/catalog/CatalogEditorialView'
 import GarmentViewerModal from './components/catalog/GarmentViewerModal'
 import Navbar from './components/ui/Navbar'
@@ -25,6 +25,7 @@ export default function App() {
   const [pinnedProduct, setPinnedProduct] = useState<GarmentProduct | null>(null)
   const [trioCenterIndex, setTrioCenterIndex] = useState(0)
   const [inTrioZone, setInTrioZone] = useState(false)
+  const [pastEntranceDoor, setPastEntranceDoor] = useState(false)
 
   // Modal + Scroll-restore ref (fixes the "X" button bug completely)
   const [modalProduct, setModalProduct] = useState<GarmentProduct | null>(null)
@@ -114,6 +115,15 @@ export default function App() {
 
       // Show trio carousel arrows once inside the final 3-garment centerpiece zone
       setInTrioZone(p >= 0.72)
+
+      // Clear any hovered/pinned showroom state and reset cursor while outside the entrance doors
+      const unlocked = p >= DOOR_PASS_THRESHOLD
+      setPastEntranceDoor(unlocked)
+      if (!unlocked) {
+        setHoveredProduct(null)
+        setPinnedProduct(null)
+        document.body.style.cursor = 'auto'
+      }
     }
 
     const onScroll = () => {
@@ -122,7 +132,11 @@ export default function App() {
         document.documentElement.scrollHeight - window.innerHeight,
         1,
       )
-      showroomProgressRef.current = Math.min(Math.max(window.scrollY / maxScroll, 0), 1)
+      const nextP = Math.min(Math.max(window.scrollY / maxScroll, 0), 1)
+      showroomProgressRef.current = nextP
+      if (nextP < DOOR_PASS_THRESHOLD && document.body.style.cursor !== 'auto') {
+        document.body.style.cursor = 'auto'
+      }
 
       if (rafId) return
       rafId = window.requestAnimationFrame(() => {
@@ -169,6 +183,7 @@ export default function App() {
     setModalProduct(null)
     setPinnedProduct(null)
     setHoveredProduct(null)
+    document.body.style.cursor = 'auto'
     setViewMode('inicio')
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0, behavior: 'auto' })
@@ -179,6 +194,7 @@ export default function App() {
     setModalProduct(null)
     setPinnedProduct(null)
     setHoveredProduct(null)
+    document.body.style.cursor = 'auto'
     setViewMode('catalogo')
     window.requestAnimationFrame(() => {
       window.scrollTo({ top: 0, behavior: 'auto' })
@@ -244,13 +260,16 @@ export default function App() {
           {/* 3D Z-Axis Showroom: Entry Doors -> Side Garments -> 3-Piece Trio -> Exit Door Loop */}
           <ShowroomZScene
             progressRef={showroomProgressRef}
-            activeProductId={activeShowroomProduct?.id ?? null}
+            activeProductId={pastEntranceDoor ? (activeShowroomProduct?.id ?? null) : null}
             trioCenterIndex={trioCenterIndex}
             isMobile={isMobile}
+            canInteract={pastEntranceDoor}
             onHoverProduct={(p) => {
+              if (showroomProgressRef.current < DOOR_PASS_THRESHOLD) return
               if (!pinnedProduct) setHoveredProduct(p)
             }}
             onSelectProduct={(p) => {
+              if (showroomProgressRef.current < DOOR_PASS_THRESHOLD) return
               setPinnedProduct(p)
               setQuickAdded(false)
             }}
@@ -281,8 +300,8 @@ export default function App() {
             </button>
           </div>
 
-          {/* Highlighted garment info card on hover/click inside showroom */}
-          {activeShowroomProduct && (
+          {/* Highlighted garment info card on hover/click inside showroom (only past entrance door) */}
+          {pastEntranceDoor && activeShowroomProduct && (
             <div className="pointer-events-none fixed bottom-20 sm:bottom-24 inset-x-0 z-30 flex justify-center px-4">
               <div className="pointer-events-auto glass-dark rounded-2xl p-4 sm:p-5 w-full max-w-md text-white select-none">
                 <div className="flex items-start justify-between gap-3">
