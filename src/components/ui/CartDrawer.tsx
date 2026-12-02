@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CartEntry } from '../../data/northCatalog'
+import { formatCOP, type CartEntry } from '../../data/northCatalog'
 
 interface CartDrawerProps {
   open: boolean
@@ -24,7 +24,7 @@ export default function CartDrawer({
 
   const totalCount = items.reduce((s, i) => s + i.quantity, 0)
   const subtotal = items.reduce((s, i) => s + i.price * i.quantity, 0)
-  const shipping = subtotal === 0 ? 0 : subtotal >= 150 ? 0 : 12
+  const shipping = subtotal === 0 ? 0 : subtotal >= 350000 ? 0 : 18000
   const total = subtotal + shipping
 
   const handleCheckout = () => {
@@ -62,9 +62,8 @@ export default function CartDrawer({
         <div className="flex items-center justify-between px-6 py-5 border-b border-white/10">
           <div>
             <p className="text-[9.5px] font-mono tracking-[0.26em] uppercase text-zinc-400">
-            <span className="inline-flex items-center gap-2 font-mono text-[10px] tracking-[0.26em] uppercase text-[#C9B49C]/85">
-              <img src="/crest-logo.svg" alt="NORTH" className="h-4 w-auto opacity-90" />
-              · BOLSA DE COMPRA
+            <span className="font-mono text-[10px] tracking-[0.26em] uppercase text-[#C9B49C]/85">
+              NORTH · BOLSA DE COMPRA
             </span>
             </p>
             <h2 className="font-display text-2xl text-white tracking-wide mt-0.5">
@@ -131,6 +130,8 @@ export default function CartDrawer({
                       <p className="text-[10px] text-zinc-400 mt-0.5 truncate">
                         {item.shortColor} ·{' '}
                         <span className="font-mono text-zinc-200">Talla {item.size}</span>
+                        {' · '}
+                        <span className="font-mono text-zinc-300">{formatCOP(item.price)}</span>
                       </p>
                     </div>
                     <button
@@ -164,7 +165,7 @@ export default function CartDrawer({
                     </div>
 
                     <span className="text-xs font-mono text-zinc-200">
-                      ${item.price * item.quantity}
+                      {formatCOP(item.price * item.quantity)}
                     </span>
                   </div>
                 </div>
@@ -179,17 +180,17 @@ export default function CartDrawer({
             <div className="space-y-1.5 text-xs">
               <div className="flex items-center justify-between text-zinc-400">
                 <span>Subtotal ({totalCount})</span>
-                <span className="font-mono text-zinc-200">${subtotal} USD</span>
+                <span className="font-mono text-zinc-200">{formatCOP(subtotal)}</span>
               </div>
               <div className="flex items-center justify-between text-zinc-400">
                 <span>Envío estimado</span>
                 <span className="font-mono text-zinc-200">
-                  {shipping === 0 ? 'Cortesía NORTH' : `$${shipping} USD`}
+                  {shipping === 0 ? 'Cortesía NORTH' : formatCOP(shipping)}
                 </span>
               </div>
               <div className="pt-2 border-t border-white/10 flex items-center justify-between text-sm font-medium text-white">
                 <span>Total</span>
-                <span className="font-mono">${total} USD</span>
+                <span className="font-mono">{formatCOP(total)}</span>
               </div>
             </div>
 

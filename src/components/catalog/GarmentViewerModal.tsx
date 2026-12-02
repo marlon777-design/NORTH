@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { MeshoptDecoder } from 'meshoptimizer'
 import {
   GARMENTS,
+  formatCOP,
   type GarmentProduct,
   type GarmentSize,
 } from '../../data/northCatalog'
@@ -250,7 +251,7 @@ export default function GarmentViewerModal({
               ←
             </button>
             <span className="text-xs font-mono font-semibold text-[#1A1714] px-1">
-              ${product.price} USD
+              {formatCOP(product.price)}
             </span>
             <button
               onClick={goNext}

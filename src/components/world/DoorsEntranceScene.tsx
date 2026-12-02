@@ -55,9 +55,12 @@ function HeroCenterLogo({
     l.setMeshoptDecoder(MeshoptDecoder)
   })
   const groupRef = useRef<THREE.Group>(null)
+  const frontRef = useRef<THREE.Group>(null)
+  const backRef = useRef<THREE.Group>(null)
 
-  const model = useMemo(() => {
-    const clone = gltf.scene.clone(true)
+  const { frontModel, backModel, disposeMaterial } = useMemo(() => {
+    const front = gltf.scene.clone(true)
+    const back = gltf.scene.clone(true)
     const mat = new THREE.MeshPhysicalMaterial({
       color: '#B8BCC4',
       metalness: 0.9,
@@ -66,13 +69,21 @@ function HeroCenterLogo({
       clearcoatRoughness: 0.14,
       envMapIntensity: 1.45,
     })
-    clone.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        ;(child as THREE.Mesh).material = mat
-      }
-    })
-    return clone
+    for (const root of [front, back]) {
+      root.traverse((child) => {
+        if ((child as THREE.Mesh).isMesh) {
+          ;(child as THREE.Mesh).material = mat
+        }
+      })
+    }
+    return {
+      frontModel: front,
+      backModel: back,
+      disposeMaterial: () => mat.dispose(),
+    }
   }, [gltf.scene])
+
+  useEffect(() => disposeMaterial, [disposeMaterial])
 
   useFrame((state, rawDt) => {
     if (!groupRef.current) return
@@ -81,6 +92,10 @@ function HeroCenterLogo({
 
     groupRef.current.rotation.y += dt * 0.45
     groupRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.65) * 0.06
+
+    const isFront = Math.cos(groupRef.current.rotation.y) >= 0
+    if (frontRef.current) frontRef.current.visible = isFront
+    if (backRef.current) backRef.current.visible = !isFront
 
     const fade = 1 - THREE.MathUtils.smoothstep(p, 0.05, 0.18)
     groupRef.current.visible = fade > 0.01
@@ -91,9 +106,16 @@ function HeroCenterLogo({
 
   return (
     <group ref={groupRef} position={[0, 1.65, 2.3]}>
-      <Center>
-        <primitive object={model} />
-      </Center>
+      <group ref={frontRef}>
+        <Center>
+          <primitive object={frontModel} />
+        </Center>
+      </group>
+      <group ref={backRef} rotation={[0, Math.PI, 0]} visible={false}>
+        <Center>
+          <primitive object={backModel} />
+        </Center>
+      </group>
     </group>
   )
 }

@@ -1,6 +1,7 @@
 import { useState, type MouseEvent } from 'react'
 import {
   GARMENTS,
+  formatCOP,
   type GarmentCategory,
   type GarmentProduct,
   type GarmentSize,
@@ -91,7 +92,7 @@ function EditorialGarmentBlock({
                 </h3>
               </div>
               <span className="text-sm font-mono font-semibold text-[#1A1714] flex-shrink-0">
-                ${product.price} USD
+                {formatCOP(product.price)}
               </span>
             </div>
           </div>

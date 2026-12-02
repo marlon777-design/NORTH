@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   GARMENTS,
+  formatCOP,
   type CartEntry,
   type GarmentProduct,
   type GarmentSize,
@@ -37,7 +38,20 @@ export default function App() {
   const [cart, setCart] = useState<CartEntry[]>(() => {
     try {
       const raw = localStorage.getItem(CART_STORAGE_KEY)
-      return raw ? JSON.parse(raw) : []
+      if (!raw) return []
+      const parsed: CartEntry[] = JSON.parse(raw)
+      return parsed.map((entry) => {
+        const live = GARMENTS.find((g) => g.id === entry.productId)
+        return live
+          ? {
+              ...entry,
+              name: live.name,
+              shortColor: live.shortColor,
+              price: live.price,
+              thumb: live.thumb,
+            }
+          : entry
+      })
     } catch {
       return []
     }
@@ -282,7 +296,7 @@ export default function App() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-mono font-semibold text-[#D8C7B4]">
-                      ${activeShowroomProduct.price}
+                      {formatCOP(activeShowroomProduct.price)}
                     </span>
                     {pinnedProduct && (
                       <button
@@ -343,7 +357,7 @@ export default function App() {
                   className="px-2 text-center cursor-pointer"
                 >
                   <span className="block text-[9px] font-mono tracking-[0.2em] uppercase text-[#D8C7B4]">
-                    {trioCenterProduct.code} · ${trioCenterProduct.price}
+                    {trioCenterProduct.code} · {formatCOP(trioCenterProduct.price)}
                   </span>
                   <span className="block text-[11px] font-medium tracking-wider text-white">
                     {trioCenterProduct.name}

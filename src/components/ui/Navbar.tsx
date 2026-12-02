@@ -16,21 +16,16 @@ export default function Navbar({
   return (
     <header className="fixed top-0 inset-x-0 z-40 pointer-events-none select-none">
       <div className="mx-auto flex items-center justify-between gap-2 px-4 sm:px-8 md:px-12 py-3.5 sm:py-5">
-        {/* Static plain crest logo link — NO button, NO box, NO rotation */}
+        {/* Static plain NORTH wordmark — NO button, NO box, NO rotation */}
         <a
           href="#inicio"
           onClick={(e) => {
             e.preventDefault()
             onGoInicio()
           }}
-          aria-label="Ir al inicio"
-          className="pointer-events-auto inline-flex items-center cursor-pointer transition-opacity hover:opacity-80 drop-shadow-[0_2px_10px_rgba(0,0,0,0.72)]"
+          className="pointer-events-auto font-display text-lg sm:text-2xl font-semibold tracking-[0.26em] text-white/95 hover:text-[#D8C7B4] transition-colors cursor-pointer drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]"
         >
-          <img
-            src="/crest-logo.svg"
-            alt="Emblema"
-            className="h-7 sm:h-9 w-auto select-none pointer-events-none"
-          />
+          NORTH
         </a>
 
         {/* Frosted glass navigation buttons */}
