@@ -21,6 +21,33 @@ export const DOOR_PASS_THRESHOLD = 0.18
 
 const NOOP_RAYCAST = () => null
 
+let sharedLinearGlowTex: THREE.CanvasTexture | null = null
+function getLinearGlowTexture(): THREE.CanvasTexture | null {
+  if (sharedLinearGlowTex || typeof document === 'undefined') return sharedLinearGlowTex
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 128
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return null
+  // Elongated anisotropic elliptical bounce gradient fading smoothly along floor around linear LED bar
+  ctx.save()
+  ctx.translate(128, 64)
+  ctx.scale(1.9, 0.88)
+  const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, 62)
+  grad.addColorStop(0.0, 'rgba(248, 250, 255, 0.92)')
+  grad.addColorStop(0.28, 'rgba(240, 246, 255, 0.42)')
+  grad.addColorStop(0.62, 'rgba(225, 236, 250, 0.11)')
+  grad.addColorStop(1.0, 'rgba(210, 224, 245, 0.0)')
+  ctx.fillStyle = grad
+  ctx.fillRect(-140, -90, 280, 180)
+  ctx.restore()
+  const tex = new THREE.CanvasTexture(canvas)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  sharedLinearGlowTex = tex
+  return tex
+}
+
 interface ShowroomZSceneProps {
   progressRef: MutableRefObject<number>
   activeProductId: string | null
@@ -241,8 +268,11 @@ function InteractiveShowroomGarment({
   const gltf = useGLTF(product.model, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
   const groupRef = useRef<THREE.Group>(null)
   const lightBarRef = useRef<THREE.Mesh>(null)
+  const floorBounceRef = useRef<THREE.Mesh>(null)
+  const bounceLightRef = useRef<THREE.PointLight>(null)
   const uplightRef = useRef<THREE.SpotLight>(null)
   const spotTarget = useMemo(() => new THREE.Object3D(), [])
+  const glowTex = useMemo(() => getLinearGlowTexture(), [])
 
   useEffect(() => {
     if (uplightRef.current) {
@@ -302,8 +332,15 @@ function InteractiveShowroomGarment({
       const mat = lightBarRef.current.material as THREE.MeshStandardMaterial
       mat.emissiveIntensity = THREE.MathUtils.damp(mat.emissiveIntensity, activeHi ? 2.3 : 1.6, 6, dt)
     }
+    if (floorBounceRef.current) {
+      const mat = floorBounceRef.current.material as THREE.MeshBasicMaterial
+      mat.opacity = THREE.MathUtils.damp(mat.opacity, activeHi ? 0.42 : 0.24, 6, dt)
+    }
+    if (bounceLightRef.current) {
+      bounceLightRef.current.intensity = THREE.MathUtils.damp(bounceLightRef.current.intensity, activeHi ? 4.2 : 2.6, 6, dt)
+    }
     if (uplightRef.current) {
-      uplightRef.current.intensity = THREE.MathUtils.damp(uplightRef.current.intensity, activeHi ? 34 : 22, 6, dt)
+      uplightRef.current.intensity = THREE.MathUtils.damp(uplightRef.current.intensity, activeHi ? 34 : 23, 6, dt)
     }
   })
 
@@ -327,15 +364,39 @@ function InteractiveShowroomGarment({
           />
         </mesh>
 
-        {/* Upward-directed (+Y) cool-white spotlight beam revealing weave, seams & buttons without floor glare dots */}
+        {/* Realistic elongated rectangular floor light bounce matching LED bar geometry */}
+        {glowTex && (
+          <mesh ref={floorBounceRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.005, 0.06]}>
+            <planeGeometry args={[barWidth * 1.85, 1.25]} />
+            <meshBasicMaterial
+              map={glowTex}
+              transparent
+              opacity={0.24}
+              depthWrite={false}
+              blending={THREE.AdditiveBlending}
+            />
+          </mesh>
+        )}
+
+        {/* Balanced close-range bounce for subtle natural stone floor reflection & lower hem wrap */}
+        <pointLight
+          ref={bounceLightRef}
+          position={[0, 0.24, 0.14]}
+          color="#F2F6FC"
+          intensity={2.6}
+          distance={3.6}
+          decay={2.1}
+        />
+
+        {/* Upward-directed (+Y) cool-white spotlight beam revealing weave, seams & buttons */}
         <primitive object={spotTarget} position={[0, 1.85, 0]} />
         <spotLight
           ref={uplightRef}
-          position={[0, 0.12, 0.68]}
-          angle={0.68}
-          penumbra={0.88}
-          intensity={22}
-          distance={4.6}
+          position={[0, 0.14, 0.72]}
+          angle={0.72}
+          penumbra={0.92}
+          intensity={23}
+          distance={4.8}
           decay={1.6}
           color="#F8FAFF"
         />
@@ -459,7 +520,7 @@ function ChoreographyRig({
       {/* Continuous dark obsidian architectural floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -26]} receiveShadow>
         <planeGeometry args={[48, 92]} />
-        <meshStandardMaterial color={OBSIDIAN_FLOOR} roughness={0.3} metalness={0.32} />
+        <meshStandardMaterial color={OBSIDIAN_FLOOR} roughness={0.46} metalness={0.18} />
       </mesh>
     </>
   )
