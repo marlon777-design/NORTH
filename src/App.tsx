@@ -80,8 +80,8 @@ export default function App() {
     if (bootHaze !== 'wait') return
     bootSafetyRef.current = window.setTimeout(() => {
       setBootHaze('fade')
-      overscrollTimerRef.current = window.setTimeout(() => setBootHaze('done'), 520)
-    }, 1050)
+      overscrollTimerRef.current = window.setTimeout(() => setBootHaze('done'), 720)
+    }, 1550)
     return () => {
       if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
     }
@@ -90,11 +90,11 @@ export default function App() {
   const handleHeroLogoReady = useCallback(() => {
     if (bootHaze !== 'wait') return
     if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
-    // Hold smoky vignette briefly so fast->slow 3D NORTH spin intro is clearly visible, then dissolve cleanly
+    // Hold dark shadow framing ~1.15s so fast->slow 3D NORTH spin is clearly visible against dark shadow
     bootSafetyRef.current = window.setTimeout(() => {
       setBootHaze('fade')
-      overscrollTimerRef.current = window.setTimeout(() => setBootHaze('done'), 520)
-    }, 560)
+      overscrollTimerRef.current = window.setTimeout(() => setBootHaze('done'), 720)
+    }, 1150)
   }, [bootHaze])
 
   useEffect(() => {
@@ -655,16 +655,16 @@ export default function App() {
         onGoCatalogo={handleGoCatalogo}
       />
 
-      {/* Fast Smoky Obsidian Boot Vignette (frames fast->slow Hero NORTH turn, then dissolves cleanly) */}
+      {/* Dark Smoky Obsidian Boot Vignette framing Hero NORTH spin before doors & text emerge */}
       {bootHaze !== 'done' && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none fixed inset-0 z-30 transition-opacity duration-500 ease-out ${
+          className={`pointer-events-none fixed inset-0 z-30 transition-opacity duration-700 ease-out ${
             bootHaze === 'wait' ? 'opacity-100' : 'opacity-0'
           }`}
           style={{
             background:
-              'radial-gradient(circle 28% at 50% 48%, rgba(8,8,10,0.28) 0%, rgba(8,8,10,0.88) 46%, rgba(6,6,8,0.98) 78%)',
+              'radial-gradient(circle 28% at 50% 48%, rgba(8,8,10,0.08) 0%, rgba(8,8,10,0.88) 44%, rgba(6,6,8,0.99) 76%)',
           }}
         />
       )}

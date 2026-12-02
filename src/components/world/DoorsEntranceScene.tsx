@@ -361,9 +361,9 @@ function HeroCenterLogo({
     const p = smoothProgressRef.current
     bootElapsedRef.current += dt
 
-    // Seamless fast whip spin on first load decelerating smoothly into steady ambient rotation
-    const bootU = Math.min(bootElapsedRef.current / 0.95, 1)
-    const introTurn = Math.PI * 2 * (1 - Math.pow(1 - bootU, 3.4))
+    // Dramatic ~1.65s initial spin decelerating gracefully into steady ambient rotation
+    const bootU = Math.min(bootElapsedRef.current / 1.65, 1)
+    const introTurn = Math.PI * 2 * (1 - Math.pow(1 - bootU, 3.2))
     const theta = introTurn + state.clock.elapsedTime * 0.45
 
     groupRef.current.rotation.y = theta
@@ -376,7 +376,7 @@ function HeroCenterLogo({
     const fade = 1 - THREE.MathUtils.smoothstep(p, 0.05, 0.18)
     groupRef.current.visible = fade > 0.01
     const baseScale = isMobile ? 0.72 : 1.08
-    const introSettle = 0.88 + 0.12 * (1 - Math.pow(1 - bootU, 3))
+    const introSettle = 0.84 + 0.16 * (1 - Math.pow(1 - bootU, 3))
     groupRef.current.scale.setScalar(baseScale * introSettle * (0.85 + 0.15 * fade))
     groupRef.current.position.y = 1.65 + (1 - fade) * 1.1
   })
@@ -394,6 +394,32 @@ function HeroCenterLogo({
         </Center>
       </group>
     </group>
+  )
+}
+
+function BootShadowBackdrop({ smoothProgressRef }: { smoothProgressRef: MutableRefObject<number> }) {
+  const meshRef = useRef<THREE.Mesh>(null)
+  const matRef = useRef<THREE.MeshBasicMaterial>(null)
+  const elapsedRef = useRef(0)
+
+  useFrame((_, rawDt) => {
+    if (!meshRef.current || !matRef.current || !meshRef.current.visible) return
+    elapsedRef.current += Math.min(rawDt, 0.033)
+    const t = elapsedRef.current
+    const scrollFade = 1 - THREE.MathUtils.smoothstep(smoothProgressRef.current, 0.0, 0.08)
+    const timeFade = 1 - THREE.MathUtils.smoothstep(t, 1.15, 2.0)
+    const op = 0.96 * scrollFade * timeFade
+    matRef.current.opacity = op
+    if (op <= 0.005) {
+      meshRef.current.visible = false
+    }
+  })
+
+  return (
+    <mesh ref={meshRef} position={[0, 1.56, 1.25]} raycast={NOOP_RAYCAST} renderOrder={-1}>
+      <planeGeometry args={[24, 18]} />
+      <meshBasicMaterial ref={matRef} color="#08080A" transparent opacity={0.96} depthWrite={false} />
+    </mesh>
   )
 }
 
@@ -939,10 +965,13 @@ function ShowroomWorldContent({
         color="#D4D4D8"
       />
 
-      {/* Entry 3D NORTH logo (single instance seamlessly continuing from load haze) */}
+      {/* Entry 3D NORTH logo (single instance spinning brightly in front of dark intro shadow) */}
       <Suspense fallback={null}>
         <HeroCenterLogo smoothProgressRef={smoothProgressRef} isMobile={isMobile} onLogoReady={onLogoReady} />
       </Suspense>
+
+      {/* Deep obsidian shadow veil placed between NORTH (z=2.3) and entrance doors (z=0), dissolving over ~1.15s..2.05s */}
+      <BootShadowBackdrop smoothProgressRef={smoothProgressRef} />
 
       {/* Entry Double Doors (z = 0) */}
       <DoubleDoorsPortal z={0} openStart={0.03} openEnd={0.22} smoothProgressRef={smoothProgressRef} />
