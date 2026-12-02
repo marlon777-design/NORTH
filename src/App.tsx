@@ -194,11 +194,18 @@ export default function App() {
 
     if (inicioNeedBottomRef.current) {
       inicioNeedBottomRef.current = false
-      const maxScrollInit = Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        1,
-      )
-      window.scrollTo({ top: maxScrollInit, behavior: 'auto' })
+      const snapToEntrance = () => {
+        const maxScrollInit = Math.max(
+          document.documentElement.scrollHeight - window.innerHeight,
+          1,
+        )
+        window.scrollTo({ top: maxScrollInit, behavior: 'auto' })
+      }
+      snapToEntrance()
+      window.requestAnimationFrame(() => {
+        snapToEntrance()
+        update()
+      })
     }
 
     const update = () => {
@@ -498,29 +505,35 @@ export default function App() {
             onLogoReady={handleHeroLogoReady}
           />
 
-          {/* Initial dark vault prompt (kept identical to original design) */}
+          {/* Initial dark vault prompt (hidden cleanly inside outer wrapper while boot haze is active) */}
           <div
-            ref={introTextRef}
-            className="pointer-events-none fixed inset-x-0 bottom-12 sm:bottom-16 z-20 flex flex-col items-center text-center px-5 select-none"
+            className={`pointer-events-none fixed inset-x-0 bottom-12 sm:bottom-16 z-20 transition-opacity duration-700 ease-out ${
+              bootHaze === 'wait' ? 'opacity-0 invisible' : 'opacity-100'
+            }`}
           >
-            <p className="text-[10px] font-mono tracking-[0.32em] uppercase text-zinc-400">
-              ESTUDIO TEXTIL · ARCHIVO 01
-            </p>
-            <p className="mt-2 font-display text-2xl sm:text-3xl text-white/90 tracking-wide">
-              Desliza para abrir las puertas
-            </p>
-            <button
-              onClick={() => {
-                const maxScroll = Math.max(
-                  document.documentElement.scrollHeight - window.innerHeight,
-                  1,
-                )
-                window.scrollTo({ top: maxScroll * 0.75, behavior: 'smooth' })
-              }}
-              className="pointer-events-auto mt-5 glass-dark rounded-full px-5 py-2 text-[10px] tracking-[0.2em] uppercase text-white/90 hover:border-white/40 transition-all cursor-pointer"
+            <div
+              ref={introTextRef}
+              className="flex flex-col items-center text-center px-5 select-none"
             >
-              Entrar al estudio ↑
-            </button>
+              <p className="text-[10px] font-mono tracking-[0.32em] uppercase text-zinc-400">
+                ESTUDIO TEXTIL · ARCHIVO 01
+              </p>
+              <p className="mt-2 font-display text-2xl sm:text-3xl text-white/90 tracking-wide">
+                Desliza para abrir las puertas
+              </p>
+              <button
+                onClick={() => {
+                  const maxScroll = Math.max(
+                    document.documentElement.scrollHeight - window.innerHeight,
+                    1,
+                  )
+                  window.scrollTo({ top: maxScroll * 0.75, behavior: 'smooth' })
+                }}
+                className="pointer-events-auto mt-5 glass-dark rounded-full px-5 py-2 text-[10px] tracking-[0.2em] uppercase text-white/90 hover:border-white/40 transition-all cursor-pointer"
+              >
+                Entrar al estudio ↑
+              </button>
+            </div>
           </div>
 
           {/* Highlighted garment info card on hover/click inside showroom (only past entrance door) */}

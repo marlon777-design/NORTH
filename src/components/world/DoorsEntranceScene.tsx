@@ -323,18 +323,20 @@ function HeroCenterLogo({
   const groupRef = useRef<THREE.Group>(null)
   const frontRef = useRef<THREE.Group>(null)
   const backRef = useRef<THREE.Group>(null)
+  const heroSpotRef = useRef<THREE.SpotLight>(null)
+  const heroTarget = useMemo(() => new THREE.Object3D(), [])
   const bootElapsedRef = useRef(0)
 
   const { frontModel, backModel, disposeMaterial } = useMemo(() => {
     const front = gltf.scene.clone(true)
     const back = gltf.scene.clone(true)
     const mat = new THREE.MeshPhysicalMaterial({
-      color: '#B8BCC4',
+      color: '#C2C6CE',
       metalness: 0.9,
-      roughness: 0.22,
-      clearcoat: 0.6,
-      clearcoatRoughness: 0.14,
-      envMapIntensity: 1.45,
+      roughness: 0.20,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.12,
+      envMapIntensity: 1.5,
     })
     for (const root of [front, back]) {
       root.traverse((child) => {
@@ -351,9 +353,12 @@ function HeroCenterLogo({
   }, [gltf.scene])
 
   useEffect(() => {
+    if (heroSpotRef.current) {
+      heroSpotRef.current.target = heroTarget
+    }
     onLogoReady?.()
     return disposeMaterial
-  }, [onLogoReady, disposeMaterial])
+  }, [onLogoReady, disposeMaterial, heroTarget])
 
   useFrame((state, rawDt) => {
     if (!groupRef.current) return
@@ -361,8 +366,8 @@ function HeroCenterLogo({
     const p = smoothProgressRef.current
     bootElapsedRef.current += dt
 
-    // Dramatic ~1.65s initial spin decelerating gracefully into steady ambient rotation
-    const bootU = Math.min(bootElapsedRef.current / 1.65, 1)
+    // Smooth ~1.7s initial 360° whip-spin decelerating seamlessly into gentle steady drift
+    const bootU = Math.min(bootElapsedRef.current / 1.7, 1)
     const introTurn = Math.PI * 2 * (1 - Math.pow(1 - bootU, 3.2))
     const theta = introTurn + state.clock.elapsedTime * 0.45
 
@@ -376,50 +381,41 @@ function HeroCenterLogo({
     const fade = 1 - THREE.MathUtils.smoothstep(p, 0.05, 0.18)
     groupRef.current.visible = fade > 0.01
     const baseScale = isMobile ? 0.72 : 1.08
-    const introSettle = 0.84 + 0.16 * (1 - Math.pow(1 - bootU, 3))
+    const introSettle = 0.85 + 0.15 * (1 - Math.pow(1 - bootU, 3))
     groupRef.current.scale.setScalar(baseScale * introSettle * (0.85 + 0.15 * fade))
     groupRef.current.position.y = 1.65 + (1 - fade) * 1.1
-  })
 
-  return (
-    <group ref={groupRef} position={[0, 1.65, 2.3]}>
-      <group ref={frontRef}>
-        <Center>
-          <primitive object={frontModel} />
-        </Center>
-      </group>
-      <group ref={backRef} rotation={[0, Math.PI, 0]} visible={false}>
-        <Center>
-          <primitive object={backModel} />
-        </Center>
-      </group>
-    </group>
-  )
-}
-
-function BootShadowBackdrop({ smoothProgressRef }: { smoothProgressRef: MutableRefObject<number> }) {
-  const meshRef = useRef<THREE.Mesh>(null)
-  const matRef = useRef<THREE.MeshBasicMaterial>(null)
-  const elapsedRef = useRef(0)
-
-  useFrame((_, rawDt) => {
-    if (!meshRef.current || !matRef.current || !meshRef.current.visible) return
-    elapsedRef.current += Math.min(rawDt, 0.033)
-    const t = elapsedRef.current
-    const scrollFade = 1 - THREE.MathUtils.smoothstep(smoothProgressRef.current, 0.0, 0.08)
-    const timeFade = 1 - THREE.MathUtils.smoothstep(t, 1.15, 2.0)
-    const op = 0.96 * scrollFade * timeFade
-    matRef.current.opacity = op
-    if (op <= 0.005) {
-      meshRef.current.visible = false
+    if (heroSpotRef.current) {
+      heroSpotRef.current.intensity = 22 * fade
     }
   })
 
   return (
-    <mesh ref={meshRef} position={[0, 1.56, 1.25]} raycast={NOOP_RAYCAST} renderOrder={-1}>
-      <planeGeometry args={[24, 18]} />
-      <meshBasicMaterial ref={matRef} color="#08080A" transparent opacity={0.96} depthWrite={false} />
-    </mesh>
+    <>
+      <primitive object={heroTarget} position={[0, 1.65, 2.3]} />
+      <spotLight
+        ref={heroSpotRef}
+        position={[0.6, 3.8, 5.4]}
+        angle={0.45}
+        penumbra={0.9}
+        intensity={22}
+        distance={8}
+        decay={1.4}
+        color="#F8FAFC"
+      />
+      <group ref={groupRef} position={[0, 1.65, 2.3]}>
+        <group ref={frontRef}>
+          <Center>
+            <primitive object={frontModel} />
+          </Center>
+        </group>
+        <group ref={backRef} rotation={[0, Math.PI, 0]} visible={false}>
+          <Center>
+            <primitive object={backModel} />
+          </Center>
+        </group>
+      </group>
+    </>
   )
 }
 
@@ -741,7 +737,11 @@ function ChoreographyRig({
 }) {
   const { camera, scene, size } = useThree()
   const spotRef = useRef<THREE.SpotLight>(null)
-  const fog = useMemo(() => new THREE.FogExp2('#08080A', 0.044), [])
+  const ambientRef = useRef<THREE.AmbientLight>(null)
+  const dirKeyRef = useRef<THREE.DirectionalLight>(null)
+  const dirFillRef = useRef<THREE.DirectionalLight>(null)
+  const bootClockRef = useRef(0)
+  const fog = useMemo(() => new THREE.FogExp2('#08080A', 0.24), [])
 
   const doorX = isMobile ? 1.32 : 2.68
   const startZOrigin = isMobile ? 8.2 : 7.3
@@ -869,24 +869,40 @@ function ChoreographyRig({
     camera.position.set(0, 1.56, targetZ)
     camera.lookAt(0, lookY, targetZ - 6.5)
 
-    // Keep dark obsidian atmosphere coherent from start to finish; ease overhead entry spot down inside showroom
-    if (spotRef.current) {
-      spotRef.current.intensity = THREE.MathUtils.lerp(34, 6, THREE.MathUtils.smoothstep(p, 0.08, 0.3))
+    // Keep dark obsidian atmosphere coherent; smoothly emerge doors & floor out of deep volumetric shadow on boot
+    bootClockRef.current += dt
+    const bootReveal = THREE.MathUtils.smoothstep(bootClockRef.current, 1.05, 2.05)
+    const scrollClear = THREE.MathUtils.smoothstep(p, 0.0, 0.05)
+    const reveal = Math.max(bootReveal, scrollClear)
+
+    if (ambientRef.current) {
+      ambientRef.current.intensity = THREE.MathUtils.lerp(0.06, 0.28, reveal)
     }
-    fog.density = THREE.MathUtils.lerp(0.046, 0.018, THREE.MathUtils.smoothstep(p, 0.08, 0.95))
+    if (dirKeyRef.current) {
+      dirKeyRef.current.intensity = THREE.MathUtils.lerp(0.14, 0.55, reveal)
+    }
+    if (dirFillRef.current) {
+      dirFillRef.current.intensity = THREE.MathUtils.lerp(0.10, 0.40, reveal)
+    }
+    if (spotRef.current) {
+      const targetSpot = THREE.MathUtils.lerp(34, 6, THREE.MathUtils.smoothstep(p, 0.08, 0.3))
+      spotRef.current.intensity = targetSpot * reveal
+    }
+    const baseFog = THREE.MathUtils.lerp(0.046, 0.018, THREE.MathUtils.smoothstep(p, 0.08, 0.95))
+    fog.density = THREE.MathUtils.lerp(0.24, baseFog, reveal)
   })
 
   return (
     <>
-      <ambientLight intensity={0.28} color="#F4F5F7" />
-      <directionalLight position={[4, 7, 5]} intensity={0.55} color="#FFFFFF" />
-      <directionalLight position={[-4, 6, 5]} intensity={0.40} color="#E6ECF5" />
+      <ambientLight ref={ambientRef} intensity={0.06} color="#F4F5F7" />
+      <directionalLight ref={dirKeyRef} position={[4, 7, 5]} intensity={0.14} color="#FFFFFF" />
+      <directionalLight ref={dirFillRef} position={[-4, 6, 5]} intensity={0.10} color="#E6ECF5" />
       <spotLight
         ref={spotRef}
         position={[0, 5.6, 3.2]}
         angle={0.46}
         penumbra={0.92}
-        intensity={34}
+        intensity={0}
         distance={16}
         color="#FFFFFF"
       />
@@ -965,13 +981,10 @@ function ShowroomWorldContent({
         color="#D4D4D8"
       />
 
-      {/* Entry 3D NORTH logo (single instance spinning brightly in front of dark intro shadow) */}
+      {/* Entry 3D NORTH logo (single instance spinning brightly in front of seamless volumetric dark fog) */}
       <Suspense fallback={null}>
         <HeroCenterLogo smoothProgressRef={smoothProgressRef} isMobile={isMobile} onLogoReady={onLogoReady} />
       </Suspense>
-
-      {/* Deep obsidian shadow veil placed between NORTH (z=2.3) and entrance doors (z=0), dissolving over ~1.15s..2.05s */}
-      <BootShadowBackdrop smoothProgressRef={smoothProgressRef} />
 
       {/* Entry Double Doors (z = 0) */}
       <DoubleDoorsPortal z={0} openStart={0.03} openEnd={0.22} smoothProgressRef={smoothProgressRef} />
