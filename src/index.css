@@ -68,3 +68,33 @@ body::-webkit-scrollbar {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* ── Phase 5 Catalog editorial motion ── */
+@keyframes catalogCardEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes catalogFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.animate-catalog-enter {
+  animation: catalogCardEnter 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-catalog-float {
+  animation: catalogFloat 5.4s ease-in-out infinite;
+  will-change: transform;
+}

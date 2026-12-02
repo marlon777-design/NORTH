@@ -50,6 +50,7 @@ function getLinearGlowTexture(): THREE.CanvasTexture | null {
 
 interface ShowroomZSceneProps {
   progressRef: MutableRefObject<number>
+  portalTick?: number
   activeProductId: string | null
   trioCenterIndex: number
   isMobile: boolean
@@ -109,6 +110,7 @@ function EndPathwayDoor({
   const signMatRef = useRef<THREE.MeshStandardMaterial>(null)
   const signLightRef = useRef<THREE.PointLight>(null)
   const hoveredRef = useRef(false)
+  const triggeredRef = useRef(false)
 
   const signTex = useMemo(() => createNeonSignTexture(label), [label])
   useEffect(() => {
@@ -119,13 +121,16 @@ function EndPathwayDoor({
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.033)
-    const active = hoveredRef.current && smoothProgressRef.current >= 0.88
-    const targetOpen = active ? 0.24 : 0
+    if (smoothProgressRef.current < 0.74) {
+      triggeredRef.current = false
+    }
+    const active = (hoveredRef.current || triggeredRef.current) && smoothProgressRef.current >= 0.78
+    const targetOpen = triggeredRef.current ? 1.15 : active ? 0.28 : 0
     if (leftLeafRef.current) {
-      leftLeafRef.current.rotation.y = THREE.MathUtils.damp(leftLeafRef.current.rotation.y, -targetOpen, 7, dt)
+      leftLeafRef.current.rotation.y = THREE.MathUtils.damp(leftLeafRef.current.rotation.y, -targetOpen, 7.5, dt)
     }
     if (rightLeafRef.current) {
-      rightLeafRef.current.rotation.y = THREE.MathUtils.damp(rightLeafRef.current.rotation.y, targetOpen, 7, dt)
+      rightLeafRef.current.rotation.y = THREE.MathUtils.damp(rightLeafRef.current.rotation.y, targetOpen, 7.5, dt)
     }
     if (signGroupRef.current) {
       signGroupRef.current.position.y =
@@ -134,13 +139,18 @@ function EndPathwayDoor({
     if (signMatRef.current) {
       signMatRef.current.emissiveIntensity = THREE.MathUtils.damp(
         signMatRef.current.emissiveIntensity,
-        active ? 2.8 : 1.9,
+        triggeredRef.current ? 3.4 : active ? 2.8 : 1.9,
         7,
         dt,
       )
     }
     if (signLightRef.current) {
-      signLightRef.current.intensity = THREE.MathUtils.damp(signLightRef.current.intensity, active ? 5.6 : 3.2, 7, dt)
+      signLightRef.current.intensity = THREE.MathUtils.damp(
+        signLightRef.current.intensity,
+        triggeredRef.current ? 6.5 : active ? 5.6 : 3.2,
+        7,
+        dt,
+      )
     }
   })
 
@@ -152,7 +162,7 @@ function EndPathwayDoor({
       position={position}
       scale={[scale, scale, scale]}
       onPointerOver={(e) => {
-        if (smoothProgressRef.current < 0.88) return
+        if (smoothProgressRef.current < 0.78) return
         e.stopPropagation()
         hoveredRef.current = true
         document.body.style.cursor = 'pointer'
@@ -163,9 +173,10 @@ function EndPathwayDoor({
         document.body.style.cursor = 'auto'
       }}
       onClick={(e) => {
-        if (smoothProgressRef.current < 0.88) return
+        if (smoothProgressRef.current < 0.78) return
         e.stopPropagation()
         hoveredRef.current = false
+        triggeredRef.current = true
         document.body.style.cursor = 'auto'
         onActivate()
       }}
@@ -670,14 +681,22 @@ function ChoreographyRig({
   progressRef,
   smoothProgressRef,
   isMobile,
+  portalTick = 0,
 }: {
   progressRef: MutableRefObject<number>
   smoothProgressRef: MutableRefObject<number>
   isMobile: boolean
+  portalTick?: number
 }) {
   const { camera, scene, size } = useThree()
   const spotRef = useRef<THREE.SpotLight>(null)
   const fog = useMemo(() => new THREE.FogExp2('#08080A', 0.044), [])
+
+  useEffect(() => {
+    if (portalTick > 0) {
+      smoothProgressRef.current = THREE.MathUtils.clamp(progressRef.current, 0, 1)
+    }
+  }, [portalTick, progressRef, smoothProgressRef])
 
   useEffect(() => {
     scene.background = OBSIDIAN_BG
@@ -699,14 +718,14 @@ function ChoreographyRig({
     const p = THREE.MathUtils.clamp(smoothProgressRef.current + clampedStep, 0, 1)
     smoothProgressRef.current = p
 
-    // Deterministic Z-axis forward travel: stops stably framing both freestanding doors below navbar without rebounding
+    // Deterministic Z-axis forward travel: keeps comfortable perspective setback in front of the final doors
     const startZ = isMobile ? 8.2 : 7.3
-    const endZ = isMobile ? -46.8 : -48.0
+    const endZ = isMobile ? -47.4 : -48.6
     const targetZ = THREE.MathUtils.lerp(startZ, endZ, p)
     const px = isMobile ? 0 : state.pointer.x * 0.2
     const py = isMobile ? 0 : state.pointer.y * 0.09
-    const endLift = THREE.MathUtils.smoothstep(p, 0.86, 1.0)
-    const lookY = THREE.MathUtils.lerp(1.46, 1.92, endLift)
+    const endLift = THREE.MathUtils.smoothstep(p, 0.84, 1.0)
+    const lookY = THREE.MathUtils.lerp(1.46, 1.94, endLift)
 
     camera.position.set(px, 1.56 + py, targetZ)
     camera.lookAt(px * 0.35, lookY, targetZ - 6.5)
@@ -715,7 +734,7 @@ function ChoreographyRig({
     if (spotRef.current) {
       spotRef.current.intensity = THREE.MathUtils.lerp(34, 6, THREE.MathUtils.smoothstep(p, 0.08, 0.3))
     }
-    fog.density = THREE.MathUtils.lerp(0.046, 0.022, THREE.MathUtils.smoothstep(p, 0.08, 0.95))
+    fog.density = THREE.MathUtils.lerp(0.046, 0.018, THREE.MathUtils.smoothstep(p, 0.08, 0.95))
   })
 
   return (
@@ -734,8 +753,8 @@ function ChoreographyRig({
       />
 
       {/* Continuous dark obsidian architectural floor seamlessly fading into far fog */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -45]} receiveShadow>
-        <planeGeometry args={[64, 150]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -48]} receiveShadow>
+        <planeGeometry args={[64, 160]} />
         <meshStandardMaterial color={OBSIDIAN_FLOOR} roughness={0.46} metalness={0.18} />
       </mesh>
     </>
@@ -744,6 +763,7 @@ function ChoreographyRig({
 
 function ShowroomWorldContent({
   progressRef,
+  portalTick = 0,
   activeProductId,
   trioCenterIndex,
   isMobile,
@@ -768,6 +788,7 @@ function ShowroomWorldContent({
         progressRef={progressRef}
         smoothProgressRef={smoothProgressRef}
         isMobile={isMobile}
+        portalTick={portalTick}
       />
 
       <Sparkles
@@ -862,18 +883,18 @@ function ShowroomWorldContent({
         color="#000000"
       />
 
-      {/* Two Freestanding Dual-Pathway Doors matching entrance obsidian architecture ("JUGAR" left / "INICIO" right) */}
+      {/* Two Freestanding Dual-Pathway Doors placed deeper in hall with comfortable breathing room ("JUGAR" left / "INICIO" right) */}
       <EndPathwayDoor
         label="JUGAR"
-        position={[isMobile ? -1.04 : -2.1, 0, -56.6]}
-        scale={isMobile ? 0.50 : 0.74}
+        position={[isMobile ? -1.32 : -2.68, 0, -62.5]}
+        scale={isMobile ? 0.60 : 0.90}
         smoothProgressRef={smoothProgressRef}
         onActivate={onEnterJuego}
       />
       <EndPathwayDoor
         label="INICIO"
-        position={[isMobile ? 1.04 : 2.1, 0, -56.6]}
-        scale={isMobile ? 0.50 : 0.74}
+        position={[isMobile ? 1.32 : 2.68, 0, -62.5]}
+        scale={isMobile ? 0.60 : 0.90}
         smoothProgressRef={smoothProgressRef}
         onActivate={onReturnToStart}
       />
@@ -891,7 +912,7 @@ export default function ShowroomZScene(props: ShowroomZSceneProps) {
           position: [0, 1.56, props.isMobile ? 8.2 : 7.3],
           fov: props.isMobile ? 46 : 36,
           near: 0.1,
-          far: 75,
+          far: 95,
         }}
         gl={{
           antialias: true,
