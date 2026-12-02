@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   GARMENTS,
   formatCOP,
@@ -57,13 +57,12 @@ function EditorialGarmentBlock({
   const [size, setSize] = useState<GarmentSize>('M')
   const [added, setAdded] = useState(false)
   const [revealed, setRevealed] = useState(false)
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, px: 50, py: 50, hover: false })
   const articleRef = useRef<HTMLElement>(null)
   const parallaxRef = useRef<HTMLDivElement>(null)
 
   const even = index % 2 === 0
 
-  // Scroll-triggered reveal & continuous 2D scroll-linked parallax/sway (zero WebGL / zero setState per frame)
+  // Scroll-triggered reveal & continuous 2D scroll-linked parallax/zoom (zero mouse-follow wobble)
   useEffect(() => {
     const el = articleRef.current
     if (!el) return
@@ -109,23 +108,6 @@ function EditorialGarmentBlock({
     }
   }, [even])
 
-  const handleMove = (e: MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect()
-    const nx = (e.clientX - rect.left) / rect.width
-    const ny = (e.clientY - rect.top) / rect.height
-    setTilt({
-      rx: -(ny - 0.5) * 9,
-      ry: (nx - 0.5) * 11,
-      px: nx * 100,
-      py: ny * 100,
-      hover: true,
-    })
-  }
-
-  const handleLeave = () => {
-    setTilt((prev) => ({ ...prev, rx: 0, ry: 0, hover: false }))
-  }
-
   const handleAdd = () => {
     onAddToCart(product, size)
     setAdded(true)
@@ -147,37 +129,31 @@ function EditorialGarmentBlock({
           even ? '' : 'lg:[&>*:first-child]:order-2'
         }`}
       >
-        {/* Garment Card: Warm Cafecito Backdrop + Scroll-Reactive Parallax + Cursor Perspective Tilt */}
+        {/* Garment Card: Warm Cafecito Backdrop + Scroll-Reactive Parallax (zero mouse-follow wobble) */}
         <div className="lg:col-span-6">
           <div className="group overflow-hidden rounded-2xl border border-[#B39B82]/50 hover:border-[#D8C7B4]/90 shadow-[0_24px_60px_rgba(0,0,0,0.48)] hover:shadow-[0_28px_72px_rgba(197,175,151,0.18)] transition-all duration-500">
             <div
               onClick={onInspect}
-              onMouseMove={handleMove}
-              onMouseLeave={handleLeave}
               style={{
                 background:
                   'radial-gradient(ellipse 75% 70% at 50% 44%, #DFD0BE 0%, #D8C7B4 55%, #C9B49C 100%)',
               }}
               className="relative aspect-[4/5] w-full cursor-pointer overflow-hidden"
             >
-              {/* Cursor-reactive soft specular sheen */}
+              {/* Subtle centered hover lighting glow */}
               <div
                 aria-hidden="true"
                 style={{
-                  opacity: tilt.hover ? 0.52 : 0,
-                  background: `radial-gradient(circle 220px at ${tilt.px}% ${tilt.py}%, rgba(255,255,255,0.44), transparent 72%)`,
+                  background:
+                    'radial-gradient(circle 240px at 50% 44%, rgba(255,255,255,0.28), transparent 72%)',
                 }}
-                className="pointer-events-none absolute inset-0 transition-opacity duration-300"
+                className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
               />
 
               {/* Floor contact shadow */}
-              <div
-                className={`pointer-events-none absolute inset-x-10 bottom-5 h-5 rounded-full bg-[#1A1714]/15 blur-md transition-transform duration-500 ${
-                  tilt.hover ? 'scale-90 opacity-80' : 'scale-100 opacity-100'
-                }`}
-              />
+              <div className="pointer-events-none absolute inset-x-10 bottom-5 h-5 rounded-full bg-[#1A1714]/15 blur-md transition-transform duration-500 group-hover:scale-90 group-hover:opacity-80" />
 
-              {/* Scroll-driven animated artwork wrapper + smooth hover perspective tilt */}
+              {/* Scroll-driven animated artwork wrapper + gentle centered hover zoom */}
               <div
                 ref={parallaxRef}
                 className="h-full w-full will-change-transform transition-transform duration-150 ease-out"
@@ -195,11 +171,8 @@ function EditorialGarmentBlock({
                         'radial-gradient(closest-side at 50% 48%, #000 54%, transparent 92%)',
                       maskImage:
                         'radial-gradient(closest-side at 50% 48%, #000 54%, transparent 92%)',
-                      transform: tilt.hover
-                        ? `perspective(950px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg) scale(1.06)`
-                        : 'perspective(950px) rotateX(0deg) rotateY(0deg) scale(1)',
                     }}
-                    className="h-full w-full object-contain transition-transform duration-300 ease-out"
+                    className="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.035]"
                   />
                 </div>
               </div>

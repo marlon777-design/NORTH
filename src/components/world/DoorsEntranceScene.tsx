@@ -758,8 +758,6 @@ function ChoreographyRig({
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.033)
-    const px = isMobile ? 0 : state.pointer.x * 0.2
-    const py = isMobile ? 0 : state.pointer.y * 0.09
 
     // Check if either exit door or end-scroll overscroll triggered a pull-through motion
     if (loopCommandRef.current && animRef.current.mode === 'idle') {
@@ -774,7 +772,7 @@ function ChoreographyRig({
         startX: camera.position.x,
         startY: camera.position.y,
         startZ: camera.position.z,
-        startLookX: px * 0.35,
+        startLookX: 0,
         startLookY: THREE.MathUtils.lerp(1.46, 1.94, endLift),
       }
     }
@@ -836,14 +834,14 @@ function ChoreographyRig({
     const p = THREE.MathUtils.clamp(smoothProgressRef.current + clampedStep, 0, 1)
     smoothProgressRef.current = p
 
-    // Deterministic Z-axis forward travel: keeps comfortable perspective setback in front of the final doors
+    // Deterministic Z-axis travel locked strictly centered (zero mouse sway anywhere)
     const endZ = isMobile ? -47.4 : -48.6
     const targetZ = THREE.MathUtils.lerp(startZOrigin, endZ, p)
     const endLift = THREE.MathUtils.smoothstep(p, 0.84, 1.0)
     const lookY = THREE.MathUtils.lerp(1.46, 1.94, endLift)
 
-    camera.position.set(px, 1.56 + py, targetZ)
-    camera.lookAt(px * 0.35, lookY, targetZ - 6.5)
+    camera.position.set(0, 1.56, targetZ)
+    camera.lookAt(0, lookY, targetZ - 6.5)
 
     // Keep dark obsidian atmosphere coherent from start to finish; ease overhead entry spot down inside showroom
     if (spotRef.current) {

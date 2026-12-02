@@ -64,27 +64,38 @@ export default function App() {
   const overscrollLockRef = useRef(false)
   const overscrollTimerRef = useRef<number | null>(null)
   const bootSafetyRef = useRef<number | null>(null)
+  const inicioNeedBottomRef = useRef(resolveInitialViewMode() === 'inicio')
+
+  useEffect(() => {
+    try {
+      if ('scrollRestoration' in window.history) {
+        window.history.scrollRestoration = 'manual'
+      }
+    } catch {
+      // Ignore unsupported scrollRestoration
+    }
+  }, [])
 
   useEffect(() => {
     if (bootHaze !== 'wait') return
     bootSafetyRef.current = window.setTimeout(() => {
       setBootHaze('fade')
-      const doneId = window.setTimeout(() => setBootHaze('done'), 460)
-      overscrollTimerRef.current = doneId
-    }, 850)
+      overscrollTimerRef.current = window.setTimeout(() => setBootHaze('done'), 520)
+    }, 1050)
     return () => {
       if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
     }
   }, [bootHaze])
 
   const handleHeroLogoReady = useCallback(() => {
-    setBootHaze((prev) => {
-      if (prev !== 'wait') return prev
-      if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
-      window.setTimeout(() => setBootHaze('done'), 460)
-      return 'fade'
-    })
-  }, [])
+    if (bootHaze !== 'wait') return
+    if (bootSafetyRef.current) window.clearTimeout(bootSafetyRef.current)
+    // Hold smoky vignette briefly so fast->slow 3D NORTH spin intro is clearly visible, then dissolve cleanly
+    bootSafetyRef.current = window.setTimeout(() => {
+      setBootHaze('fade')
+      overscrollTimerRef.current = window.setTimeout(() => setBootHaze('done'), 520)
+    }, 560)
+  }, [bootHaze])
 
   useEffect(() => {
     return () => {
@@ -174,11 +185,21 @@ export default function App() {
     }
   }, [modalProduct])
 
-  // Drive Z-axis Showroom scroll deterministically in [0, 1] (no end bounce or return jump)
+  // Drive inverted Z-axis Showroom scroll deterministically:
+  // scrollY = maxScroll -> p = 0 (entrance); scroll UP -> move forward (p -> 1); scroll DOWN -> move backward (p -> 0)
   useEffect(() => {
     if (viewMode !== 'inicio') return
 
     let rafId = 0
+
+    if (inicioNeedBottomRef.current) {
+      inicioNeedBottomRef.current = false
+      const maxScrollInit = Math.max(
+        document.documentElement.scrollHeight - window.innerHeight,
+        1,
+      )
+      window.scrollTo({ top: maxScrollInit, behavior: 'auto' })
+    }
 
     const update = () => {
       if (modalProduct) return
@@ -187,7 +208,7 @@ export default function App() {
         1,
       )
       const y = Math.min(Math.max(window.scrollY, 0), maxScroll)
-      const p = Math.min(Math.max(y / maxScroll, 0), 1)
+      const p = Math.min(Math.max(1 - y / maxScroll, 0), 1)
       showroomProgressRef.current = p
 
       if (introTextRef.current) {
@@ -215,7 +236,7 @@ export default function App() {
         document.documentElement.scrollHeight - window.innerHeight,
         1,
       )
-      const nextP = Math.min(Math.max(window.scrollY / maxScroll, 0), 1)
+      const nextP = Math.min(Math.max(1 - window.scrollY / maxScroll, 0), 1)
       showroomProgressRef.current = nextP
       if (nextP < DOOR_PASS_THRESHOLD && document.body.style.cursor !== 'auto') {
         document.body.style.cursor = 'auto'
@@ -241,16 +262,11 @@ export default function App() {
       }, 190)
     }
 
-    const atEndOfHall = () => {
-      const maxScroll = Math.max(
-        document.documentElement.scrollHeight - window.innerHeight,
-        1,
-      )
-      return window.scrollY >= maxScroll - 8 && showroomProgressRef.current >= 0.95
-    }
+    const atEndOfHall = () => window.scrollY <= 8 && showroomProgressRef.current >= 0.95
 
     const onWheel = (e: WheelEvent) => {
-      if (e.deltaY <= 0) {
+      // Forward travel corresponds to scrolling UP (deltaY < 0)
+      if (e.deltaY >= 0) {
         wheelAccum = 0
         return
       }
@@ -258,7 +274,7 @@ export default function App() {
         wheelAccum = 0
         return
       }
-      wheelAccum += e.deltaY
+      wheelAccum += Math.abs(e.deltaY)
       if (wheelAccum >= 32) {
         wheelAccum = 0
         triggerOverscrollToInicio()
@@ -272,14 +288,14 @@ export default function App() {
     const onTouchMove = (e: TouchEvent) => {
       if (touchStartY === null || !atEndOfHall()) return
       const curY = e.touches[0]?.clientY ?? touchStartY
-      if (touchStartY - curY > 28) {
+      if (curY - touchStartY > 28) {
         touchStartY = null
         triggerOverscrollToInicio()
       }
     }
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') && atEndOfHall()) {
+      if ((e.key === 'ArrowUp' || e.key === 'PageUp') && atEndOfHall()) {
         triggerOverscrollToInicio()
       }
     }
@@ -317,6 +333,7 @@ export default function App() {
   // Close 360° modal ("X" button) and restore exact previous view & scrollY
   const handleCloseModal = useCallback(() => {
     const { mode, scrollY } = savedScrollRef.current
+    inicioNeedBottomRef.current = false
     setModalProduct(null)
     setViewMode(mode)
     window.requestAnimationFrame(() => {
@@ -335,27 +352,33 @@ export default function App() {
     setHoveredProduct(null)
     document.body.style.cursor = 'auto'
     if (viewMode === 'inicio') {
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      const maxScroll = Math.max(
+        document.documentElement.scrollHeight - window.innerHeight,
+        1,
+      )
+      window.scrollTo({ top: maxScroll, behavior: 'smooth' })
       return
     }
     showroomProgressRef.current = 0
     setPastEntranceDoor(false)
     setInTrioZone(false)
     setPortalTick((t) => t + 1)
+    inicioNeedBottomRef.current = true
     setViewMode('inicio')
-    window.requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, behavior: 'auto' })
-    })
   }, [viewMode])
 
   const handleResetInicioInstant = useCallback(() => {
+    const maxScroll = Math.max(
+      document.documentElement.scrollHeight - window.innerHeight,
+      1,
+    )
     showroomProgressRef.current = 0
     setPinnedProduct(null)
     setHoveredProduct(null)
     setPastEntranceDoor(false)
     setInTrioZone(false)
     setPortalTick((t) => t + 1)
-    window.scrollTo({ top: 0, behavior: 'auto' })
+    window.scrollTo({ top: maxScroll, behavior: 'auto' })
   }, [])
 
   const handleGoCatalogo = useCallback(() => {
@@ -492,11 +515,11 @@ export default function App() {
                   document.documentElement.scrollHeight - window.innerHeight,
                   1,
                 )
-                window.scrollTo({ top: maxScroll * 0.25, behavior: 'smooth' })
+                window.scrollTo({ top: maxScroll * 0.75, behavior: 'smooth' })
               }}
               className="pointer-events-auto mt-5 glass-dark rounded-full px-5 py-2 text-[10px] tracking-[0.2em] uppercase text-white/90 hover:border-white/40 transition-all cursor-pointer"
             >
-              Entrar al estudio ↓
+              Entrar al estudio ↑
             </button>
           </div>
 
@@ -632,7 +655,7 @@ export default function App() {
         onGoCatalogo={handleGoCatalogo}
       />
 
-      {/* Lightweight Obsidian Boot Veil (single-canvas fast-to-slow Hero NORTH entry) */}
+      {/* Fast Smoky Obsidian Boot Vignette (frames fast->slow Hero NORTH turn, then dissolves cleanly) */}
       {bootHaze !== 'done' && (
         <div
           aria-hidden="true"
@@ -641,7 +664,7 @@ export default function App() {
           }`}
           style={{
             background:
-              'radial-gradient(ellipse 85% 75% at 50% 45%, rgba(16,16,22,0.88) 0%, rgba(8,8,10,0.97) 58%, rgba(6,6,8,1) 100%)',
+              'radial-gradient(circle 28% at 50% 48%, rgba(8,8,10,0.28) 0%, rgba(8,8,10,0.88) 46%, rgba(6,6,8,0.98) 78%)',
           }}
         />
       )}
