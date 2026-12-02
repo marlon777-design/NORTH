@@ -11,9 +11,9 @@ import * as THREE from 'three'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { GARMENTS, type GarmentProduct } from '../../data/northCatalog'
 
-// Preload logo + showroom garments
+// Preload logo + all 20 garments
 useGLTF.preload('/models/north-logo.glb', false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
-GARMENTS.slice(0, 10).forEach((g) => {
+GARMENTS.forEach((g) => {
   useGLTF.preload(g.model, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
 })
 
@@ -30,18 +30,22 @@ interface ShowroomZSceneProps {
 const OBSIDIAN_BG = new THREE.Color('#08080A')
 const OBSIDIAN_FLOOR = new THREE.Color('#0D0D11')
 
-// 10 garments exhibited along the left & right sides of the showroom corridor
+// 14 distinct garments exhibited along the left & right sides of the showroom corridor
 const SIDE_SLOTS: { garmentIdx: number; side: -1 | 1; z: number }[] = [
-  { garmentIdx: 0, side: -1, z: -9.5 },
-  { garmentIdx: 4, side: 1, z: -11.5 },
-  { garmentIdx: 1, side: -1, z: -15.5 },
-  { garmentIdx: 8, side: 1, z: -17.5 },
-  { garmentIdx: 5, side: -1, z: -21.5 },
-  { garmentIdx: 10, side: 1, z: -23.5 },
-  { garmentIdx: 13, side: -1, z: -27.5 },
-  { garmentIdx: 15, side: 1, z: -29.5 },
-  { garmentIdx: 2, side: -1, z: -34.0 },
-  { garmentIdx: 11, side: 1, z: -36.0 },
+  { garmentIdx: 0, side: -1, z: -8.5 },
+  { garmentIdx: 16, side: 1, z: -10.5 },  // Camisa Oxford Botones Blanco Hielo
+  { garmentIdx: 4, side: -1, z: -13.0 },
+  { garmentIdx: 18, side: 1, z: -15.2 },  // Sobrecamisa Twill Camel & Cuerno
+  { garmentIdx: 1, side: -1, z: -17.8 },
+  { garmentIdx: 17, side: 1, z: -20.0 },  // Camisa Camp Collar Lino Carbón
+  { garmentIdx: 8, side: -1, z: -22.5 },
+  { garmentIdx: 19, side: 1, z: -24.8 },  // Sobrecamisa Wool-Blend Grafito
+  { garmentIdx: 5, side: -1, z: -27.5 },
+  { garmentIdx: 10, side: 1, z: -29.8 },
+  { garmentIdx: 13, side: -1, z: -32.4 },
+  { garmentIdx: 15, side: 1, z: -34.8 },
+  { garmentIdx: 2, side: -1, z: -37.5 },
+  { garmentIdx: 11, side: 1, z: -39.8 },
 ]
 
 function HeroCenterLogo({

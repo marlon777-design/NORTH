@@ -12,7 +12,14 @@ interface CatalogEditorialViewProps {
   onAddToCart: (product: GarmentProduct, size: GarmentSize) => void
 }
 
-const CATEGORIES: GarmentCategory[] = ['Todas', 'Camisas', 'Polos', 'Buzos', 'Chaquetas']
+const CATEGORIES: GarmentCategory[] = [
+  'Todas',
+  'Camisas',
+  'Sobrecamisas',
+  'Polos',
+  'Buzos',
+  'Chaquetas',
+]
 
 function EditorialGarmentBlock({
   product,

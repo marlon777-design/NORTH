@@ -1,4 +1,10 @@
-export type GarmentCategory = 'Todas' | 'Camisas' | 'Polos' | 'Buzos' | 'Chaquetas'
+export type GarmentCategory =
+  | 'Todas'
+  | 'Camisas'
+  | 'Sobrecamisas'
+  | 'Polos'
+  | 'Buzos'
+  | 'Chaquetas'
 export type GarmentSize = 'S' | 'M' | 'L' | 'XL'
 
 export interface GarmentProduct {
@@ -279,17 +285,81 @@ export const GARMENTS: GarmentProduct[] = [
   {
     id: 'north-16',
     code: 'N—16',
-    name: 'Overshirt Utilitaria Musgo',
+    name: 'Sobrecamisa Utilitaria Musgo',
     shortColor: 'Verde Musgo · Bronce',
     price: 259000,
-    category: 'Chaquetas',
+    category: 'Sobrecamisas',
     model: '/models/north-16.glb',
     thumb: '/thumbs/north-16.jpg',
     accent: '#2E4036',
     fabric: 'Gabardina estructurada de algodón',
     gsm: '340 GSM',
     craftDetail: 'Doble bolsillo pectoral con solapa, botones en bronce satinado y pespunte Arena.',
-    logoPlacement: 'Centrado sobre bolsillo izquierdo (6.6 cm)',
+    logoPlacement: 'Insignia Octagonal NORTH en bolsillo izquierdo (3.4 cm)',
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+  {
+    id: 'north-17',
+    code: 'N—17',
+    name: 'Camisa Oxford Botones Blanco Hielo',
+    shortColor: 'Blanco Hielo · Nácar',
+    price: 229000,
+    category: 'Camisas',
+    model: '/models/north-17.glb',
+    thumb: '/thumbs/north-17.jpg',
+    accent: '#E2E0DA',
+    fabric: 'Algodón Oxford de fibra larga',
+    gsm: '215 GSM',
+    craftDetail: 'Cuello italiano estructurado, tapeta completa de 7 botones en nácar natural, manga larga con puños abotonados y bajo curvo.',
+    logoPlacement: 'Insignia Estrella Polar NORTH sobre bolsillo (5.4 cm)',
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+  {
+    id: 'north-18',
+    code: 'N—18',
+    name: 'Camisa Camp Collar Lino Carbón',
+    shortColor: 'Carbón Lavado · Cuerno',
+    price: 215000,
+    category: 'Camisas',
+    model: '/models/north-18.glb',
+    thumb: '/thumbs/north-18.jpg',
+    accent: '#2A2C30',
+    fabric: 'Lino europeo mezclado lavado',
+    gsm: '205 GSM',
+    craftDetail: 'Cuello cubano abierto en V, tapeta frontal completa con 6 botones de cuerno mate y bolsillo pectoral parche.',
+    logoPlacement: 'Insignia Octagonal NORTH en bolsillo izquierdo (3.4 cm)',
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+  {
+    id: 'north-19',
+    code: 'N—19',
+    name: 'Sobrecamisa Twill Camel & Cuerno',
+    shortColor: 'Camel Tostado · Cuerno',
+    price: 289000,
+    category: 'Sobrecamisas',
+    model: '/models/north-19.glb',
+    thumb: '/thumbs/north-19.jpg',
+    accent: '#B08960',
+    fabric: 'Sarga cepillada de alto gramaje',
+    gsm: '375 GSM',
+    craftDetail: 'Tapeta gruesa con 6 botones en cuerno oscuro, doble bolsillo con solapa abotonada y puños sastre abotonados.',
+    logoPlacement: 'Insignia Octagonal NORTH en bolsillo izquierdo (3.4 cm)',
+    sizes: ['S', 'M', 'L', 'XL'],
+  },
+  {
+    id: 'north-20',
+    code: 'N—20',
+    name: 'Sobrecamisa Wool-Blend Grafito',
+    shortColor: 'Grafito · Metal Satinado',
+    price: 309000,
+    category: 'Sobrecamisas',
+    model: '/models/north-20.glb',
+    thumb: '/thumbs/north-20.jpg',
+    accent: '#393D45',
+    fabric: 'Paño de lana peinada y algodón',
+    gsm: '410 GSM',
+    craftDetail: 'Broches metálicos en grafito cepillado en tapeta completa, doble bolsillo pectoral con solapa y puños abotonados.',
+    logoPlacement: 'Insignia Estrella Polar NORTH sobre bolsillo (5.6 cm)',
     sizes: ['S', 'M', 'L', 'XL'],
   },
 ]
