@@ -42,6 +42,7 @@ import {
   reproducirSalto,
   reproducirSirenaAlarma,
   reproducirSonidoRobo,
+  precargarAudiosJuego,
 } from './audioAtraco'
 
 const ID_PRENDA_VIP = PUESTOS_BOTIN.find((p) => p.esVip)?.id ?? null
@@ -1441,7 +1442,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               </button>
               <button
                 type="button"
-                onClick={() => reiniciarRonda(dificultad)}
+                onClick={() => {
+                  precargarAudiosJuego()
+                  reiniciarRonda(dificultad)
+                }}
                 className="px-6 py-2.5 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10.5px] font-semibold tracking-[0.18em] uppercase hover:bg-[#C5AF97] cursor-pointer"
               >
                 Empezar atraco

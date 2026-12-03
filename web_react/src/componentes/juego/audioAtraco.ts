@@ -7,6 +7,26 @@
 let contextoAudio: AudioContext | null = null
 let bufferRuidoCompartido: AudioBuffer | null = null
 let audioDerrota: HTMLAudioElement | null = null
+const cacheBuffers = new Map<string, AudioBuffer>()
+const cargandoBuffers = new Set<string>()
+let indicePasoReal = 0
+
+/** Carga y decodifica un archivo MP3 en caché de Web Audio para disparo sin latencia. */
+function obtenerBufferUrl(ctx: AudioContext, url: string): AudioBuffer | null {
+  const existente = cacheBuffers.get(url)
+  if (existente) return existente
+  if (!cargandoBuffers.has(url) && typeof fetch !== 'undefined') {
+    cargandoBuffers.add(url)
+    fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((arr) => (arr ? ctx.decodeAudioData(arr) : null))
+      .then((decoded) => {
+        if (decoded) cacheBuffers.set(url, decoded)
+      })
+      .catch(() => {})
+  }
+  return null
+}
 
 /** Obtiene o inicializa de forma segura la instancia global de AudioContext. */
 function obtenerContexto(): AudioContext | null {
@@ -69,12 +89,39 @@ function dispararRuido(
   fuente.stop(inicio + duracion + 0.02)
 }
 
-/** Reproduce una pisada realista en mármol (suela grave + chasquido de tacón + roce). */
+export function precargarAudiosJuego(): void {
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    obtenerBufferUrl(ctx, '/audio/pasos.mp3')
+    obtenerBufferUrl(ctx, '/audio/latido.mp3')
+  } catch {
+    // Ignorar errores de precarga
+  }
+}
+
+/** Reproduce una pisada real grabada sobre piso duro (con variación natural y respaldo sintético). */
 export function reproducirPasoMarmol(corriendo: boolean, silenciado: boolean): void {
   if (silenciado) return
   try {
     const ctx = obtenerContexto()
     if (!ctx) return
+    const bufReal = obtenerBufferUrl(ctx, '/audio/pasos.mp3')
+    if (bufReal && bufReal.duration > 0.6) {
+      const src = ctx.createBufferSource()
+      src.buffer = bufReal
+      src.playbackRate.setValueAtTime(
+        (corriendo ? 1.16 : 0.96) + (Math.random() - 0.5) * 0.08,
+        ctx.currentTime,
+      )
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(corriendo ? 0.52 : 0.3, ctx.currentTime)
+      src.connect(g)
+      g.connect(ctx.destination)
+      const offset = ((indicePasoReal++ % 4) * 0.48) % Math.max(0.2, bufReal.duration - 0.35)
+      src.start(ctx.currentTime, offset, 0.28)
+      return
+    }
     const ahora = ctx.currentTime
     const varPitch = 0.94 + Math.random() * 0.12
 
@@ -162,12 +209,24 @@ export function reproducirAterrizaje(silenciado: boolean): void {
   }
 }
 
-/** Reproduce un latido cardíaco orgánico (lub-dub profundo + respiración sutil). */
+/** Reproduce el latido cardíaco real grabado cuando un policía se acerca o falta poco tiempo. */
 export function reproducirLatidoCorazon(silenciado: boolean): void {
   if (silenciado) return
   try {
     const ctx = obtenerContexto()
     if (!ctx) return
+    const bufReal = obtenerBufferUrl(ctx, '/audio/latido.mp3')
+    if (bufReal) {
+      const src = ctx.createBufferSource()
+      src.buffer = bufReal
+      src.playbackRate.setValueAtTime(1.06, ctx.currentTime)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.75, ctx.currentTime)
+      src.connect(g)
+      g.connect(ctx.destination)
+      src.start(ctx.currentTime, 0, Math.min(0.65, bufReal.duration))
+      return
+    }
     const ahora = ctx.currentTime
     ;[0, 0.19].forEach((offset, idx) => {
       const osc = ctx.createOscillator()

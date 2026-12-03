@@ -2456,7 +2456,7 @@ function MundoAtraco({
     for (let i = 0; i < sim.policias.length; i++) {
       if (sim.policias[i].estado === 'noqueado') continue
       const dp = Math.hypot(sim.x - sim.policias[i].x, sim.z - sim.policias[i].z)
-      if (dp < 5.5) policiaCerca = true
+      if (dp < 9.0) policiaCerca = true
       if (dp < 0.95) {
         algunContactoCercano = true
       }
