@@ -5,11 +5,31 @@
  */
 
 let contextoAudio: AudioContext | null = null
+let salidaMaestra: AudioNode | null = null
 let bufferRuidoCompartido: AudioBuffer | null = null
 let audioDerrota: HTMLAudioElement | null = null
 const cacheBuffers = new Map<string, AudioBuffer>()
 const cargandoBuffers = new Set<string>()
 let indicePasoReal = 0
+
+/** Devuelve el bus maestro con compresor y refuerzo de volumen para mayor pegada. */
+function obtenerSalida(ctx: AudioContext): AudioNode {
+  if (!salidaMaestra) {
+    const compresor = ctx.createDynamicsCompressor()
+    compresor.threshold.setValueAtTime(-14, ctx.currentTime)
+    compresor.knee.setValueAtTime(12, ctx.currentTime)
+    compresor.ratio.setValueAtTime(4, ctx.currentTime)
+    compresor.attack.setValueAtTime(0.003, ctx.currentTime)
+    compresor.release.setValueAtTime(0.15, ctx.currentTime)
+
+    const boost = ctx.createGain()
+    boost.gain.setValueAtTime(1.65, ctx.currentTime)
+    boost.connect(compresor)
+    compresor.connect(ctx.destination)
+    salidaMaestra = boost
+  }
+  return salidaMaestra
+}
 
 /** Carga y decodifica un archivo MP3 en caché de Web Audio para disparo sin latencia. */
 function obtenerBufferUrl(ctx: AudioContext, url: string): AudioBuffer | null {
@@ -84,7 +104,7 @@ function dispararRuido(
 
   fuente.connect(filtro)
   filtro.connect(ganancia)
-  ganancia.connect(ctx.destination)
+  ganancia.connect(obtenerSalida(ctx))
   fuente.start(inicio, Math.random() * 0.4, duracion + 0.02)
   fuente.stop(inicio + duracion + 0.02)
 }
@@ -95,6 +115,7 @@ export function precargarAudiosJuego(): void {
     if (!ctx) return
     obtenerBufferUrl(ctx, '/audio/pasos.mp3')
     obtenerBufferUrl(ctx, '/audio/latido.mp3')
+    obtenerBufferUrl(ctx, '/audio/alarma.mp3')
   } catch {
     // Ignorar errores de precarga
   }
@@ -115,9 +136,9 @@ export function reproducirPasoMarmol(corriendo: boolean, silenciado: boolean): v
         ctx.currentTime,
       )
       const g = ctx.createGain()
-      g.gain.setValueAtTime(corriendo ? 0.52 : 0.3, ctx.currentTime)
+      g.gain.setValueAtTime(corriendo ? 0.85 : 0.48, ctx.currentTime)
       src.connect(g)
-      g.connect(ctx.destination)
+      g.connect(obtenerSalida(ctx))
       const offset = ((indicePasoReal++ % 4) * 0.48) % Math.max(0.2, bufReal.duration - 0.35)
       src.start(ctx.currentTime, offset, 0.28)
       return
@@ -209,6 +230,31 @@ export function reproducirAterrizaje(silenciado: boolean): void {
   }
 }
 
+/** Reproduce pasos pesados de un oficial acercándose por el pasillo según su distancia. */
+export function reproducirPasoPolicia(distancia: number, silenciado: boolean): void {
+  if (silenciado || distancia > 14) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const vol = Math.max(0.08, (1 - distancia / 14) * 0.72)
+    const bufReal = obtenerBufferUrl(ctx, '/audio/pasos.mp3')
+    if (bufReal && bufReal.duration > 0.6) {
+      const src = ctx.createBufferSource()
+      src.buffer = bufReal
+      src.playbackRate.setValueAtTime(0.78 + (Math.random() - 0.5) * 0.06, ctx.currentTime)
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(vol, ctx.currentTime)
+      src.connect(g)
+      g.connect(obtenerSalida(ctx))
+      const offset = ((indicePasoReal++ % 4) * 0.48) % Math.max(0.2, bufReal.duration - 0.35)
+      src.start(ctx.currentTime, offset, 0.26)
+      return
+    }
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
 /** Reproduce el latido cardíaco real grabado cuando un policía se acerca o falta poco tiempo. */
 export function reproducirLatidoCorazon(silenciado: boolean): void {
   if (silenciado) return
@@ -221,9 +267,9 @@ export function reproducirLatidoCorazon(silenciado: boolean): void {
       src.buffer = bufReal
       src.playbackRate.setValueAtTime(1.06, ctx.currentTime)
       const g = ctx.createGain()
-      g.gain.setValueAtTime(0.75, ctx.currentTime)
+      g.gain.setValueAtTime(1.0, ctx.currentTime)
       src.connect(g)
-      g.connect(ctx.destination)
+      g.connect(obtenerSalida(ctx))
       src.start(ctx.currentTime, 0, Math.min(0.65, bufReal.duration))
       return
     }
@@ -463,22 +509,33 @@ export function reproducirEstaticaRadio(silenciado: boolean): void {
   }
 }
 
-/** Reproduce pulso de alarma de emergencia al activarse las luces rojas. */
+/** Reproduce alarma real de seguridad de la tienda al activarse las luces rojas. */
 export function reproducirAlarmaEmergencia(silenciado: boolean): void {
   if (silenciado) return
   try {
     const ctx = obtenerContexto()
     if (!ctx) return
+    const bufReal = obtenerBufferUrl(ctx, '/audio/alarma.mp3')
+    if (bufReal) {
+      const src = ctx.createBufferSource()
+      src.buffer = bufReal
+      const g = ctx.createGain()
+      g.gain.setValueAtTime(0.68, ctx.currentTime)
+      src.connect(g)
+      g.connect(obtenerSalida(ctx))
+      src.start(ctx.currentTime, 0, Math.min(2.4, bufReal.duration))
+      return
+    }
     const ahora = ctx.currentTime
     const osc = ctx.createOscillator()
     const ganancia = ctx.createGain()
     osc.type = 'triangle'
     osc.frequency.setValueAtTime(520, ahora)
     osc.frequency.linearRampToValueAtTime(390, ahora + 0.22)
-    ganancia.gain.setValueAtTime(0.045, ahora)
+    ganancia.gain.setValueAtTime(0.09, ahora)
     ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.24)
     osc.connect(ganancia)
-    ganancia.connect(ctx.destination)
+    ganancia.connect(obtenerSalida(ctx))
     osc.start(ahora)
     osc.stop(ahora + 0.25)
   } catch {

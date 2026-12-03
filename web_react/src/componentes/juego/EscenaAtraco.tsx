@@ -162,6 +162,7 @@ interface PropiedadesEscenaAtraco {
   alCambiarEscondido?: (escondido: boolean) => void
   alSaltar?: () => void
   alAterrizar?: () => void
+  alPasoPolicia?: (distancia: number) => void
   alActualizarSabotaje: (restante: number, enfriamiento: number) => void
   alActualizarTiempo: (segundosRestantes: number) => void
   alActualizarSigilo: (sospecha: number, agachado: boolean, exterior: boolean, contactoPct?: number) => void
@@ -411,6 +412,7 @@ interface PoliciaEnVivo {
   alertaTimer: number
   noqueoRestante: number
   fasePaso: number
+  ultimoPasoIdx?: number
 }
 
 function crearTexturaLetrero(
@@ -1316,6 +1318,7 @@ function MundoAtraco({
   alCambiarEscondido,
   alSaltar,
   alAterrizar,
+  alPasoPolicia,
   alActualizarSabotaje,
   alActualizarTiempo,
   alActualizarSigilo,
@@ -2007,37 +2010,56 @@ function MundoAtraco({
       }
     }
 
-    const accionActiva = ent.interactuar || (Boolean(ent.ratonIzqAbajo) && policiaEspaldaIdx === null)
+    const accionClic = Boolean(ent.ratonIzqAbajo) && policiaEspaldaIdx === null
+    const clicNuevo = (ent.interactuar || accionClic) && !sim.ultimoClicAccion
+    sim.ultimoClicAccion = ent.interactuar || accionClic
 
-    if (cercaProbador && accionActiva && !sim.ultimoInteractuarProbador) {
-      sim.ultimoInteractuarProbador = true
-      if (!sim.escondido && probadorCercano) {
-        sim.posAntesProbador = { x: sim.x, z: sim.z, yaw: sim.yaw }
-        sim.x = probadorCercano.x
-        sim.z = probadorCercano.z
-        sim.yaw = probadorCercano.x < 0 ? -Math.PI / 2 : Math.PI / 2
-        sim.escondido = true
-      } else {
-        if (sim.posAntesProbador) {
-          sim.x = sim.posAntesProbador.x
-          sim.z = sim.posAntesProbador.z
-          sim.yaw = sim.posAntesProbador.yaw
-        }
-        sim.escondido = false
+    // Vestidor y panel de sensores requieren mantener [E]; robar y salida son de un solo clic
+    if ((cercaProbador || cercaSabotaje) && policiaEspaldaIdx === null && ent.interactuar) {
+      if (sim.claveAccion !== sigClave) {
+        sim.claveAccion = sigClave
+        sim.tiempoAccion = 0
       }
-      sim.sospecha = Math.max(0, sim.sospecha - 0.35)
-      alCambiarEscondido?.(sim.escondido)
-      alCambiarCercano({ tipo: 'probador', escondido: sim.escondido })
-      sim.ultimaClaveCercana = sim.escondido ? 'probador-salir' : 'probador-entrar'
-    } else if (!accionActiva) {
-      sim.ultimoInteractuarProbador = false
-    }
-
-    const clicNuevo = accionActiva && !sim.ultimoClicAccion
-    sim.ultimoClicAccion = accionActiva
-
-    if (
-      (mejorPrenda || mejorCuadro || cercaDinero || cercaSabotaje || cercaSalida) &&
+      const requerido = cercaSabotaje ? TIEMPO_SABOTAJE_SEG : 0.45
+      sim.tiempoAccion = Math.min(requerido, sim.tiempoAccion + dt)
+      const pct = sim.tiempoAccion / requerido
+      if (anilloProgresoRef.current) {
+        anilloProgresoRef.current.style.strokeDashoffset = (113.1 * (1 - pct)).toFixed(2)
+      }
+      if (sim.tiempoAccion >= requerido) {
+        sim.claveAccion = null
+        sim.tiempoAccion = 0
+        sim.ultimaClaveCercana = null
+        if (anilloProgresoRef.current) anilloProgresoRef.current.style.strokeDashoffset = '113.1'
+        if (cercaProbador) {
+          if (!sim.escondido && probadorCercano) {
+            sim.posAntesProbador = { x: sim.x, z: sim.z, yaw: sim.yaw }
+            sim.x = probadorCercano.x
+            sim.z = probadorCercano.z
+            sim.yaw = probadorCercano.x < 0 ? -Math.PI / 2 : Math.PI / 2
+            sim.escondido = true
+          } else {
+            if (sim.posAntesProbador) {
+              sim.x = sim.posAntesProbador.x
+              sim.z = sim.posAntesProbador.z
+              sim.yaw = sim.posAntesProbador.yaw
+            }
+            sim.escondido = false
+          }
+          sim.sospecha = Math.max(0, sim.sospecha - 0.35)
+          alCambiarEscondido?.(sim.escondido)
+          alCambiarCercano({ tipo: 'probador', escondido: sim.escondido })
+          sim.ultimaClaveCercana = sim.escondido ? 'probador-salir' : 'probador-entrar'
+        } else {
+          alCambiarCercano(null)
+          sim.sabotajeTimer = DURACION_SABOTAJE_SEG
+          sim.sabotajeEnfriamiento = DURACION_SABOTAJE_SEG + 9.0
+          sim.sospecha = 0
+          alActivarSabotaje()
+        }
+      }
+    } else if (
+      (mejorPrenda || mejorCuadro || cercaDinero || cercaSalida) &&
       policiaEspaldaIdx === null &&
       clicNuevo
     ) {
@@ -2326,6 +2348,14 @@ function MundoAtraco({
       }
 
       estadosRadarPolicia.push({ x: p.x, z: p.z, yaw: p.yaw, estado: p.estado })
+      if (p.estado !== 'noqueado') {
+        const pasoPol = Math.floor(p.fasePaso / Math.PI)
+        if (pasoPol !== p.ultimoPasoIdx) {
+          p.ultimoPasoIdx = pasoPol
+          const distPol = Math.hypot(sim.x - p.x, sim.z - p.z)
+          if (distPol < 14) alPasoPolicia?.(distPol)
+        }
+      }
 
       // Sincronización visual directa en los nodos 3D
       const grp = policiaGrupoRefs.current[i]

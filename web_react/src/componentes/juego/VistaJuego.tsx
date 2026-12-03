@@ -36,6 +36,7 @@ import {
   reproducirGolpeSigilo,
   reproducirLatidoCorazon,
   reproducirPasoMarmol,
+  reproducirPasoPolicia,
   reproducirPuertaVidrio,
   reproducirPulsoSabotaje,
   reproducirPulsoTension,
@@ -290,7 +291,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         codigo === 'ControlRight'
       ) {
         entradaRef.current.correr = abajo
-      }
+      } else if (k === 'e') entradaRef.current.interactuar = abajo
     }
 
     const alPresionar = (e: KeyboardEvent) => {
@@ -552,6 +553,13 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     reproducirAterrizaje(silenciado)
   }, [silenciado])
 
+  const alPasoPolicia = useCallback(
+    (distancia: number) => {
+      reproducirPasoPolicia(distancia, silenciado)
+    },
+    [silenciado],
+  )
+
   const alActualizarSabotaje = useCallback((rest: number, enf: number) => {
     setSabotajeRestante(rest)
     setEnfriamientoSabotaje(enf)
@@ -758,6 +766,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           alCambiarEscondido={setEscondidoProbador}
           alSaltar={alSaltar}
           alAterrizar={alAterrizar}
+          alPasoPolicia={alPasoPolicia}
           alActualizarSabotaje={alActualizarSabotaje}
           alActualizarTiempo={setSegundosRestantes}
           alActualizarSigilo={alActualizarSigilo}
@@ -1216,14 +1225,14 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                     ? 'Clic Izq para escapar por SALIDA'
                     : cercano.tipo === 'probador'
                       ? cercano.escondido
-                        ? 'Clic Izq para salir del vestidor'
-                        : 'Clic Izq para esconderte en vestidor'
+                        ? 'Mantén [E] para salir del vestidor'
+                        : 'Mantén [E] para entrar al vestidor'
                       : cercano.tipo === 'dinero'
                         ? `Clic Izq para robar efectivo — ${formatearCOP(cercano.precio)}`
                         : cercano.tipo === 'cuadro'
                           ? `Clic Izq para robar cuadro — ${formatearCOP(cercano.precio)}`
                           : cercano.tipo === 'sabotaje'
-                            ? 'Clic Izq para apagar sensores (7s)'
+                            ? 'Mantén [E] para apagar sensores (7s)'
                             : cercano.esVip
                               ? `Clic Izq para robar vitrina VIP — ${formatearCOP(cercano.prenda.precio * 2)}`
                               : `Clic Izq para robar — ${formatearCOP(cercano.prenda.precio)}`}
