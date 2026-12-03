@@ -108,6 +108,7 @@ interface PropiedadesEscenaAtraco {
   idObjetivo: string | null
   sabotajeRestante: number
   enfriamientoSabotaje: number
+  sensibilidad?: number
   alCambiarCercano: (cercano: InteraccionCercana) => void
   alCompletarRobo: (prenda: PrendaCatalogo) => void
   alActivarSabotaje: () => void
@@ -118,7 +119,7 @@ interface PropiedadesEscenaAtraco {
   alTerminarRonda: (motivo: MotivoFinRonda) => void
 }
 
-// 16 prendas exclusivas distribuidas con pasillos amplios (3.4m - 4.2m)
+// 24 prendas exclusivas distribuidas a lo largo del pasillo extendido
 const ESPECIFICACION_BOTIN: {
   idx: number
   x: number
@@ -138,10 +139,18 @@ const ESPECIFICACION_BOTIN: {
   { idx: 26, x: -7.0, z: -17.0, rotY: 0.4, estilo: 'arco' },
   { idx: 28, x: 7.0, z: -17.0, rotY: -0.4, estilo: 'arco' },
   { idx: 29, x: 0.0, z: -18.4, rotY: 0.0, estilo: 'pedestal' },
-  { idx: 25, x: -6.4, z: -22.8, rotY: 0.34, estilo: 'pedestal' },
-  { idx: 19, x: 6.4, z: -22.8, rotY: -0.34, estilo: 'pedestal' },
-  { idx: 11, x: -3.2, z: -25.4, rotY: 0.22, estilo: 'arco' },
-  { idx: 27, x: 3.2, z: -25.4, rotY: -0.22, estilo: 'arco' },
+  { idx: 25, x: -6.8, z: -22.8, rotY: 0.36, estilo: 'pedestal' },
+  { idx: 19, x: 6.8, z: -22.8, rotY: -0.36, estilo: 'pedestal' },
+  { idx: 11, x: -7.2, z: -28.0, rotY: 0.38, estilo: 'vitrina' },
+  { idx: 27, x: 7.2, z: -28.0, rotY: -0.38, estilo: 'vitrina' },
+  { idx: 2, x: -7.0, z: -33.0, rotY: 0.42, estilo: 'arco' },
+  { idx: 4, x: 7.0, z: -33.0, rotY: -0.42, estilo: 'arco' },
+  { idx: 6, x: 0.0, z: -29.8, rotY: 0.0, estilo: 'pedestal' },
+  { idx: 8, x: -3.5, z: -36.5, rotY: 0.28, estilo: 'pedestal' },
+  { idx: 10, x: 3.5, z: -36.5, rotY: -0.28, estilo: 'pedestal' },
+  { idx: 12, x: -7.4, z: -37.8, rotY: 0.44, estilo: 'vitrina' },
+  { idx: 14, x: 7.4, z: -37.8, rotY: -0.44, estilo: 'vitrina' },
+  { idx: 15, x: 0.0, z: -35.2, rotY: 0.0, estilo: 'arco' },
 ]
 
 export const PUESTOS_BOTIN: PuestoBotin[] = ESPECIFICACION_BOTIN.map((s) => ({
@@ -163,6 +172,8 @@ export const PILARES_COBERTURA: { x: number; z: number }[] = [
   { x: 3.85, z: -12.8 },
   { x: -3.85, z: -21.6 },
   { x: 3.85, z: -21.6 },
+  { x: -3.85, z: -30.6 },
+  { x: 3.85, z: -30.6 },
 ]
 
 /** Mostradores bajos (cubren al agacharse) y monolitos altos de mármol para esconderse. */
@@ -171,15 +182,17 @@ export const CUBIERTAS_SIGILO: BloqueCobertura[] = [
   { x: 2.1, z: 1.2, ancho: 2.1, fondo: 0.68, alto: 1.95, cubreDePie: true, etiqueta: 'Monolito Mármol' },
   { x: -2.1, z: -9.6, ancho: 2.1, fondo: 0.68, alto: 1.28, cubreDePie: false, etiqueta: 'Isla Central' },
   { x: 2.1, z: -15.6, ancho: 2.1, fondo: 0.68, alto: 1.95, cubreDePie: true, etiqueta: 'Muro VIP' },
+  { x: -2.1, z: -24.8, ancho: 2.1, fondo: 0.68, alto: 1.95, cubreDePie: true, etiqueta: 'Galería Norte' },
+  { x: 2.1, z: -32.2, ancho: 2.1, fondo: 0.68, alto: 1.28, cubreDePie: false, etiqueta: 'Isla Bóveda' },
 ]
 
-export const POSICION_SABOTAJE = { x: -8.9, z: -14.2 }
+export const POSICION_SABOTAJE = { x: -8.9, z: -18.2 }
 export const APARICION_EXTERIOR = { x: 0, z: 17.6 }
 export const FACHADA_Z = 11.0
 export const SEMIANCHO_PUERTA = 1.85
 
 export const LIMITE_X_ARENA = 9.75
-const LIMITE_Z_FONDO = -28.0
+const LIMITE_Z_FONDO = -40.0
 export const LIMITE_Z_CALLE = 20.6
 const RADIO_JUGADOR = 0.4
 const RADIO_ROBO = 2.6
@@ -187,7 +200,7 @@ const TIEMPO_ROBO_SEG = 1.0
 const TIEMPO_SABOTAJE_SEG = 0.85
 const DURACION_SABOTAJE_SEG = 7.0
 const DURACION_NOQUEO_SEG = 18.0
-const DURACION_RONDA_SEG = 75
+const DURACION_RONDA_SEG = 90
 
 interface BarreraLaser {
   zBase: number
@@ -201,11 +214,11 @@ interface BarreraLaser {
 }
 
 const BARRERAS_LASER: BarreraLaser[] = [
-  { zBase: -1.4, zAmp: 1.45, frec: 0.92, zAmp2: 0.65, frec2: 1.75, fase: 0.2, minX: -3.4, maxX: 3.4 },
-  { zBase: -10.8, zAmp: 1.55, frec: 1.18, zAmp2: 0.55, frec2: 2.05, fase: 1.9, minX: -3.4, maxX: 3.4 },
-  { zBase: -19.8, zAmp: 1.35, frec: 1.34, zAmp2: 0.6, frec2: 2.25, fase: 3.4, minX: -3.4, maxX: 3.4 },
-  // Cuarta barrera rápida custodiando el corredor final hacia SALIDA
-  { zBase: -25.6, zAmp: 1.05, frec: 1.58, zAmp2: 0.45, frec2: 2.6, fase: 4.7, minX: -3.6, maxX: 3.6 },
+  { zBase: -1.4, zAmp: 1.35, frec: 0.88, zAmp2: 0.55, frec2: 1.65, fase: 0.2, minX: -3.4, maxX: 3.4 },
+  { zBase: -12.8, zAmp: 1.45, frec: 1.12, zAmp2: 0.5, frec2: 1.95, fase: 1.9, minX: -3.4, maxX: 3.4 },
+  { zBase: -24.2, zAmp: 1.35, frec: 1.28, zAmp2: 0.55, frec2: 2.15, fase: 3.4, minX: -3.4, maxX: 3.4 },
+  // Cuarta barrera más exigente en la zona trasera antes de SALIDA (esquivable por los costados)
+  { zBase: -35.6, zAmp: 1.2, frec: 1.45, zAmp2: 0.48, frec2: 2.4, fase: 4.7, minX: -3.5, maxX: 3.5 },
 ]
 
 interface BarridoCamara {
@@ -222,9 +235,9 @@ interface BarridoCamara {
 }
 
 const BARRIDOS_CAMARA: BarridoCamara[] = [
-  { anclajeX: -9.8, anclajeZ: -2.4, baseX: -4.8, baseZ: -2.4, amplitudX: 2.5, amplitudZ: 2.3, frecX: 0.78, frecZ: 1.14, fase: 0.4, radio: 1.55 },
-  { anclajeX: 9.8, anclajeZ: -8.6, baseX: 4.8, baseZ: -8.6, amplitudX: 2.4, amplitudZ: 2.6, frecX: 0.96, frecZ: 0.68, fase: 2.1, radio: 1.55 },
-  { anclajeX: -9.8, anclajeZ: -19.2, baseX: -4.4, baseZ: -19.6, amplitudX: 2.6, amplitudZ: 2.2, frecX: 1.08, frecZ: 1.45, fase: 3.8, radio: 1.62 },
+  { anclajeX: -9.8, anclajeZ: -2.4, baseX: -4.8, baseZ: -2.4, amplitudX: 2.5, amplitudZ: 2.3, frecX: 0.76, frecZ: 1.1, fase: 0.4, radio: 1.5 },
+  { anclajeX: 9.8, anclajeZ: -14.6, baseX: 4.8, baseZ: -14.6, amplitudX: 2.4, amplitudZ: 2.5, frecX: 0.94, frecZ: 0.72, fase: 2.1, radio: 1.55 },
+  { anclajeX: -9.8, anclajeZ: -28.8, baseX: -4.4, baseZ: -28.8, amplitudX: 2.6, amplitudZ: 2.2, frecX: 1.06, frecZ: 1.38, fase: 3.8, radio: 1.62 },
 ]
 
 interface RutaPatrullaPolicia {
@@ -234,41 +247,41 @@ interface RutaPatrullaPolicia {
   cosMedioAngulo: number
 }
 
-// Rutas asimétricas (diagonal, zigzag y cruce en bóveda final) sin patrones repetitivos
+// Dificultad progresiva: entrada accesible, centro tenso y tramo final desafiante pero justo
 const RUTAS_POLICIA: RutaPatrullaPolicia[] = [
   {
     puntos: [
       [-5.1, 8.2],
       [1.8, 5.2],
       [5.2, 8.6],
-      [-2.2, 2.8],
+      [-2.2, 2.0],
       [-5.2, 5.6],
     ],
-    velocidadPatrulla: 2.1,
-    rangoVision: 5.5,
+    velocidadPatrulla: 1.95,
+    rangoVision: 5.3,
+    cosMedioAngulo: 0.83,
+  },
+  {
+    puntos: [
+      [5.3, -2.6],
+      [-4.2, -7.8],
+      [4.6, -14.2],
+      [-5.2, -16.8],
+      [0.4, -9.2],
+    ],
+    velocidadPatrulla: 2.25,
+    rangoVision: 5.6,
     cosMedioAngulo: 0.82,
   },
   {
     puntos: [
-      [5.3, -1.6],
-      [-4.2, -5.6],
-      [4.6, -10.8],
-      [-5.2, -12.0],
-      [0.4, -3.6],
+      [-5.2, -22.2],
+      [4.8, -27.6],
+      [4.6, -37.2],
+      [-4.8, -37.0],
+      [-0.8, -31.0],
     ],
-    velocidadPatrulla: 2.32,
-    rangoVision: 5.7,
-    cosMedioAngulo: 0.82,
-  },
-  {
-    puntos: [
-      [-5.2, -15.2],
-      [4.8, -19.5],
-      [4.6, -26.2],
-      [-4.8, -26.0],
-      [-1.0, -21.2],
-    ],
-    velocidadPatrulla: 2.48,
+    velocidadPatrulla: 2.52,
     rangoVision: 5.9,
     cosMedioAngulo: 0.81,
   },
@@ -1061,6 +1074,7 @@ function MundoAtraco({
   idObjetivo,
   sabotajeRestante,
   enfriamientoSabotaje,
+  sensibilidad = 1.0,
   alCambiarCercano,
   alCompletarRobo,
   alActivarSabotaje,
@@ -1135,6 +1149,7 @@ function MundoAtraco({
     giroResidual: 0,
     ultimoDisparoGolpe: 0,
     golpeAnimTimer: 0,
+    contactoPoliciaTimer: 0,
     transcurrido: 0,
     tiempoRestante: DURACION_RONDA_SEG,
     ultimoSegundoReportado: DURACION_RONDA_SEG,
@@ -1167,6 +1182,7 @@ function MundoAtraco({
       giroResidual: 0,
       ultimoDisparoGolpe: entradaRef.current.disparoGolpe,
       golpeAnimTimer: 0,
+      contactoPoliciaTimer: 0,
       transcurrido: 0,
       tiempoRestante: DURACION_RONDA_SEG,
       ultimoSegundoReportado: DURACION_RONDA_SEG,
@@ -1277,8 +1293,8 @@ function MundoAtraco({
       sim.giroResidual -= paso
     }
     if (ent.deltaVistaX !== 0 || ent.deltaVistaY !== 0) {
-      sim.yaw -= ent.deltaVistaX * 0.0032
-      sim.pitch = THREE.MathUtils.clamp(sim.pitch - ent.deltaVistaY * 0.0028, -0.88, 0.78)
+      sim.yaw -= ent.deltaVistaX * 0.0032 * sensibilidad
+      sim.pitch = THREE.MathUtils.clamp(sim.pitch - ent.deltaVistaY * 0.0028 * sensibilidad, -0.88, 0.78)
       ent.deltaVistaX = 0
       ent.deltaVistaY = 0
     }
@@ -1400,9 +1416,9 @@ function MundoAtraco({
     camera.position.set(sim.x + rgtX * bobX, sim.camY + bobY, sim.z + rgtZ * bobX)
     camera.rotation.set(sim.pitch - impactoSeno * 0.04, sim.yaw, impactoSeno * 0.035)
 
-    // 4. Detección de interacción cercana (Prenda, Sabotaje o Golpe con Bate por la Espalda)
+    // 4. Detección de interacción cercana (Prenda, Sabotaje o Golpe por la Espalda / Mira directa)
     let policiaEspaldaIdx: number | null = null
-    let minEspaldaDist = 3.4
+    let minEspaldaDist = 3.6
     for (let i = 0; i < sim.policias.length; i++) {
       const p = sim.policias[i]
       if (p.estado === 'noqueado') continue
@@ -1413,8 +1429,9 @@ function MundoAtraco({
         const dirPolX = Math.sin(p.yaw)
         const dirPolZ = Math.cos(p.yaw)
         const dotPosicion = (dx * dirPolX + dz * dirPolZ) / dist
-        // Detrás o costado trasero del oficial (alcance cómodo con el bate, sin pegarse)
-        if (dotPosicion < -0.05) {
+        const dotMiraHaciaPolicia = (-dx * fwdX + -dz * fwdZ) / dist
+        // Detrás/costado del oficial O apuntándole directo con la mira cercana
+        if (dotPosicion < 0.15 || dotMiraHaciaPolicia > 0.72) {
           minEspaldaDist = dist
           policiaEspaldaIdx = i
         }
@@ -1611,10 +1628,20 @@ function MundoAtraco({
           sensoresActivos &&
           ((ruidoCorriendo && dist < 5.8) || (ruidoRapidoCerca && dist < 2.15))
 
-        if (sensoresActivos && dist < 0.62) {
-          sim.terminado = true
-          alTerminarRonda('policia')
-          return
+        if (sensoresActivos && dist < 0.82) {
+          // Gracia breve (~1.65s) al rozar o pegarse a un policía para poder escapar o esconderse
+          sim.contactoPoliciaTimer += dt
+          avistadoEsteFrame = true
+          p.estado = 'alerta'
+          p.objetivoX = sim.x
+          p.objetivoZ = sim.z
+          p.alertaTimer = 4.2
+          maxSubidaSospecha = Math.max(maxSubidaSospecha, 1.45)
+          if (sim.contactoPoliciaTimer >= 1.65) {
+            sim.terminado = true
+            alTerminarRonda('policia')
+            return
+          }
         }
 
         if (loVe) {
@@ -1845,10 +1872,21 @@ function MundoAtraco({
       anguloRotor: angRotor,
     }
 
+    let algunContactoCercano = false
+    for (let i = 0; i < sim.policias.length; i++) {
+      if (sim.policias[i].estado !== 'noqueado' && Math.hypot(sim.x - sim.policias[i].x, sim.z - sim.policias[i].z) < 0.95) {
+        algunContactoCercano = true
+        break
+      }
+    }
+    if (!algunContactoCercano && sim.contactoPoliciaTimer > 0) {
+      sim.contactoPoliciaTimer = Math.max(0, sim.contactoPoliciaTimer - dt * 1.4)
+    }
+
     // 7. Escape dual: por el portal SALIDA al fondo o regresando a la calle exterior
     if (
       botinSetRef.current.size > 0 &&
-      ((sim.z <= -26.8 && Math.abs(sim.x) <= 2.3) || sim.z >= 14.5)
+      ((sim.z <= -38.8 && Math.abs(sim.x) <= 2.3) || sim.z >= 14.5)
     ) {
       sim.terminado = true
       alTerminarRonda('escapado')
@@ -1907,9 +1945,9 @@ function MundoAtraco({
         color="#E2E8F0"
       />
 
-      {/* Piso arquitectónico satinado de un solo pase (alta fluidez 60 FPS) */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -3.5]}>
-        <planeGeometry args={[24, 54]} />
+      {/* Piso arquitectónico satinado extendido para el pasillo largo */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -10.5]}>
+        <planeGeometry args={[24, 68]} />
         <meshStandardMaterial
           color="#0F1016"
           roughness={0.22}
@@ -2077,17 +2115,17 @@ function MundoAtraco({
       </group>
 
       {/* Techo arquitectónico amplio y aros luminosos */}
-      <mesh position={[0, 5.45, -8.5]}>
-        <boxGeometry args={[21.4, 0.25, 40]} />
+      <mesh position={[0, 5.45, -14.5]}>
+        <boxGeometry args={[21.4, 0.25, 54]} />
         <meshStandardMaterial color="#090A0F" roughness={0.62} />
       </mesh>
-      {[-18.4, -7.0, 4.4].map((rz) => (
+      {[-31.0, -18.4, -7.0, 4.4].map((rz) => (
         <mesh key={`aro-${rz}`} rotation={[Math.PI / 2, 0, 0]} position={[0, 5.22, rz]}>
           <torusGeometry args={[2.35, 0.026, 10, 48]} />
           <meshStandardMaterial color="#FFFFFF" emissive="#E2E8F0" emissiveIntensity={1.25} />
         </mesh>
       ))}
-      {[-22, -14, -6, 2, 9].map((bz) => (
+      {[-34, -26, -18, -10, -2, 6].map((bz) => (
         <mesh key={`viga-${bz}`} position={[0, 5.15, bz]}>
           <boxGeometry args={[21.0, 0.16, 0.28]} />
           <meshStandardMaterial color="#12141C" roughness={0.45} metalness={0.5} />
@@ -2186,15 +2224,15 @@ function MundoAtraco({
       })}
 
       {/* Muros laterales con pilastras cilíndricas y apliques cálidos de galería */}
-      <mesh position={[-10.6, 2.7, -8.5]}>
-        <boxGeometry args={[0.6, 5.5, 40]} />
+      <mesh position={[-10.6, 2.7, -14.5]}>
+        <boxGeometry args={[0.6, 5.5, 54]} />
         <meshStandardMaterial color="#101118" roughness={0.55} metalness={0.4} />
       </mesh>
-      <mesh position={[10.6, 2.7, -8.5]}>
-        <boxGeometry args={[0.6, 5.5, 40]} />
+      <mesh position={[10.6, 2.7, -14.5]}>
+        <boxGeometry args={[0.6, 5.5, 54]} />
         <meshStandardMaterial color="#101118" roughness={0.55} metalness={0.4} />
       </mesh>
-      {[-23, -16, -9, -2, 5].map((wz) => (
+      {[-36, -29, -23, -16, -9, -2, 5].map((wz) => (
         <group key={`apliques-${wz}`}>
           {[-10.22, 10.22].map((wx, wi) => (
             <group key={`ap-${wi}`} position={[wx, 0, wz]}>
@@ -2210,11 +2248,11 @@ function MundoAtraco({
           ))}
         </group>
       ))}
-      <mesh position={[-6.4, 2.7, -29.0]}>
+      <mesh position={[-6.4, 2.7, -41.2]}>
         <boxGeometry args={[8.4, 5.5, 0.6]} />
         <meshStandardMaterial color="#0F1016" roughness={0.6} metalness={0.35} />
       </mesh>
-      <mesh position={[6.4, 2.7, -29.0]}>
+      <mesh position={[6.4, 2.7, -41.2]}>
         <boxGeometry args={[8.4, 5.5, 0.6]} />
         <meshStandardMaterial color="#0F1016" roughness={0.6} metalness={0.35} />
       </mesh>
@@ -2242,7 +2280,7 @@ function MundoAtraco({
       </group>
 
       {/* Portal trasero SALIDA */}
-      <group position={[0, 0, -28.6]}>
+      <group position={[0, 0, -40.8]}>
         <mesh position={[-2.2, 2.0, 0]}>
           <cylinderGeometry args={[0.24, 0.26, 4.0, 20]} />
           <meshStandardMaterial color="#16171F" roughness={0.38} metalness={0.62} />

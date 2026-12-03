@@ -59,10 +59,10 @@ export default function PanelCarrito({
   const aplicarCodigo = () => {
     const limpio = codigoEntrada.trim().toUpperCase()
     const bono =
-      limpio === 'NORTH25'
-        ? { codigo: 'NORTH25', porcentaje: 25 }
-        : limpio === 'NORTH20'
-          ? { codigo: 'NORTH20', porcentaje: 20 }
+      limpio === 'NORTH15'
+        ? { codigo: 'NORTH15', porcentaje: 15 }
+        : limpio === 'NORTH10'
+          ? { codigo: 'NORTH10', porcentaje: 10 }
           : null
     if (!bono) return
     setBonoActivo(bono)
@@ -250,7 +250,7 @@ export default function PanelCarrito({
                   type="text"
                   value={codigoEntrada}
                   onChange={(e) => setCodigoEntrada(e.target.value)}
-                  placeholder="Código de bono (ej. NORTH20)"
+                  placeholder="Código de bono (ej. NORTH10)"
                   className="flex-1 rounded-full bg-white/8 border border-white/15 px-3.5 py-1.5 text-[11px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D8C7B4]"
                 />
                 <button

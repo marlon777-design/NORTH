@@ -30,6 +30,18 @@ import {
 } from './audioAtraco'
 
 export const CLAVE_RECORD_ATRACO = 'north_heist_record_cop'
+const CLAVE_SENSIBILIDAD = 'north-sensibilidad-juego'
+const MIN_PRENDAS_BONO = 5
+
+function leerSensibilidad(): number {
+  try {
+    const raw = localStorage.getItem(CLAVE_SENSIBILIDAD)
+    const v = raw ? Number(raw) : 1.0
+    return Number.isFinite(v) && v >= 0.3 && v <= 2.5 ? v : 1.0
+  } catch {
+    return 1.0
+  }
+}
 
 interface PropiedadesVistaJuego {
   alIrInicio: () => void
@@ -58,15 +70,17 @@ function liberarBloqueoPuntero() {
   }
 }
 
-const RADAR_Z_MIN = -28.6
-const RADAR_Z_SPAN = 49.6
+const RADAR_Z_MIN = -40.8
+const RADAR_Z_SPAN = 61.8
 const mapearRadarX = (wx: number) => 45 + (wx / (LIMITE_X_ARENA + 0.7)) * 39
 const mapearRadarZ = (wz: number) => 7 + ((wz - RADAR_Z_MIN) / RADAR_Z_SPAN) * 118
 
 export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVistaJuego) {
   const [idRonda, setIdRonda] = useState(1)
   const [estadoRonda, setEstadoRonda] = useState<EstadoRonda>('jugando')
-  const [segundosRestantes, setSegundosRestantes] = useState(75)
+  const [pausado, setPausado] = useState(false)
+  const [sensibilidad, setSensibilidad] = useState<number>(leerSensibilidad)
+  const [segundosRestantes, setSegundosRestantes] = useState(90)
   const [listaRobada, setListaRobada] = useState<PrendaCatalogo[]>([])
   const [cercano, setCercano] = useState<InteraccionCercana>(null)
   const [sabotajeRestante, setSabotajeRestante] = useState(0)
@@ -204,6 +218,12 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         e.preventDefault()
       }
       const k = e.key.toLowerCase()
+      if (k === 'p' && !e.repeat) {
+        reiniciarEntradas()
+        liberarBloqueoPuntero()
+        setPausado((prev) => !prev)
+        return
+      }
       if ((k === 'c' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) {
         entradaRef.current.agacharse = !entradaRef.current.agacharse
       } else if ((k === 'v' || k === 'b') && !e.repeat) {
@@ -404,17 +424,21 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       if (motivo === 'escapado') {
         reproducirAcordeEscape(silenciado)
         const finalCOP = listaRobadaRef.current.reduce((suma, item) => suma + item.precio, 0)
-        const esMaestro = listaRobadaRef.current.length >= 3 || golpesPoliciaRef.current > 0
-        const bono = {
-          codigo: esMaestro ? 'NORTH25' : 'NORTH20',
-          porcentaje: esMaestro ? 25 : 20,
-        }
-        setBonoDesbloqueado(bono)
-        try {
-          localStorage.setItem('north-bono-descuento', JSON.stringify(bono))
-          window.dispatchEvent(new Event('north:bono-actualizado'))
-        } catch {
-          // Ignorar errores de almacenamiento
+        const cantRobada = listaRobadaRef.current.length
+        if (cantRobada >= MIN_PRENDAS_BONO) {
+          const bono = {
+            codigo: cantRobada >= 8 ? 'NORTH15' : 'NORTH10',
+            porcentaje: cantRobada >= 8 ? 15 : 10,
+          }
+          setBonoDesbloqueado(bono)
+          try {
+            localStorage.setItem('north-bono-descuento', JSON.stringify(bono))
+            window.dispatchEvent(new Event('north:bono-actualizado'))
+          } catch {
+            // Ignorar errores de almacenamiento
+          }
+        } else {
+          setBonoDesbloqueado(null)
         }
         if (finalCOP > recordCOP) {
           setRecordCOP(finalCOP)
@@ -440,12 +464,13 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     setCercano(null)
     setBonoDesbloqueado(null)
     setBonoCopiado(false)
+    setPausado(false)
     setSabotajeRestante(0)
     setEnfriamientoSabotaje(0)
     setSospechaPct(0)
     setAgachado(false)
     setExterior(true)
-    setSegundosRestantes(75)
+    setSegundosRestantes(90)
     setNuevoRecord(false)
     setDestelloAlarma(false)
     setEstadoRonda('jugando')
@@ -522,7 +547,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       >
         <EscenaAtraco
           idRonda={idRonda}
-          jugando={estadoRonda === 'jugando'}
+          jugando={estadoRonda === 'jugando' && !pausado}
           entradaRef={entradaRef}
           anilloProgresoRef={anilloProgresoRef}
           radarRef={radarRef}
@@ -531,6 +556,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           idObjetivo={idObjetivo}
           sabotajeRestante={sabotajeRestante}
           enfriamientoSabotaje={enfriamientoSabotaje}
+          sensibilidad={sensibilidad}
           alCambiarCercano={setCercano}
           alCompletarRobo={alCompletarRobo}
           alActivarSabotaje={alActivarSabotaje}
@@ -638,6 +664,19 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           {/* Derecha: Récord, audio y mini-radar SVG */}
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  reiniciarEntradas()
+                  liberarBloqueoPuntero()
+                  setPausado((prev) => !prev)
+                }}
+                aria-label="Pausar juego y ajustar sensibilidad"
+                className="pointer-events-auto glass-dark px-3 h-9 rounded-full flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-200 hover:text-white cursor-pointer"
+              >
+                <span>⏸</span>
+                <span className="hidden sm:inline">Pausa</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setSilenciado((s) => !s)}
@@ -1003,6 +1042,91 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         </>
       )}
 
+      {/* Modal de Pausa y Ajuste de Sensibilidad */}
+      {pausado && estadoRonda === 'jugando' && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+          <div className="glass-dark max-w-md w-full rounded-3xl p-6 sm:p-7 border border-white/15 shadow-[0_32px_90px_rgba(0,0,0,0.75)]">
+            <p className="text-[10px] font-mono tracking-[0.26em] uppercase text-[#D8C7B4]">
+              PAUSA · AJUSTES
+            </p>
+            <h2 className="mt-1.5 font-display text-3xl text-white tracking-wide">
+              Juego en Pausa
+            </h2>
+
+            <div className="mt-5 rounded-2xl bg-white/[0.04] border border-white/10 p-4 space-y-3">
+              <div className="flex items-center justify-between text-xs font-mono">
+                <span className="text-zinc-300 uppercase tracking-[0.14em]">
+                  Sensibilidad de cámara
+                </span>
+                <span className="text-[#D8C7B4] font-semibold">
+                  {sensibilidad.toFixed(1)}×
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.3}
+                max={2.5}
+                step={0.1}
+                value={sensibilidad}
+                onChange={(e) => {
+                  const val = Number(e.target.value)
+                  setSensibilidad(val)
+                  try {
+                    localStorage.setItem(CLAVE_SENSIBILIDAD, String(val))
+                  } catch {
+                    // Ignorar
+                  }
+                }}
+                aria-label="Sensibilidad de cámara"
+                className="w-full accent-[#D8C7B4] cursor-pointer"
+              />
+              <div className="flex justify-between text-[9.5px] font-mono text-zinc-500">
+                <span>Suave (0.3×)</span>
+                <span>Normal (1.0×)</span>
+                <span>Rápida (2.5×)</span>
+              </div>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3">
+              <span className="text-xs font-mono uppercase tracking-[0.14em] text-zinc-300">
+                Efectos de sonido
+              </span>
+              <button
+                type="button"
+                onClick={() => setSilenciado((s) => !s)}
+                className="glass-dark px-3.5 py-1.5 rounded-full text-[10px] font-mono uppercase tracking-[0.14em] text-[#D8C7B4] cursor-pointer"
+              >
+                {silenciado ? 'Silenciado' : 'Activado'}
+              </button>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={alIrInicio}
+                className="glass-dark px-4 py-2.5 rounded-full text-[10px] tracking-[0.14em] uppercase text-zinc-300 hover:text-white cursor-pointer"
+              >
+                Tienda
+              </button>
+              <button
+                type="button"
+                onClick={reiniciarRonda}
+                className="glass-dark px-4 py-2.5 rounded-full text-[10px] tracking-[0.14em] uppercase text-zinc-200 hover:text-white cursor-pointer"
+              >
+                Reiniciar
+              </button>
+              <button
+                type="button"
+                onClick={() => setPausado(false)}
+                className="px-5 py-2.5 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10.5px] font-semibold tracking-[0.16em] uppercase hover:bg-[#C5AF97] cursor-pointer"
+              >
+                Continuar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal de resumen al finalizar la ronda */}
       {estadoRonda !== 'jugando' && (
         <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
@@ -1081,31 +1205,42 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               </div>
             </div>
 
-            {estadoRonda === 'escapado' && bonoDesbloqueado && (
-              <div className="mt-4 rounded-2xl border border-[#D8C7B4]/45 bg-[#D8C7B4]/12 p-3.5 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[9.5px] font-mono uppercase tracking-[0.2em] text-[#D8C7B4]">
-                    Bono Desbloqueado · {bonoDesbloqueado.porcentaje}% OFF
+            {estadoRonda === 'escapado' && (
+              bonoDesbloqueado ? (
+                <div className="mt-4 rounded-2xl border border-[#D8C7B4]/45 bg-[#D8C7B4]/12 p-3.5 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-[9.5px] font-mono uppercase tracking-[0.2em] text-[#D8C7B4]">
+                      Bono Desbloqueado · {bonoDesbloqueado.porcentaje}% OFF
+                    </p>
+                    <p className="mt-0.5 text-sm font-mono font-bold tracking-[0.14em] text-white">
+                      {bonoDesbloqueado.codigo}
+                    </p>
+                    <p className="text-[11px] text-zinc-300 mt-0.5">
+                      Aplicado automáticamente a tu carrito NORTH.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(bonoDesbloqueado.codigo).catch(() => {})
+                      setBonoCopiado(true)
+                      setTimeout(() => setBonoCopiado(false), 1800)
+                    }}
+                    className="px-3.5 py-2 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10px] font-mono font-semibold uppercase tracking-[0.14em] hover:bg-[#C5AF97] flex-shrink-0 cursor-pointer"
+                  >
+                    {bonoCopiado ? '✓ Copiado' : 'Copiar'}
+                  </button>
+                </div>
+              ) : (
+                <div className="mt-4 rounded-2xl border border-white/15 bg-white/[0.04] p-3.5">
+                  <p className="text-[9.5px] font-mono uppercase tracking-[0.2em] text-zinc-300">
+                    Bono de descuento bloqueado
                   </p>
-                  <p className="mt-0.5 text-sm font-mono font-bold tracking-[0.14em] text-white">
-                    {bonoDesbloqueado.codigo}
-                  </p>
-                  <p className="text-[11px] text-zinc-300 mt-0.5">
-                    Aplicado automáticamente a tu carrito NORTH.
+                  <p className="text-[11.5px] text-zinc-400 mt-1">
+                    Necesitas robar al menos <span className="text-[#D8C7B4] font-semibold">{MIN_PRENDAS_BONO} prendas</span> en una ronda para ganar el bono (llevaste {listaRobada.length}/{MIN_PRENDAS_BONO}).
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(bonoDesbloqueado.codigo).catch(() => {})
-                    setBonoCopiado(true)
-                    setTimeout(() => setBonoCopiado(false), 1800)
-                  }}
-                  className="px-3.5 py-2 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10px] font-mono font-semibold uppercase tracking-[0.14em] hover:bg-[#C5AF97] flex-shrink-0 cursor-pointer"
-                >
-                  {bonoCopiado ? '✓ Copiado' : 'Copiar'}
-                </button>
-              </div>
+              )
             )}
 
             <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
