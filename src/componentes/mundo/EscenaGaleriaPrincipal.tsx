@@ -315,7 +315,8 @@ function LogoPrincipalHero({
   const reversoRef = useRef<THREE.Group>(null)
   const focoHeroRef = useRef<THREE.SpotLight>(null)
   const objetivoHero = useMemo(() => new THREE.Object3D(), [])
-  const relojInicioRef = useRef(0)
+  const velAngularRef = useRef(1.25)
+  const anguloRef = useRef(0)
 
   const { modeloFrente, modeloReverso, liberarMaterial } = useMemo(() => {
     const frente = gltf.scene.clone(true)
@@ -354,14 +355,14 @@ function LogoPrincipalHero({
     if (!grupoRef.current) return
     const dt = Math.min(rawDt, 0.033)
     const p = progresoSuaveRef.current
-    relojInicioRef.current += dt
 
-    const giroU = Math.min(relojInicioRef.current / 1.7, 1)
-    const vueltaInicial = Math.PI * 2 * (1 - Math.pow(1 - giroU, 3.2))
-    const theta = vueltaInicial + estado.clock.elapsedTime * 0.45
+    // Rotación inicial suave desacelerando de forma continua sin cortes ni tirones
+    velAngularRef.current = THREE.MathUtils.damp(velAngularRef.current, 0.38, 1.15, dt)
+    anguloRef.current += velAngularRef.current * dt
+    const theta = anguloRef.current
 
     grupoRef.current.rotation.y = theta
-    grupoRef.current.rotation.x = Math.sin(estado.clock.elapsedTime * 0.65) * 0.06
+    grupoRef.current.rotation.x = Math.sin(estado.clock.elapsedTime * 0.55) * 0.045
 
     const esFrente = Math.cos(theta) >= 0
     if (frenteRef.current) frenteRef.current.visible = esFrente
@@ -370,9 +371,9 @@ function LogoPrincipalHero({
     const desvanecer = 1 - THREE.MathUtils.smoothstep(p, 0.05, 0.18)
     grupoRef.current.visible = desvanecer > 0.01
     const escalaBase = esMovil ? 0.72 : 1.08
-    const asentamientoIntro = 0.85 + 0.15 * (1 - Math.pow(1 - giroU, 3))
-    grupoRef.current.scale.setScalar(escalaBase * asentamientoIntro * (0.85 + 0.15 * desvanecer))
-    grupoRef.current.position.y = 1.65 + (1 - desvanecer) * 1.1
+    const flotacion = Math.sin(estado.clock.elapsedTime * 0.9) * 0.025
+    grupoRef.current.scale.setScalar(escalaBase * (0.86 + 0.14 * desvanecer))
+    grupoRef.current.position.y = 1.65 + flotacion + (1 - desvanecer) * 1.1
 
     if (focoHeroRef.current) {
       focoHeroRef.current.intensity = 22 * desvanecer
@@ -861,19 +862,19 @@ function ControladorCoreografia({
     camera.lookAt(0, lookY, targetZ - 6.5)
 
     relojInicioRef.current += dt
-    const revelacionInicio = THREE.MathUtils.smoothstep(relojInicioRef.current, 1.05, 2.05)
-    const revelacionScroll = THREE.MathUtils.smoothstep(p, 0.0, 0.05)
+    const revelacionInicio = THREE.MathUtils.smoothstep(relojInicioRef.current, 0.35, 2.85)
+    const revelacionScroll = THREE.MathUtils.smoothstep(p, 0.0, 0.08)
     const revelar = Math.max(revelacionInicio, revelacionScroll)
 
-    if (ambienteRef.current) ambienteRef.current.intensity = THREE.MathUtils.lerp(0.06, 0.28, revelar)
-    if (dirClaveRef.current) dirClaveRef.current.intensity = THREE.MathUtils.lerp(0.14, 0.55, revelar)
-    if (dirRellenoRef.current) dirRellenoRef.current.intensity = THREE.MathUtils.lerp(0.1, 0.4, revelar)
+    if (ambienteRef.current) ambienteRef.current.intensity = THREE.MathUtils.lerp(0.08, 0.28, revelar)
+    if (dirClaveRef.current) dirClaveRef.current.intensity = THREE.MathUtils.lerp(0.16, 0.55, revelar)
+    if (dirRellenoRef.current) dirRellenoRef.current.intensity = THREE.MathUtils.lerp(0.12, 0.4, revelar)
     if (focoRef.current) {
-      const focoObj = THREE.MathUtils.lerp(34, 6, THREE.MathUtils.smoothstep(p, 0.08, 0.3))
+      const focoObj = THREE.MathUtils.lerp(28, 6, THREE.MathUtils.smoothstep(p, 0.08, 0.3))
       focoRef.current.intensity = focoObj * revelar
     }
-    const nieblaBase = THREE.MathUtils.lerp(0.046, 0.018, THREE.MathUtils.smoothstep(p, 0.08, 0.95))
-    niebla.density = THREE.MathUtils.lerp(0.24, nieblaBase, revelar)
+    const nieblaBase = THREE.MathUtils.lerp(0.044, 0.018, THREE.MathUtils.smoothstep(p, 0.08, 0.95))
+    niebla.density = THREE.MathUtils.lerp(0.115, nieblaBase, revelar)
   })
 
   return (
@@ -923,6 +924,7 @@ function ContenidoMundoGaleria({
   const ladoX = esMovil ? 1.48 : 2.15
   const trioX = esMovil ? 1.52 : 2.1
 
+  // Precarga escalonada tras asentarse la intro para evitar tirones durante el giro inicial
   useEffect(() => {
     const temporizadores: number[] = []
     for (let i = 0; i < PRENDAS.length; i += 6) {
@@ -931,7 +933,7 @@ function ContenidoMundoGaleria({
         lote.forEach((g) => {
           useGLTF.preload(g.modelo, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
         })
-      }, 650 + (i / 6) * 260)
+      }, 2600 + (i / 6) * 380)
       temporizadores.push(id)
     }
     return () => temporizadores.forEach((id) => window.clearTimeout(id))

@@ -11,7 +11,6 @@ import {
   Center,
   Environment,
   Lightformer,
-  MeshReflectorMaterial,
   Sparkles,
   useGLTF,
 } from '@react-three/drei'
@@ -194,15 +193,19 @@ interface BarreraLaser {
   zBase: number
   zAmp: number
   frec: number
+  zAmp2: number
+  frec2: number
   fase: number
   minX: number
   maxX: number
 }
 
 const BARRERAS_LASER: BarreraLaser[] = [
-  { zBase: -1.6, zAmp: 1.75, frec: 1.0, fase: 0.0, minX: -3.35, maxX: 3.35 },
-  { zBase: -13.4, zAmp: 1.75, frec: 1.15, fase: 1.6, minX: -3.35, maxX: 3.35 },
-  { zBase: -23.6, zAmp: 1.25, frec: 1.25, fase: 2.9, minX: -3.35, maxX: 3.35 },
+  { zBase: -1.4, zAmp: 1.45, frec: 0.92, zAmp2: 0.65, frec2: 1.75, fase: 0.2, minX: -3.4, maxX: 3.4 },
+  { zBase: -10.8, zAmp: 1.55, frec: 1.18, zAmp2: 0.55, frec2: 2.05, fase: 1.9, minX: -3.4, maxX: 3.4 },
+  { zBase: -19.8, zAmp: 1.35, frec: 1.34, zAmp2: 0.6, frec2: 2.25, fase: 3.4, minX: -3.4, maxX: 3.4 },
+  // Cuarta barrera rápida custodiando el corredor final hacia SALIDA
+  { zBase: -25.6, zAmp: 1.05, frec: 1.58, zAmp2: 0.45, frec2: 2.6, fase: 4.7, minX: -3.6, maxX: 3.6 },
 ]
 
 interface BarridoCamara {
@@ -212,15 +215,16 @@ interface BarridoCamara {
   baseZ: number
   amplitudX: number
   amplitudZ: number
-  velocidad: number
+  frecX: number
+  frecZ: number
   fase: number
   radio: number
 }
 
 const BARRIDOS_CAMARA: BarridoCamara[] = [
-  { anclajeX: -9.8, anclajeZ: -2.4, baseX: -5.0, baseZ: -2.4, amplitudX: 2.2, amplitudZ: 2.4, velocidad: 0.85, fase: 0.0, radio: 1.55 },
-  { anclajeX: 9.8, anclajeZ: -8.6, baseX: 5.0, baseZ: -8.6, amplitudX: 2.2, amplitudZ: 2.4, velocidad: 0.92, fase: 1.9, radio: 1.55 },
-  { anclajeX: -9.8, anclajeZ: -19.2, baseX: -4.6, baseZ: -19.2, amplitudX: 2.4, amplitudZ: 2.0, velocidad: 1.0, fase: 3.4, radio: 1.55 },
+  { anclajeX: -9.8, anclajeZ: -2.4, baseX: -4.8, baseZ: -2.4, amplitudX: 2.5, amplitudZ: 2.3, frecX: 0.78, frecZ: 1.14, fase: 0.4, radio: 1.55 },
+  { anclajeX: 9.8, anclajeZ: -8.6, baseX: 4.8, baseZ: -8.6, amplitudX: 2.4, amplitudZ: 2.6, frecX: 0.96, frecZ: 0.68, fase: 2.1, radio: 1.55 },
+  { anclajeX: -9.8, anclajeZ: -19.2, baseX: -4.4, baseZ: -19.6, amplitudX: 2.6, amplitudZ: 2.2, frecX: 1.08, frecZ: 1.45, fase: 3.8, radio: 1.62 },
 ]
 
 interface RutaPatrullaPolicia {
@@ -230,39 +234,43 @@ interface RutaPatrullaPolicia {
   cosMedioAngulo: number
 }
 
+// Rutas asimétricas (diagonal, zigzag y cruce en bóveda final) sin patrones repetitivos
 const RUTAS_POLICIA: RutaPatrullaPolicia[] = [
   {
     puntos: [
-      [-4.8, 3.4],
-      [-4.8, 8.6],
-      [4.8, 8.6],
-      [4.8, 3.4],
+      [-5.1, 8.2],
+      [1.8, 5.2],
+      [5.2, 8.6],
+      [-2.2, 2.8],
+      [-5.2, 5.6],
     ],
-    velocidadPatrulla: 2.05,
+    velocidadPatrulla: 2.1,
     rangoVision: 5.5,
     cosMedioAngulo: 0.82,
   },
   {
     puntos: [
-      [4.9, -2.0],
-      [4.9, -11.4],
-      [-4.9, -11.4],
-      [-4.9, -2.0],
+      [5.3, -1.6],
+      [-4.2, -5.6],
+      [4.6, -10.8],
+      [-5.2, -12.0],
+      [0.4, -3.6],
     ],
-    velocidadPatrulla: 2.25,
+    velocidadPatrulla: 2.32,
     rangoVision: 5.7,
     cosMedioAngulo: 0.82,
   },
   {
     puntos: [
-      [-4.9, -14.8],
-      [-4.9, -24.0],
-      [4.9, -24.0],
-      [4.9, -14.8],
+      [-5.2, -15.2],
+      [4.8, -19.5],
+      [4.6, -26.2],
+      [-4.8, -26.0],
+      [-1.0, -21.2],
     ],
-    velocidadPatrulla: 2.35,
-    rangoVision: 5.7,
-    cosMedioAngulo: 0.82,
+    velocidadPatrulla: 2.48,
+    rangoVision: 5.9,
+    cosMedioAngulo: 0.81,
   },
 ]
 
@@ -461,7 +469,7 @@ function ExhibidorPrendaBotin({
   const gltf = useGLTF(puesto.prenda.modelo, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
   const modeloRef = useRef<THREE.Group>(null)
   const barraMatRef = useRef<THREE.MeshStandardMaterial>(null)
-  const luzRef = useRef<THREE.PointLight>(null)
+  const haloPisoRef = useRef<THREE.MeshBasicMaterial>(null)
 
   const normalizado = useMemo(() => {
     const clon = gltf.scene.clone(true)
@@ -509,10 +517,11 @@ function ExhibidorPrendaBotin({
         dt,
       )
     }
-    if (luzRef.current) {
-      luzRef.current.intensity = THREE.MathUtils.damp(
-        luzRef.current.intensity,
-        recolectada ? 0.1 : esObjetivo ? 4.8 : 2.9,
+    if (haloPisoRef.current) {
+      haloPisoRef.current.color.set(esObjetivo ? '#D8C7B4' : '#CBD5E1')
+      haloPisoRef.current.opacity = THREE.MathUtils.damp(
+        haloPisoRef.current.opacity,
+        recolectada ? 0.02 : esObjetivo ? 0.24 : 0.12,
         8,
         dt,
       )
@@ -521,18 +530,30 @@ function ExhibidorPrendaBotin({
 
   return (
     <group position={[puesto.x, 0, puesto.z]}>
+      {/* Halo proyectado de bajo costo en piso (reemplaza pointLight por prenda para 60 FPS) */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
+        <circleGeometry args={[1.35, 20]} />
+        <meshBasicMaterial
+          ref={haloPisoRef}
+          color="#CBD5E1"
+          transparent
+          opacity={0.12}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
       <mesh position={[0, 0.09, 0]}>
-        <cylinderGeometry args={[0.62, 0.68, 0.18, 28]} />
+        <cylinderGeometry args={[0.62, 0.68, 0.18, 20]} />
         <meshStandardMaterial color="#121319" roughness={0.36} metalness={0.58} />
       </mesh>
       <mesh position={[0, 0.24, 0]}>
-        <cylinderGeometry args={[0.52, 0.56, 0.14, 28]} />
+        <cylinderGeometry args={[0.52, 0.56, 0.14, 20]} />
         <meshStandardMaterial color="#181922" roughness={0.3} metalness={0.62} />
       </mesh>
 
       {puesto.estilo === 'pedestal' && (
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.315, 0]}>
-          <torusGeometry args={[0.52, 0.016, 12, 36]} />
+          <torusGeometry args={[0.52, 0.016, 10, 24]} />
           <meshStandardMaterial color="#D8C7B4" metalness={0.88} roughness={0.22} />
         </mesh>
       )}
@@ -540,15 +561,15 @@ function ExhibidorPrendaBotin({
       {puesto.estilo === 'arco' && (
         <group rotation={[0, puesto.rotY, 0]}>
           <mesh position={[-0.48, 1.38, 0]}>
-            <cylinderGeometry args={[0.02, 0.02, 2.22, 12]} />
+            <cylinderGeometry args={[0.02, 0.02, 2.22, 10]} />
             <meshStandardMaterial color="#B4BAC6" metalness={0.92} roughness={0.18} />
           </mesh>
           <mesh position={[0.48, 1.38, 0]}>
-            <cylinderGeometry args={[0.02, 0.02, 2.22, 12]} />
+            <cylinderGeometry args={[0.02, 0.02, 2.22, 10]} />
             <meshStandardMaterial color="#B4BAC6" metalness={0.92} roughness={0.18} />
           </mesh>
           <mesh position={[0, 2.48, 0]}>
-            <torusGeometry args={[0.48, 0.02, 12, 28, Math.PI]} />
+            <torusGeometry args={[0.48, 0.02, 10, 20, Math.PI]} />
             <meshStandardMaterial color="#B4BAC6" metalness={0.92} roughness={0.18} />
           </mesh>
         </group>
@@ -557,24 +578,23 @@ function ExhibidorPrendaBotin({
       {puesto.estilo === 'vitrina' && !recolectada && (
         <group position={[0, 1.32, 0]}>
           <mesh>
-            <cylinderGeometry args={[0.53, 0.53, 2.02, 32, 1, true]} />
-            <meshPhysicalMaterial
+            <cylinderGeometry args={[0.53, 0.53, 2.02, 22, 1, true]} />
+            <meshStandardMaterial
               color={esObjetivo ? '#D8C7B4' : '#DCE5F2'}
               transparent
-              opacity={esObjetivo ? 0.16 : 0.1}
-              roughness={0.06}
-              metalness={0.1}
-              clearcoat={1.0}
+              opacity={esObjetivo ? 0.18 : 0.11}
+              roughness={0.12}
+              metalness={0.28}
               side={THREE.DoubleSide}
               depthWrite={false}
             />
           </mesh>
           <mesh position={[0, 1.02, 0]}>
-            <cylinderGeometry args={[0.56, 0.56, 0.06, 32]} />
+            <cylinderGeometry args={[0.56, 0.56, 0.06, 22]} />
             <meshStandardMaterial color="#181A22" metalness={0.78} roughness={0.28} />
           </mesh>
           <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.99, 0]}>
-            <torusGeometry args={[0.54, 0.012, 10, 32]} />
+            <torusGeometry args={[0.54, 0.012, 8, 22]} />
             <meshStandardMaterial color="#8E94A0" metalness={0.9} roughness={0.2} />
           </mesh>
         </group>
@@ -589,15 +609,6 @@ function ExhibidorPrendaBotin({
           emissiveIntensity={1.6}
         />
       </mesh>
-
-      <pointLight
-        ref={luzRef}
-        position={[0, 0.92, 0.42]}
-        color={esObjetivo ? '#FFE9CF' : '#F2F6FF'}
-        intensity={2.9}
-        distance={5.0}
-        decay={1.9}
-      />
 
       <group ref={modeloRef} position={[0, 1.5, 0]}>
         <Center>
@@ -758,23 +769,26 @@ function OficialPoliciaActor({
               {!sabotajeActivo && (
                 <>
                   <mesh position={[0, 2.5, 0]}>
-                    <coneGeometry args={[1.65, 5.0, 28, 1, true]} />
+                    <coneGeometry args={[1.65, 5.0, 20, 1, true]} />
                     <meshBasicMaterial
                       color="#E0F2FE"
                       transparent
-                      opacity={0.12}
+                      opacity={0.14}
                       side={THREE.DoubleSide}
                       depthWrite={false}
                       blending={THREE.AdditiveBlending}
                     />
                   </mesh>
-                  <pointLight
-                    position={[0, 2.0, 0]}
-                    color="#E0F2FE"
-                    intensity={5.8}
-                    distance={7.2}
-                    decay={1.7}
-                  />
+                  <mesh position={[0, 3.0, 0.52]} rotation={[Math.PI / 2, 0, 0]} scale={[1.25, 1.55, 1]}>
+                    <circleGeometry args={[1.2, 18]} />
+                    <meshBasicMaterial
+                      color="#E0F2FE"
+                      transparent
+                      opacity={0.14}
+                      depthWrite={false}
+                      blending={THREE.AdditiveBlending}
+                    />
+                  </mesh>
                 </>
               )}
             </group>
@@ -826,73 +840,99 @@ function ManoPrimeraPersona({
   manoRef: MutableRefObject<THREE.Group | null>
   dedosRef: MutableRefObject<THREE.Group | null>
 }) {
-  const s = lado === 'izquierda' ? -1 : 1
+  const esIzq = lado === 'izquierda'
+  const s = esIzq ? -1 : 1
+  // Dedos articulados en 2 falanges con curvatura natural asimétrica
   const dedos = [
-    { x: s * 0.02, largo: 0.036, grosor: 0.0068 },
-    { x: s * 0.006, largo: 0.041, grosor: 0.0068 },
-    { x: -s * 0.008, largo: 0.038, grosor: 0.0065 },
-    { x: -s * 0.021, largo: 0.031, grosor: 0.0058 },
+    { x: s * 0.017, zOff: -0.002, l1: 0.022, l2: 0.016, grosor: 0.0062, sep: s * 0.08 },
+    { x: s * 0.0055, zOff: 0.0, l1: 0.025, l2: 0.017, grosor: 0.0063, sep: s * 0.02 },
+    { x: -s * 0.0065, zOff: -0.002, l1: 0.023, l2: 0.015, grosor: 0.0058, sep: -s * 0.04 },
+    { x: -s * 0.0175, zOff: -0.005, l1: 0.018, l2: 0.013, grosor: 0.0052, sep: -s * 0.1 },
   ]
 
   return (
     <group
       ref={manoRef}
-      position={[s * 0.175, -0.175, -0.265]}
-      rotation={[0.24, -s * 0.24, s * 0.12]}
+      position={[esIzq ? -0.19 : 0.18, esIzq ? -0.19 : -0.18, esIzq ? -0.275 : -0.265]}
+      rotation={[esIzq ? 0.28 : 0.34, esIzq ? 0.34 : -0.28, esIzq ? -0.26 : 0.16]}
     >
-      <mesh position={[0, 0, 0.04]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.027, 0.039, 0.24, 18]} />
-        <meshStandardMaterial color="#151821" roughness={0.58} metalness={0.18} />
+      {/* Manga sastre oscura en lana mate */}
+      <mesh position={[0, 0, 0.042]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.026, 0.038, 0.24, 18]} />
+        <meshStandardMaterial color="#14161E" roughness={0.74} metalness={0.08} />
       </mesh>
-      <mesh position={[0, 0, -0.082]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.025, 0.0265, 0.018, 18]} />
-        <meshStandardMaterial color="#E2E8F0" roughness={0.42} metalness={0.08} />
+      {/* Puño blanco sutil sobresaliendo de la chaqueta */}
+      <mesh position={[0, 0, -0.078]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.0245, 0.0258, 0.02, 18]} />
+        <meshStandardMaterial color="#E5E7EB" roughness={0.56} metalness={0.04} />
       </mesh>
-      <mesh position={[0, 0, -0.105]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.023, 0.0245, 0.042, 16]} />
-        <meshStandardMaterial color="#1E2028" roughness={0.45} metalness={0.22} />
+      {/* Muñeca cubierta con guante táctico de cuero mate */}
+      <mesh position={[0, 0, -0.104]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.0215, 0.0235, 0.044, 16]} />
+        <meshStandardMaterial color="#1D1A18" roughness={0.78} metalness={0.06} />
       </mesh>
 
-      {lado === 'izquierda' && (
-        <group position={[0, 0, -0.098]}>
+      {/* Reloj inteligente de lujo en muñeca izquierda */}
+      {esIzq && (
+        <group position={[0.004, 0, -0.095]} rotation={[0, 0, -0.22]}>
           <mesh>
-            <torusGeometry args={[0.0255, 0.004, 10, 24]} />
-            <meshStandardMaterial color="#111216" roughness={0.35} metalness={0.6} />
+            <torusGeometry args={[0.0245, 0.0038, 10, 24]} />
+            <meshStandardMaterial color="#18181B" roughness={0.5} metalness={0.45} />
           </mesh>
-          <mesh position={[0, 0.029, 0]}>
-            <cylinderGeometry args={[0.019, 0.019, 0.009, 24]} />
-            <meshStandardMaterial color="#0A0B0F" metalness={0.9} roughness={0.16} />
+          <mesh position={[0, 0.0275, 0]}>
+            <cylinderGeometry args={[0.0175, 0.0175, 0.0075, 24]} />
+            <meshStandardMaterial color="#0A0B0E" metalness={0.85} roughness={0.2} />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0342, 0]}>
-            <circleGeometry args={[0.0155, 24]} />
-            <meshBasicMaterial color="#06080D" />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.032, 0]}>
+            <circleGeometry args={[0.0145, 24]} />
+            <meshBasicMaterial color="#05070B" />
           </mesh>
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
-            <ringGeometry args={[0.01, 0.0145, 24]} />
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.0326, 0]}>
+            <ringGeometry args={[0.009, 0.0135, 24]} />
             <meshBasicMaterial color={sabotajeActivo ? '#38BDF8' : '#D8C7B4'} />
           </mesh>
         </group>
       )}
 
-      <mesh position={[0, -0.002, -0.152]} scale={[1.08, 0.56, 1.18]}>
-        <sphereGeometry args={[0.029, 16, 14]} />
-        <meshStandardMaterial color="#14151B" roughness={0.36} metalness={0.26} />
+      {/* Palma orgánica esculpida en guante táctico mate */}
+      <mesh position={[0, -0.003, -0.145]} scale={[1.08, 0.52, 1.25]}>
+        <sphereGeometry args={[0.0265, 16, 14]} />
+        <meshStandardMaterial color="#1B1817" roughness={0.76} metalness={0.05} />
+      </mesh>
+      {/* Puente dorsal de nudillos */}
+      <mesh position={[0, 0.004, -0.168]} rotation={[0, 0, Math.PI / 2]}>
+        <capsuleGeometry args={[0.0105, 0.036, 6, 12]} />
+        <meshStandardMaterial color="#1F1B1A" roughness={0.74} metalness={0.06} />
       </mesh>
 
-      <group position={[-s * 0.025, 0.005, -0.148]} rotation={[0.25, -s * 0.42, s * 0.35]}>
-        <mesh position={[0, 0, -0.016]} rotation={[Math.PI / 2, 0, 0]}>
-          <capsuleGeometry args={[0.0072, 0.024, 6, 10]} />
-          <meshStandardMaterial color="#181920" roughness={0.34} metalness={0.28} />
+      {/* Pulgar articulado en 2 segmentos abrazando suavemente */}
+      <group position={[-s * 0.024, -0.002, -0.138]} rotation={[0.38, -s * 0.48, s * 0.42]}>
+        <mesh position={[0, 0, -0.012]} rotation={[Math.PI / 2, 0, 0]}>
+          <capsuleGeometry args={[0.0068, 0.016, 6, 10]} />
+          <meshStandardMaterial color="#1D1A18" roughness={0.76} metalness={0.05} />
         </mesh>
+        <group position={[0, 0, -0.022]} rotation={[-0.45, -s * 0.15, 0]}>
+          <mesh position={[0, 0, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
+            <capsuleGeometry args={[0.006, 0.013, 6, 10]} />
+            <meshStandardMaterial color="#211D1B" roughness={0.75} metalness={0.05} />
+          </mesh>
+        </group>
       </group>
 
-      <group ref={dedosRef} position={[0, 0.002, -0.178]} rotation={[-0.22, 0, 0]}>
+      {/* Cuatro dedos articulados con primera y segunda falange curvadas de forma natural */}
+      <group ref={dedosRef} position={[0, 0.002, -0.168]} rotation={[-0.38, 0, 0]}>
         {dedos.map((d, idx) => (
-          <group key={idx} position={[d.x, 0, 0]}>
-            <mesh position={[0, 0, -d.largo * 0.5]} rotation={[Math.PI / 2, 0, 0]}>
-              <capsuleGeometry args={[d.grosor, d.largo, 6, 10]} />
-              <meshStandardMaterial color="#16171E" roughness={0.34} metalness={0.28} />
+          <group key={idx} position={[d.x, 0, d.zOff]} rotation={[0, d.sep, 0]}>
+            <mesh position={[0, 0, -d.l1 * 0.5]} rotation={[Math.PI / 2, 0, 0]}>
+              <capsuleGeometry args={[d.grosor, d.l1, 6, 10]} />
+              <meshStandardMaterial color="#1C1918" roughness={0.76} metalness={0.05} />
             </mesh>
+            <group position={[0, 0, -d.l1]} rotation={[-0.55, 0, 0]}>
+              <mesh position={[0, 0, -d.l2 * 0.5]} rotation={[Math.PI / 2, 0, 0]}>
+                <capsuleGeometry args={[d.grosor * 0.88, d.l2, 6, 10]} />
+                <meshStandardMaterial color="#201D1B" roughness={0.75} metalness={0.05} />
+              </mesh>
+            </group>
           </group>
         ))}
       </group>
@@ -1222,7 +1262,14 @@ function MundoAtraco({
     let sigX = THREE.MathUtils.clamp(sim.x + mx * velocidad * dt, -LIMITE_X_ARENA, LIMITE_X_ARENA)
     let sigZ = THREE.MathUtils.clamp(sim.z + mz * velocidad * dt, LIMITE_Z_FONDO, LIMITE_Z_CALLE)
 
-    if (Math.abs(sigX) > SEMIANCHO_PUERTA - RADIO_JUGADOR) {
+    const cierrePuertas = botinSetRef.current.size > 0 && sim.sabotajeTimer <= 0
+
+    if (cierrePuertas) {
+      // Cierre de emergencia al robar la primera prenda: sella la fachada frontal
+      const barrera = resolverColisionCirculoAABB(sigX, sigZ, RADIO_JUGADOR, 0, FACHADA_Z, 10.5, 0.34)
+      sigX = barrera.x
+      sigZ = barrera.z
+    } else if (Math.abs(sigX) > SEMIANCHO_PUERTA - RADIO_JUGADOR) {
       const izq = resolverColisionCirculoAABB(sigX, sigZ, RADIO_JUGADOR, -6.15, FACHADA_Z, 4.3, 0.34)
       sigX = izq.x
       sigZ = izq.z
@@ -1231,7 +1278,7 @@ function MundoAtraco({
       sigZ = der.z
     }
 
-    const deseaAbrirPuerta = Math.abs(sigZ - FACHADA_Z) < 4.2 && Math.abs(sigX) < 3.4 ? 1 : 0
+    const deseaAbrirPuerta = !cierrePuertas && Math.abs(sigZ - FACHADA_Z) < 4.2 && Math.abs(sigX) < 3.4 ? 1 : 0
     sim.aperturaPuerta = THREE.MathUtils.damp(sim.aperturaPuerta, deseaAbrirPuerta, 7, dt)
     if (puertaIzqRef.current) puertaIzqRef.current.position.x = -0.96 - sim.aperturaPuerta * 1.45
     if (puertaDerRef.current) puertaDerRef.current.position.x = 0.96 + sim.aperturaPuerta * 1.45
@@ -1411,6 +1458,18 @@ function MundoAtraco({
         } else if (mejorPrenda) {
           botinSetRef.current.add(mejorPrenda.id)
           alCompletarRobo(mejorPrenda.prenda)
+          // Robar un pedestal VIP sin sabotear alerta a policías cercanos a investigar la vitrina
+          if (mejorPrenda.estilo === 'pedestal' && sim.sabotajeTimer <= 0) {
+            for (const p of sim.policias) {
+              if (p.estado === 'noqueado') continue
+              if (Math.hypot(p.x - mejorPrenda.x, p.z - mejorPrenda.z) < 11.0) {
+                p.estado = 'alerta'
+                p.objetivoX = mejorPrenda.x
+                p.objetivoZ = mejorPrenda.z
+                p.alertaTimer = 4.6
+              }
+            }
+          }
         }
       }
     } else {
@@ -1423,26 +1482,28 @@ function MundoAtraco({
       manosRef.current.position.copy(camera.position)
       manosRef.current.rotation.copy(camera.rotation)
       const alcance = sim.tiempoAccion > 0 ? Math.min(1, sim.tiempoAccion / 0.32) : 0
-      const vaivenMano = Math.sin(sim.fasePaso * 2) * 0.01
-      const inclAgachado = sim.agachado ? 0.018 : 0
+      const vaivenMano = Math.sin(sim.fasePaso * 2) * 0.008
+      const inclAgachado = sim.agachado ? 0.016 : 0
       if (manoIzqRef.current) {
-        manoIzqRef.current.position.z = -0.265 - alcance * 0.14
-        manoIzqRef.current.position.y = -0.175 + vaivenMano + alcance * 0.055 + inclAgachado
+        manoIzqRef.current.position.z = -0.275 - alcance * 0.14
+        manoIzqRef.current.position.y = -0.19 + vaivenMano + alcance * 0.055 + inclAgachado
       }
       if (manoDerRef.current) {
         manoDerRef.current.position.z = -0.265 - alcance * 0.16 - impactoSeno * 0.24
-        manoDerRef.current.position.y = -0.175 - vaivenMano + alcance * 0.065 + inclAgachado + impactoSeno * 0.055
+        manoDerRef.current.position.y = -0.18 - vaivenMano + alcance * 0.065 + inclAgachado + impactoSeno * 0.055
       }
-      const flexDedos = -0.22 - alcance * 0.72 - impactoSeno * 0.85
+      const flexDedos = -0.38 - alcance * 0.65 - impactoSeno * 0.85
       if (dedosIzqRef.current) dedosIzqRef.current.rotation.x = flexDedos
       if (dedosDerRef.current) dedosDerRef.current.rotation.x = flexDedos
     }
 
-    // 5. IA Policial Inteligente de 4 estados (Patrulla / Alerta / Persecución / Noqueado)
+    // 5. IA Policial Inteligente + escalación de dificultad al avanzar hacia la salida
     const estaFuera = sim.z > FACHADA_Z + 0.35
     const sensoresActivos = sim.sabotajeTimer <= 0 && !estaFuera && sim.transcurrido > 0.8
     const ruidoCorriendo = !sim.agachado && ent.correr && mag > 0.45
     const ruidoRapidoCerca = !sim.agachado && mag > 0.55
+    const factorIntensidad = 1 + Math.min(0.28, botinSetRef.current.size * 0.07 + (sim.z < -12 ? 0.14 : 0))
+    const semillaRonda = idRonda * 1.37
 
     const estadosRadarPolicia: { x: number; z: number; yaw: number; estado: EstadoPolicia }[] = []
     let avistadoEsteFrame = false
@@ -1514,7 +1575,7 @@ function MundoAtraco({
               const yawObj = Math.atan2(tdx, tdz)
               p.yaw = girarHaciaYaw(p.yaw, yawObj, 6.5, dt)
               if (tdist > 0.65) {
-                const vel = p.estado === 'persecucion' ? 3.1 : 2.55
+                const vel = (p.estado === 'persecucion' ? 3.1 : 2.55) * factorIntensidad
                 p.x += (tdx / tdist) * vel * dt
                 p.z += (tdz / tdist) * vel * dt
                 p.fasePaso += dt * vel * 3.1
@@ -1530,13 +1591,14 @@ function MundoAtraco({
               const wdist = Math.hypot(wdx, wdz)
               if (wdist < 0.25) {
                 p.indicePunto = (p.indicePunto + 1) % ruta.puntos.length
-                p.pausaRestante = 0.55
+                p.pausaRestante = 0.25 + ((idRonda + p.indicePunto + i) % 4) * 0.28
               } else {
                 const yawObj = Math.atan2(wdx, wdz)
                 p.yaw = girarHaciaYaw(p.yaw, yawObj, 5.2, dt)
-                p.x += (wdx / wdist) * ruta.velocidadPatrulla * dt
-                p.z += (wdz / wdist) * ruta.velocidadPatrulla * dt
-                p.fasePaso += dt * ruta.velocidadPatrulla * 3.1
+                const velPatrulla = ruta.velocidadPatrulla * factorIntensidad
+                p.x += (wdx / wdist) * velPatrulla * dt
+                p.z += (wdz / wdist) * velPatrulla * dt
+                p.fasePaso += dt * velPatrulla * 3.1
               }
             }
           }
@@ -1625,15 +1687,16 @@ function MundoAtraco({
       alActualizarSigilo(sospPct, sim.agachado, estaFuera)
     }
 
-    // 6. Cámaras domo, barreras láser y rotor central
+    // 6. Cámaras con trayectorias Lissajous asimétricas, láseres multiarmónicos y rotor acelerado
     const posCamaras: { x: number; z: number; r: number }[] = []
     const posLaseres: { z: number; minX: number; maxX: number }[] = []
 
     for (let i = 0; i < BARRIDOS_CAMARA.length; i++) {
       const sp = BARRIDOS_CAMARA[i]
-      const ang = sim.transcurrido * sp.velocidad + sp.fase
-      const sx = sp.baseX + Math.cos(ang) * sp.amplitudX
-      const sz = sp.baseZ + Math.sin(ang * 0.82) * sp.amplitudZ
+      const tx = sim.transcurrido * sp.frecX * factorIntensidad + sp.fase + semillaRonda
+      const tz = sim.transcurrido * sp.frecZ * factorIntensidad + sp.fase * 1.4 + semillaRonda
+      const sx = sp.baseX + Math.cos(tx) * sp.amplitudX * 0.72 + Math.sin(tz * 0.55) * sp.amplitudX * 0.28
+      const sz = sp.baseZ + Math.sin(tz) * sp.amplitudZ * 0.76 + Math.cos(tx * 0.65) * sp.amplitudZ * 0.24
       posCamaras.push({ x: sx, z: sz, r: sp.radio })
 
       const grp = camConoRefs.current[i]
@@ -1650,7 +1713,11 @@ function MundoAtraco({
 
     for (let i = 0; i < BARRERAS_LASER.length; i++) {
       const lg = BARRERAS_LASER[i]
-      const lz = lg.zBase + Math.sin(sim.transcurrido * lg.frec + lg.fase) * lg.zAmp
+      const t = sim.transcurrido * factorIntensidad
+      const lz =
+        lg.zBase +
+        Math.sin(t * lg.frec + lg.fase + semillaRonda) * lg.zAmp +
+        Math.cos(t * lg.frec2 + lg.fase * 1.7) * lg.zAmp2
       posLaseres.push({ z: lz, minX: lg.minX, maxX: lg.maxX })
 
       const lgrp = laserRefs.current[i]
@@ -1663,7 +1730,7 @@ function MundoAtraco({
       }
     }
 
-    const angRotor = sim.transcurrido * ROTOR_CENTRAL.velocidad
+    const angRotor = sim.transcurrido * ROTOR_CENTRAL.velocidad * factorIntensidad
     if (rotorRef.current) rotorRef.current.rotation.y = -angRotor
     if (sensoresActivos) {
       for (const offset of [0, Math.PI]) {
@@ -1704,10 +1771,10 @@ function MundoAtraco({
 
   return (
     <>
-      <Environment resolution={128} frames={1} environmentIntensity={0.82}>
+      <Environment resolution={64} frames={1} environmentIntensity={0.9}>
         <Lightformer
           form="rect"
-          intensity={2.4}
+          intensity={2.6}
           color="#F8FAFC"
           position={[0, 8, -4]}
           rotation={[Math.PI / 2, 0, 0]}
@@ -1715,7 +1782,7 @@ function MundoAtraco({
         />
         <Lightformer
           form="ring"
-          intensity={1.5}
+          intensity={1.6}
           color="#D8C7B4"
           position={[0, 5, -16]}
           rotation={[Math.PI / 2, 0, 0]}
@@ -1723,7 +1790,7 @@ function MundoAtraco({
         />
         <Lightformer
           form="rect"
-          intensity={1.1}
+          intensity={1.2}
           color="#9DB4D8"
           position={[-12, 3, -6]}
           rotation={[0, Math.PI / 2, 0]}
@@ -1731,7 +1798,7 @@ function MundoAtraco({
         />
         <Lightformer
           form="rect"
-          intensity={1.1}
+          intensity={1.2}
           color="#D8C7B4"
           position={[12, 3, -6]}
           rotation={[0, -Math.PI / 2, 0]}
@@ -1739,33 +1806,29 @@ function MundoAtraco({
         />
       </Environment>
 
-      <ambientLight intensity={0.36} color="#E6ECF5" />
-      <directionalLight position={[6, 12, 14]} intensity={0.55} color="#DBEAFE" />
-      <directionalLight position={[-6, 9, -12]} intensity={0.36} color="#FDE68A" />
+      <ambientLight intensity={0.48} color="#E6ECF5" />
+      <hemisphereLight args={['#E2E8F0', '#12131A', 0.48]} />
+      <directionalLight position={[6, 12, 14]} intensity={0.75} color="#DBEAFE" />
+      <directionalLight position={[-6, 9, -12]} intensity={0.48} color="#FDE68A" />
 
       <Sparkles
-        count={85}
+        count={42}
         scale={[19, 4.6, 46]}
         position={[0, 2.4, -6]}
         size={1.2}
         speed={0.14}
-        opacity={0.35}
+        opacity={0.32}
         color="#E2E8F0"
       />
 
-      {/* Piso reflectante continuo interior */}
+      {/* Piso arquitectónico satinado de un solo pase (alta fluidez 60 FPS) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -3.5]}>
         <planeGeometry args={[24, 54]} />
-        <MeshReflectorMaterial
-          blur={[280, 90]}
-          resolution={512}
-          mixBlur={1}
-          mixStrength={14}
-          roughness={0.35}
-          depthScale={0.4}
-          color="#0C0D12"
-          metalness={0.58}
-          mirror={0.36}
+        <meshStandardMaterial
+          color="#0F1016"
+          roughness={0.22}
+          metalness={0.78}
+          envMapIntensity={1.25}
         />
       </mesh>
       {[-3.45, 3.45].map((rx) => (
@@ -1791,17 +1854,15 @@ function MundoAtraco({
       {[-5.6, -2.5, 2.5, 5.6].map((bx) => (
         <group key={`bolardo-${bx}`} position={[bx, 0, 16.5]}>
           <mesh position={[0, 0.42, 0]}>
-            <cylinderGeometry args={[0.09, 0.11, 0.84, 16]} />
+            <cylinderGeometry args={[0.09, 0.11, 0.84, 14]} />
             <meshStandardMaterial color="#1E2028" metalness={0.85} roughness={0.25} />
           </mesh>
           <mesh position={[0, 0.8, 0]}>
-            <cylinderGeometry args={[0.092, 0.092, 0.05, 16]} />
+            <cylinderGeometry args={[0.092, 0.092, 0.05, 14]} />
             <meshStandardMaterial color="#D8C7B4" emissive="#D8C7B4" emissiveIntensity={1.2} />
           </mesh>
         </group>
       ))}
-      <pointLight position={[-4.5, 4.4, 15.8]} color="#93C5FD" intensity={4.0} distance={12} />
-      <pointLight position={[4.5, 4.4, 15.8]} color="#FDE68A" intensity={4.0} distance={12} />
 
       {/* Fachada arquitectónica NORTH + ventanales de vidrio y puertas automáticas */}
       <group position={[0, 0, FACHADA_Z]}>
@@ -1827,13 +1888,12 @@ function MundoAtraco({
           <group key={`vitrina-ext-${wx}`} position={[wx, 1.7, 0]}>
             <mesh>
               <boxGeometry args={[3.2, 3.3, 0.06]} />
-              <meshPhysicalMaterial
+              <meshStandardMaterial
                 color="#BFD7ED"
                 transparent
                 opacity={0.14}
-                roughness={0.05}
-                metalness={0.1}
-                clearcoat={1.0}
+                roughness={0.12}
+                metalness={0.25}
                 depthWrite={false}
               />
             </mesh>
@@ -1852,21 +1912,47 @@ function MundoAtraco({
         <group ref={puertaIzqRef} position={[-0.96, 1.7, 0.02]}>
           <mesh>
             <boxGeometry args={[1.82, 3.32, 0.05]} />
-            <meshPhysicalMaterial color="#DBEAFE" transparent opacity={0.24} roughness={0.05} clearcoat={1.0} depthWrite={false} />
+            <meshStandardMaterial
+              color={listoParaEscapar && !sabotajeActivo ? '#FCA5A5' : '#DBEAFE'}
+              transparent
+              opacity={listoParaEscapar && !sabotajeActivo ? 0.34 : 0.22}
+              roughness={0.14}
+              metalness={0.25}
+              depthWrite={false}
+            />
           </mesh>
           <mesh position={[0.78, 0, 0.04]}>
             <cylinderGeometry args={[0.018, 0.018, 1.1, 10]} />
-            <meshStandardMaterial color="#D8C7B4" metalness={0.9} roughness={0.2} />
+            <meshStandardMaterial
+              color={listoParaEscapar && !sabotajeActivo ? '#EF4444' : '#D8C7B4'}
+              emissive={listoParaEscapar && !sabotajeActivo ? '#EF4444' : '#000000'}
+              emissiveIntensity={1.6}
+              metalness={0.9}
+              roughness={0.2}
+            />
           </mesh>
         </group>
         <group ref={puertaDerRef} position={[0.96, 1.7, -0.02]}>
           <mesh>
             <boxGeometry args={[1.82, 3.32, 0.05]} />
-            <meshPhysicalMaterial color="#DBEAFE" transparent opacity={0.24} roughness={0.05} clearcoat={1.0} depthWrite={false} />
+            <meshStandardMaterial
+              color={listoParaEscapar && !sabotajeActivo ? '#FCA5A5' : '#DBEAFE'}
+              transparent
+              opacity={listoParaEscapar && !sabotajeActivo ? 0.34 : 0.22}
+              roughness={0.14}
+              metalness={0.25}
+              depthWrite={false}
+            />
           </mesh>
           <mesh position={[-0.78, 0, 0.04]}>
             <cylinderGeometry args={[0.018, 0.018, 1.1, 10]} />
-            <meshStandardMaterial color="#D8C7B4" metalness={0.9} roughness={0.2} />
+            <meshStandardMaterial
+              color={listoParaEscapar && !sabotajeActivo ? '#EF4444' : '#D8C7B4'}
+              emissive={listoParaEscapar && !sabotajeActivo ? '#EF4444' : '#000000'}
+              emissiveIntensity={1.6}
+              metalness={0.9}
+              roughness={0.2}
+            />
           </mesh>
         </group>
       </group>
@@ -2170,13 +2256,13 @@ function MundoAtraco({
 export default function EscenaAtraco(props: PropiedadesEscenaAtraco) {
   return (
     <Canvas
-      dpr={[1, 2]}
+      dpr={[1, 1.35]}
       camera={{ position: [APARICION_EXTERIOR.x, 1.64, APARICION_EXTERIOR.z], fov: 64, near: 0.06, far: 85 }}
       gl={{
         antialias: true,
         powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
-        toneMappingExposure: 1.1,
+        toneMappingExposure: 1.12,
       }}
       onPointerDown={(e) => {
         if (!props.jugando) return

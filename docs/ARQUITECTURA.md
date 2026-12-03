@@ -36,7 +36,8 @@ Cada uno de los 3 oficiales mantiene una máquina de estados independiente:
 3. **`persecucion`**: Al superar el umbral de sospecha visual (`40%`), avanza a mayor velocidad siguiendo la última posición visible mientras parpadea su baliza roja/azul. Si el jugador rompe la línea visual tras una columna o agachándose (`[C]`) tras un mostrador, el policía pasa a `alerta` en la última posición conocida sin hacer trampa atravesando obstáculos.
 4. **`noqueado`**: Si el jugador se acerca por la espalda (arco trasero de `~155°` a `< 2.4m`) y ejecuta **`[F]`** (`Golpear`), el oficial cae incapacitado durante `18s` con la linterna apagada antes de reincorporarse alerta.
 
-### 3. Coberturas reales y salida dual
+### 3. Coberturas reales, patrones asimétricos y cierre de salida
 - El cálculo `hayCoberturaEntre(...)` evalúa intersecciones de segmento contra pilares cilíndricos, fachada exterior, vitrinas cilíndricas y mostradores/monolitos de mármol (`CUBIERTAS_SIGILO`).
 - Los mostradores bajos (`alto: 1.28m`) únicamente cubren si `agachado === true`; los monolitos (`alto: 1.95m`) y pilares cubren incluso de pie.
-- Al robar al menos una prenda, el jugador puede escapar tanto por la puerta trasera **`SALIDA`** como saliendo de vuelta a la calle exterior por las puertas automáticas principales.
+- **Patrones asimétricos y dificultad creciente**: Las 4 barreras láser emplean ondas multiarmónicas, las 3 cámaras trazan curvas Lissajous desfasadas por ronda y los 3 policías patrullan rutas irregulares con pausas variables, acelerando progresivamente al robar más prendas o adentrarse en la bóveda VIP (`z < -12`).
+- **Cierre de Emergencia**: Al robar la primera prenda, las puertas frontales se sellan en rojo bloqueando el escape inmediato hacia la calle; el jugador debe cruzar las barreras finales hasta **`SALIDA`** o usar el terminal de sabotaje (`7s`) para desbloquear temporalmente el frente.

@@ -573,6 +573,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               <div className="rounded-full bg-[#D8C7B4]/15 border border-[#D8C7B4]/45 px-3.5 py-0.5 text-[10px] font-mono tracking-[0.15em] uppercase text-[#F3E5D2]">
                 Exterior · Entra por las puertas de vidrio
               </div>
+            ) : listaRobada.length > 0 && sabotajeRestante <= 0 ? (
+              <div className="rounded-full bg-red-500/20 border border-red-400/55 px-3.5 py-0.5 text-[10px] font-mono tracking-[0.14em] uppercase text-red-200">
+                Cierre Frontal Activo · Escapa por SALIDA al fondo
+              </div>
             ) : agachado ? (
               <div className="rounded-full bg-emerald-500/18 border border-emerald-400/45 px-3.5 py-0.5 text-[10px] font-mono tracking-[0.15em] uppercase text-emerald-200">
                 Sigilo · Agachado tras cobertura
@@ -696,7 +700,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   r="2.4"
                   fill={enfriamientoSabotaje <= 0 ? '#22D3EE' : '#52525B'}
                 />
-                {[0, 1, 2].map((i) => (
+                {[0, 1, 2, 3].map((i) => (
                   <line
                     key={`rl-${i}`}
                     ref={(el) => {
@@ -831,7 +835,9 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           ) : (
             <div className="glass-dark rounded-full px-4 py-1.5 text-[10px] font-mono tracking-[0.12em] uppercase text-zinc-300 text-center">
               {listaRobada.length > 0
-                ? 'Escapa a la calle o por SALIDA al fondo · [C] Sigilo · [F] Golpear atrás'
+                ? sabotajeRestante > 0
+                  ? 'Apagón activo: escapa por SALIDA al fondo o puerta frontal'
+                  : 'Puerta frontal sellada · Cruza las cámaras y escapa por SALIDA al fondo'
                 : punteroBloqueado
                   ? 'WASD / Rueda mover · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'
                   : 'Arrastra 360° · WASD / Rueda · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'}

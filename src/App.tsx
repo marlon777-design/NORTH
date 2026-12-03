@@ -83,8 +83,8 @@ export default function App() {
     if (veloInicio !== 'esperar') return
     timerSeguridadInicioRef.current = window.setTimeout(() => {
       setVeloInicio('desvanecer')
-      timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 720)
-    }, 1550)
+      timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 1600)
+    }, 950)
     return () => {
       if (timerSeguridadInicioRef.current) window.clearTimeout(timerSeguridadInicioRef.current)
     }
@@ -93,10 +93,14 @@ export default function App() {
   const alEstarLogoHeroListo = useCallback(() => {
     if (veloInicio !== 'esperar') return
     if (timerSeguridadInicioRef.current) window.clearTimeout(timerSeguridadInicioRef.current)
-    timerSeguridadInicioRef.current = window.setTimeout(() => {
-      setVeloInicio('desvanecer')
-      timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 720)
-    }, 1150)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        timerSeguridadInicioRef.current = window.setTimeout(() => {
+          setVeloInicio('desvanecer')
+          timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 1600)
+        }, 420)
+      })
+    })
   }, [veloInicio])
 
   useEffect(() => {
@@ -639,12 +643,12 @@ export default function App() {
       {veloInicio !== 'listo' && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none fixed inset-0 z-30 transition-opacity duration-700 ease-out ${
-            veloInicio === 'esperar' ? 'opacity-100' : 'opacity-0'
+          className={`pointer-events-none fixed inset-0 z-30 transition-opacity duration-[1500ms] ease-out ${
+            veloInicio === 'esperar' ? 'opacity-95' : 'opacity-0'
           }`}
           style={{
             background:
-              'radial-gradient(circle 28% at 50% 48%, rgba(8,8,10,0.08) 0%, rgba(8,8,10,0.88) 44%, rgba(6,6,8,0.99) 76%)',
+              'radial-gradient(circle 34% at 50% 48%, rgba(8,8,10,0.04) 0%, rgba(8,8,10,0.78) 46%, rgba(6,6,8,0.96) 78%)',
           }}
         />
       )}
