@@ -1745,13 +1745,13 @@ function MundoAtraco({
         const dxo = sim.x - st.x
         const dzo = sim.z - st.z
         const distObs = Math.hypot(dxo, dzo)
-        // Radar de proximidad en piso: si pasas cerca sin saltar, avisa a los policías
+        // Radar de proximidad en piso: si pasas cerca sin saltar, dispara la alarma y avisa a los policías
         if (sim.sabotajeTimer <= 0 && sim.transcurrido > 0.8 && distObs < 1.5 && sim.posY < 0.34) {
           const ahoraMs = performance.now()
           if (ahoraMs - sim.ultimaRadioMs > 1600) {
             sim.ultimaRadioMs = ahoraMs
-            alRadioPolicia?.()
-            sim.emergenciaTimer = Math.max(sim.emergenciaTimer, 4.2)
+            if (sim.emergenciaTimer <= 0.2) alEmergencia?.()
+            sim.emergenciaTimer = 6.5
           }
           for (const pol of sim.policias) {
             if (pol.estado === 'noqueado') continue
@@ -1768,6 +1768,10 @@ function MundoAtraco({
             sim.enSuelo = false
             sim.sacudidaTimer = 0.24
             alGolpearPolicia()
+            if (sim.sabotajeTimer <= 0) {
+              if (sim.emergenciaTimer <= 0.2) alEmergencia?.()
+              sim.emergenciaTimer = 6.5
+            }
             for (const pol of sim.policias) {
               if (pol.estado === 'noqueado') continue
               pol.estado = 'alerta'
@@ -2211,9 +2215,11 @@ function MundoAtraco({
           p.alertaTimer = 4.6
           const prevEstado = p.estado
           p.estado = sim.sospecha >= 0.4 ? 'persecucion' : 'alerta'
-          if (p.estado === 'persecucion' && prevEstado !== 'persecucion') {
+          if (prevEstado === 'patrulla' || (p.estado === 'persecucion' && prevEstado !== 'persecucion')) {
             if (sim.emergenciaTimer <= 0.2) alEmergencia?.()
             sim.emergenciaTimer = 6.5
+          }
+          if (p.estado === 'persecucion' && prevEstado !== 'persecucion') {
             for (let pi = 0; pi < sim.policias.length; pi++) {
               const pol = sim.policias[pi]
               if (pol.estado === 'noqueado' || pol.estado === 'persecucion') continue

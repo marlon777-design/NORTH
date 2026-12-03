@@ -8,6 +8,7 @@ let contextoAudio: AudioContext | null = null
 let salidaMaestra: AudioNode | null = null
 let bufferRuidoCompartido: AudioBuffer | null = null
 let audioDerrota: HTMLAudioElement | null = null
+let fuenteAlarmaActiva: AudioBufferSourceNode | null = null
 const cacheBuffers = new Map<string, AudioBuffer>()
 const cargandoBuffers = new Set<string>()
 let indicePasoReal = 0
@@ -116,64 +117,82 @@ export function precargarAudiosJuego(): void {
     obtenerBufferUrl(ctx, '/audio/pasos.mp3')
     obtenerBufferUrl(ctx, '/audio/latido.mp3')
     obtenerBufferUrl(ctx, '/audio/alarma.mp3')
+    obtenerBufferUrl(ctx, '/audio/derrota.mp3')
   } catch {
     // Ignorar errores de precarga
   }
 }
 
-/** Reproduce una pisada real grabada sobre piso duro (con variación natural y respaldo sintético). */
+/** Detiene inmediatamente la alarma de emergencia si está sonando. */
+export function detenerAlarmaEmergencia(): void {
+  if (fuenteAlarmaActiva) {
+    try {
+      fuenteAlarmaActiva.stop()
+      fuenteAlarmaActiva.disconnect()
+    } catch {
+      // Ignorar si ya terminó
+    }
+    fuenteAlarmaActiva = null
+  }
+}
+
+/** Reproduce una pisada real grabada sobre piso duro con pegada física y variación natural. */
 export function reproducirPasoMarmol(corriendo: boolean, silenciado: boolean): void {
   if (silenciado) return
   try {
     const ctx = obtenerContexto()
     if (!ctx) return
+    const ahora = ctx.currentTime
+    const varPitch = 0.93 + Math.random() * 0.13
+
+    // Golpe físico de suela/tacón sobre mármol para dar peso real al paso
+    const osc = ctx.createOscillator()
+    const gGrave = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime((corriendo ? 118 : 88) * varPitch, ahora)
+    osc.frequency.exponentialRampToValueAtTime(30, ahora + 0.085)
+    gGrave.gain.setValueAtTime(corriendo ? 0.24 : 0.14, ahora)
+    gGrave.gain.exponentialRampToValueAtTime(0.001, ahora + 0.095)
+    osc.connect(gGrave)
+    gGrave.connect(obtenerSalida(ctx))
+    osc.start(ahora)
+    osc.stop(ahora + 0.1)
+
     const bufReal = obtenerBufferUrl(ctx, '/audio/pasos.mp3')
     if (bufReal && bufReal.duration > 0.6) {
       const src = ctx.createBufferSource()
       src.buffer = bufReal
       src.playbackRate.setValueAtTime(
-        (corriendo ? 1.16 : 0.96) + (Math.random() - 0.5) * 0.08,
-        ctx.currentTime,
+        (corriendo ? 1.12 : 0.94) + (Math.random() - 0.5) * 0.08,
+        ahora,
       )
       const g = ctx.createGain()
-      g.gain.setValueAtTime(corriendo ? 0.85 : 0.48, ctx.currentTime)
+      const volPaso = corriendo ? 1.38 : 0.92
+      const durPaso = 0.34
+      g.gain.setValueAtTime(0.01, ahora)
+      g.gain.linearRampToValueAtTime(volPaso, ahora + 0.012)
+      g.gain.setValueAtTime(volPaso, ahora + durPaso - 0.06)
+      g.gain.exponentialRampToValueAtTime(0.001, ahora + durPaso)
       src.connect(g)
       g.connect(obtenerSalida(ctx))
-      const offset = ((indicePasoReal++ % 4) * 0.48) % Math.max(0.2, bufReal.duration - 0.35)
-      src.start(ctx.currentTime, offset, 0.28)
+      const offset = ((indicePasoReal++ % 4) * 0.48) % Math.max(0.2, bufReal.duration - 0.4)
+      src.start(ahora, offset, durPaso)
       return
     }
-    const ahora = ctx.currentTime
-    const varPitch = 0.94 + Math.random() * 0.12
 
-    // 1. Impacto grave de la suela sobre la losa
-    const osc = ctx.createOscillator()
-    const gGrave = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime((corriendo ? 128 : 92) * varPitch, ahora)
-    osc.frequency.exponentialRampToValueAtTime(34, ahora + 0.075)
-    gGrave.gain.setValueAtTime(corriendo ? 0.095 : 0.042, ahora)
-    gGrave.gain.exponentialRampToValueAtTime(0.001, ahora + 0.085)
-    osc.connect(gGrave)
-    gGrave.connect(ctx.destination)
-    osc.start(ahora)
-    osc.stop(ahora + 0.09)
-
-    // 2. Chasquido seco del tacón en mármol
+    // Respaldo sintético si aún no termina de decodificar el MP3
     dispararRuido(
       ctx,
       ahora,
-      corriendo ? 0.048 : 0.032,
+      corriendo ? 0.055 : 0.038,
       'bandpass',
-      (corriendo ? 2400 : 1750) * varPitch,
-      900,
-      2.2,
-      corriendo ? 0.065 : 0.026,
+      (corriendo ? 2350 : 1700) * varPitch,
+      820,
+      2.0,
+      corriendo ? 0.14 : 0.075,
     )
-
-    // 3. Roce sutil de tela al correr
     if (corriendo) {
-      dispararRuido(ctx, ahora + 0.01, 0.085, 'highpass', 1400, 900, 0.8, 0.018)
+      dispararRuido(ctx, ahora + 0.01, 0.09, 'highpass', 1400, 900, 0.8, 0.045)
     }
   } catch {
     // Ignorar errores de audio
@@ -232,22 +251,42 @@ export function reproducirAterrizaje(silenciado: boolean): void {
 
 /** Reproduce pasos pesados de un oficial acercándose por el pasillo según su distancia. */
 export function reproducirPasoPolicia(distancia: number, silenciado: boolean): void {
-  if (silenciado || distancia > 14) return
+  if (silenciado || distancia > 15) return
   try {
     const ctx = obtenerContexto()
     if (!ctx) return
-    const vol = Math.max(0.08, (1 - distancia / 14) * 0.72)
+    const ahora = ctx.currentTime
+    const cercania = Math.max(0.14, 1 - distancia / 15)
+    const vol = cercania * 1.25
+
+    // Impacto grave de bota policial sobre mármol
+    const osc = ctx.createOscillator()
+    const gBoot = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(78 + (Math.random() - 0.5) * 8, ahora)
+    osc.frequency.exponentialRampToValueAtTime(26, ahora + 0.1)
+    gBoot.gain.setValueAtTime(cercania * 0.24, ahora)
+    gBoot.gain.exponentialRampToValueAtTime(0.001, ahora + 0.11)
+    osc.connect(gBoot)
+    gBoot.connect(obtenerSalida(ctx))
+    osc.start(ahora)
+    osc.stop(ahora + 0.12)
+
     const bufReal = obtenerBufferUrl(ctx, '/audio/pasos.mp3')
     if (bufReal && bufReal.duration > 0.6) {
       const src = ctx.createBufferSource()
       src.buffer = bufReal
-      src.playbackRate.setValueAtTime(0.78 + (Math.random() - 0.5) * 0.06, ctx.currentTime)
+      src.playbackRate.setValueAtTime(0.76 + (Math.random() - 0.5) * 0.06, ahora)
       const g = ctx.createGain()
-      g.gain.setValueAtTime(vol, ctx.currentTime)
+      const durPaso = 0.32
+      g.gain.setValueAtTime(0.01, ahora)
+      g.gain.linearRampToValueAtTime(vol, ahora + 0.014)
+      g.gain.setValueAtTime(vol, ahora + durPaso - 0.06)
+      g.gain.exponentialRampToValueAtTime(0.001, ahora + durPaso)
       src.connect(g)
       g.connect(obtenerSalida(ctx))
-      const offset = ((indicePasoReal++ % 4) * 0.48) % Math.max(0.2, bufReal.duration - 0.35)
-      src.start(ctx.currentTime, offset, 0.26)
+      const offset = ((indicePasoReal++ % 4) * 0.48) % Math.max(0.2, bufReal.duration - 0.4)
+      src.start(ahora, offset, durPaso)
       return
     }
   } catch {
@@ -427,30 +466,45 @@ export function reproducirGolpeSigilo(silenciado: boolean): void {
   }
 }
 
-/** Reproduce el audio personalizado de derrota al perder la ronda. */
+/** Reproduce el audio personalizado ("fahh") de derrota al perder la ronda. */
 export function reproducirSirenaAlarma(silenciado: boolean): void {
+  detenerAlarmaEmergencia()
   if (silenciado || typeof window === 'undefined') return
   try {
+    const ctx = obtenerContexto()
+    if (ctx) {
+      const bufReal = obtenerBufferUrl(ctx, '/audio/derrota.mp3')
+      if (bufReal) {
+        const src = ctx.createBufferSource()
+        src.buffer = bufReal
+        const g = ctx.createGain()
+        g.gain.setValueAtTime(1.45, ctx.currentTime)
+        src.connect(g)
+        g.connect(obtenerSalida(ctx))
+        src.start(ctx.currentTime, 0)
+        return
+      }
+    }
     if (!audioDerrota) {
       audioDerrota = new Audio('/audio/derrota.mp3')
       audioDerrota.preload = 'auto'
     }
     audioDerrota.currentTime = 0
-    audioDerrota.volume = 0.85
+    audioDerrota.volume = 1.0
     void audioDerrota.play().catch(() => {
       // Respaldo sintético si el navegador bloquea el archivo
-      const ctx = obtenerContexto()
-      if (!ctx) return
-      const ahora = ctx.currentTime
-      const osc = ctx.createOscillator()
-      const ganancia = ctx.createGain()
+      const ctxFallback = obtenerContexto()
+      if (!ctxFallback) return
+      const ahora = ctxFallback.currentTime
+      const osc = ctxFallback.createOscillator()
+      const ganancia = ctxFallback.createGain()
       osc.type = 'sawtooth'
       osc.frequency.setValueAtTime(420, ahora)
       osc.frequency.linearRampToValueAtTime(220, ahora + 0.28)
       ganancia.gain.setValueAtTime(0.075, ahora)
       ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.58)
       osc.connect(ganancia)
-      ganancia.connect(ctx.destination)
+      ganancia.connect(ctxFallback.destination)
       osc.start(ahora)
       osc.stop(ahora + 0.6)
     })
@@ -509,7 +563,7 @@ export function reproducirEstaticaRadio(silenciado: boolean): void {
   }
 }
 
-/** Reproduce alarma real de seguridad de la tienda al activarse las luces rojas. */
+/** Reproduce alarma real de seguridad de la tienda al ser detectado por policía, radar o sensor. */
 export function reproducirAlarmaEmergencia(silenciado: boolean): void {
   if (silenciado) return
   try {
@@ -517,13 +571,18 @@ export function reproducirAlarmaEmergencia(silenciado: boolean): void {
     if (!ctx) return
     const bufReal = obtenerBufferUrl(ctx, '/audio/alarma.mp3')
     if (bufReal) {
+      detenerAlarmaEmergencia()
       const src = ctx.createBufferSource()
       src.buffer = bufReal
       const g = ctx.createGain()
-      g.gain.setValueAtTime(0.68, ctx.currentTime)
+      g.gain.setValueAtTime(0.88, ctx.currentTime)
       src.connect(g)
       g.connect(obtenerSalida(ctx))
-      src.start(ctx.currentTime, 0, Math.min(2.4, bufReal.duration))
+      src.onended = () => {
+        if (fuenteAlarmaActiva === src) fuenteAlarmaActiva = null
+      }
+      fuenteAlarmaActiva = src
+      src.start(ctx.currentTime, 0, Math.min(3.2, bufReal.duration))
       return
     }
     const ahora = ctx.currentTime
