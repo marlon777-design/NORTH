@@ -184,8 +184,8 @@ export default function ModalVisorPrenda({
     >
       <div className="absolute inset-0 cursor-grab active:cursor-grabbing">
         <Canvas
-          shadows
-          dpr={[1, 2]}
+          shadows={!esMovil}
+          dpr={esMovil ? 1 : [1, 1.5]}
           camera={{
             position: [0, 0.08, esMovil ? 5.95 : 4.95],
             fov: esMovil ? 36 : 28,

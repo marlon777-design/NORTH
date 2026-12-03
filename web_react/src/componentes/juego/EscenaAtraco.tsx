@@ -2444,12 +2444,16 @@ function MundoAtraco({
  * Componente raíz del lienzo 3D en primera persona para el modo juego de sigilo.
  */
 export default function EscenaAtraco(props: PropiedadesEscenaAtraco) {
+  const esMovilWebView =
+    typeof window !== 'undefined' &&
+    (window.innerWidth < 860 || window.location.search.includes('app=flutter'))
+
   return (
     <Canvas
-      dpr={[1, 1.35]}
+      dpr={esMovilWebView ? 1 : [1, 1.35]}
       camera={{ position: [APARICION_EXTERIOR.x, 1.64, APARICION_EXTERIOR.z], fov: 64, near: 0.06, far: 85 }}
       gl={{
-        antialias: true,
+        antialias: !esMovilWebView,
         powerPreference: 'high-performance',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.12,

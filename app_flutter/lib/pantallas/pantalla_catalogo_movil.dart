@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import '../datos/catalogo_north.dart';
 import '../servicios/puente_nativo_kotlin.dart';
@@ -257,27 +256,8 @@ class _TarjetaPrendaMovil extends StatefulWidget {
   State<_TarjetaPrendaMovil> createState() => _TarjetaPrendaMovilState();
 }
 
-class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil>
-    with SingleTickerProviderStateMixin {
+class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil> {
   final GlobalKey _tarjetaKey = GlobalKey();
-  late final AnimationController _flotacionCtrl;
-  late final Listenable _animaciones;
-
-  @override
-  void initState() {
-    super.initState();
-    _flotacionCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3600),
-    )..repeat();
-    _animaciones = Listenable.merge([widget.scrollCtrl, _flotacionCtrl]);
-  }
-
-  @override
-  void dispose() {
-    _flotacionCtrl.dispose();
-    super.dispose();
-  }
 
   double _calcularNormViewport(BuildContext context) {
     final ro = _tarjetaKey.currentContext?.findRenderObject();
@@ -291,29 +271,8 @@ class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil>
   @override
   Widget build(BuildContext context) {
     final prenda = widget.prenda;
-    final esPar = widget.indice.isEven;
 
-    return AnimatedBuilder(
-      animation: _animaciones,
-      builder: (ctx, child) {
-        final norm = _calcularNormViewport(ctx);
-        final escalaTarjeta = 0.94 + (1.0 - norm.abs()) * 0.06;
-        final desplazamientoEntrada = norm * 8.0;
-        final matriz3D = Matrix4.identity()
-          ..setEntry(3, 2, 0.0012)
-          ..rotateX(norm * 0.085);
-        return Transform(
-          alignment: Alignment.center,
-          transform: matriz3D,
-          child: Transform.translate(
-            offset: Offset(0, desplazamientoEntrada),
-            child: Transform.scale(
-              scale: escalaTarjeta,
-              child: child,
-            ),
-          ),
-        );
-      },
+    return RepaintBoundary(
       child: Container(
         key: _tarjetaKey,
         decoration: BoxDecoration(
@@ -321,14 +280,14 @@ class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil>
           borderRadius: BorderRadius.circular(22),
           border: Border.all(color: const Color(0x88C6B6A2)),
           boxShadow: const [
-            BoxShadow(color: Color(0x55000000), blurRadius: 24, offset: Offset(0, 12)),
+            BoxShadow(color: Color(0x55000000), blurRadius: 18, offset: Offset(0, 10)),
           ],
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Tarjeta con fondo beige cálido mate + paralaje animado con el scroll
+            // Tarjeta con fondo beige cálido mate + paralaje ligero solo al hacer scroll
             GestureDetector(
               onTap: widget.alInspeccionar360,
               child: AspectRatio(
@@ -346,28 +305,26 @@ class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil>
                       ),
                     ),
                     AnimatedBuilder(
-                      animation: _animaciones,
+                      animation: widget.scrollCtrl,
                       builder: (ctx, imgChild) {
                         final norm = _calcularNormViewport(ctx);
-                        final fase = _flotacionCtrl.value * 2 * math.pi + widget.indice * 0.9;
-                        final flotacionY = math.sin(fase) * 4.5;
-                        final paralajeY = norm * -22.0 + flotacionY;
-                        final zoomPrenda = 0.95 + (1.0 - norm.abs()) * 0.11;
-                        final inclinacion = norm * (esPar ? -0.028 : 0.028);
+                        final paralajeY = norm * -16.0;
+                        final zoomPrenda = 0.96 + (1.0 - norm.abs()) * 0.07;
                         return Transform.translate(
                           offset: Offset(0, paralajeY),
-                          child: Transform.rotate(
-                            angle: inclinacion,
-                            child: Transform.scale(
-                              scale: zoomPrenda,
-                              child: imgChild,
-                            ),
+                          child: Transform.scale(
+                            scale: zoomPrenda,
+                            child: imgChild,
                           ),
                         );
                       },
                       child: Padding(
                         padding: const EdgeInsets.all(14),
-                        child: Image.asset(prenda.miniaturaAsset, fit: BoxFit.contain),
+                        child: Image.asset(
+                          prenda.miniaturaAsset,
+                          fit: BoxFit.contain,
+                          cacheWidth: 680,
+                        ),
                       ),
                     ),
                     Positioned(

@@ -1089,8 +1089,8 @@ export default function EscenaGaleriaPrincipal(props: PropiedadesEscenaGaleria) 
   return (
     <div className="fixed inset-0 z-0">
       <Canvas
-        shadows
-        dpr={[1, 2]}
+        shadows={!props.esMovil}
+        dpr={props.esMovil ? 1 : [1, 1.6]}
         camera={{
           position: [0, 1.56, props.esMovil ? 8.2 : 7.3],
           fov: props.esMovil ? 46 : 36,
