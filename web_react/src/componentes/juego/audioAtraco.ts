@@ -253,25 +253,3 @@ export function reproducirPuertaVidrio(silenciado: boolean): void {
     // Ignorar errores de audio
   }
 }
-
-/** Reproduce el clic táctil de la linterna táctica [L]. */
-export function reproducirClickLinterna(encendida: boolean, silenciado: boolean): void {
-  if (silenciado) return
-  try {
-    const ctx = obtenerContexto()
-    if (!ctx) return
-    const ahora = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const ganancia = ctx.createGain()
-    osc.type = 'square'
-    osc.frequency.setValueAtTime(encendida ? 1100 : 760, ahora)
-    ganancia.gain.setValueAtTime(0.03, ahora)
-    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.04)
-    osc.connect(ganancia)
-    ganancia.connect(ctx.destination)
-    osc.start(ahora)
-    osc.stop(ahora + 0.045)
-  } catch {
-    // Ignorar errores de audio
-  }
-}

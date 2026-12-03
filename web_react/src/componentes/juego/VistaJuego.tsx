@@ -25,7 +25,6 @@ import EscenaAtraco, {
 } from './EscenaAtraco'
 import {
   reproducirAcordeEscape,
-  reproducirClickLinterna,
   reproducirGolpeSigilo,
   reproducirHumo,
   reproducirPasoMarmol,
@@ -99,7 +98,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const [segundosRestantes, setSegundosRestantes] = useState(90)
   const [humoDisponible, setHumoDisponible] = useState(true)
   const [humoActivoSeg, setHumoActivoSeg] = useState(0)
-  const [linternaActiva, setLinternaActiva] = useState(false)
   const [joyCorriendo, setJoyCorriendo] = useState(false)
   const [listaRobada, setListaRobada] = useState<PrendaCatalogo[]>([])
   const [cercano, setCercano] = useState<InteraccionCercana>(null)
@@ -211,7 +209,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     disparoGolpe: 0,
     disparoSenuelo: 0,
     disparoHumo: 0,
-    linternaActiva: false,
     impulsoRueda: 0,
     joyX: 0,
     joyY: 0,
@@ -245,7 +242,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       disparoGolpe: golpeActual,
       disparoSenuelo: senueloActual,
       disparoHumo: humoActual,
-      linternaActiva: entradaRef.current.linternaActiva ?? false,
       impulsoRueda: 0,
       joyX: 0,
       joyY: 0,
@@ -314,11 +310,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           entradaRef.current.disparoHumo = (entradaRef.current.disparoHumo ?? 0) + 1
           reproducirHumo(silenciadoRef.current)
         }
-      } else if (k === 'l' && !e.repeat) {
-        const nuevoEstado = !entradaRef.current.linternaActiva
-        entradaRef.current.linternaActiva = nuevoEstado
-        setLinternaActiva(nuevoEstado)
-        reproducirClickLinterna(nuevoEstado, silenciadoRef.current)
       }
       fijarTecla(e.code, e.key, true)
       entradaRef.current.correr = e.shiftKey || e.code === 'ShiftLeft' || e.code === 'ShiftRight'
@@ -587,10 +578,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       humoDisponibleRef.current = true
       setHumoDisponible(true)
       setHumoActivoSeg(0)
-      setLinternaActiva(false)
       setJoyCorriendo(false)
       reiniciarEntradas()
-      entradaRef.current.linternaActiva = false
       setListaRobada([])
       setCercano(null)
       setBonoDesbloqueado(null)
@@ -643,13 +632,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     setHumoActivoSeg(5)
     entradaRef.current.disparoHumo = (entradaRef.current.disparoHumo ?? 0) + 1
     reproducirHumo(silenciadoRef.current)
-  }, [])
-
-  const alternarLinterna = useCallback(() => {
-    const nuevoEstado = !entradaRef.current.linternaActiva
-    entradaRef.current.linternaActiva = nuevoEstado
-    setLinternaActiva(nuevoEstado)
-    reproducirClickLinterna(nuevoEstado, silenciadoRef.current)
   }, [])
 
   const actualizarJoystick = (clienteX: number, clienteY: number) => {
@@ -847,22 +829,9 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             )}
           </div>
 
-          {/* Derecha: Récord, linterna, audio y mini-radar SVG */}
+          {/* Derecha: Récord, audio y mini-radar SVG */}
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={alternarLinterna}
-                title="Encender o apagar linterna táctica [L]"
-                aria-label={linternaActiva ? 'Apagar linterna' : 'Encender linterna'}
-                className={`hidden sm:flex pointer-events-auto px-3 h-9 rounded-full items-center gap-1 text-[10px] font-mono uppercase tracking-[0.12em] cursor-pointer transition-colors ${
-                  linternaActiva
-                    ? 'bg-amber-400/25 border border-amber-300/65 text-amber-100'
-                    : 'glass-dark text-zinc-300 hover:text-white'
-                }`}
-              >
-                <span>Luz [L]</span>
-              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -1404,19 +1373,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </div>
 
             <div className="mt-4 flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3">
-              <span className="text-xs font-mono uppercase tracking-[0.14em] text-zinc-300">
-                Linterna táctica
-              </span>
-              <button
-                type="button"
-                onClick={alternarLinterna}
-                className="glass-dark px-3.5 py-1.5 rounded-full text-[10px] font-mono uppercase tracking-[0.14em] text-[#D8C7B4] cursor-pointer"
-              >
-                {linternaActiva ? 'Encendida' : 'Apagada'}
-              </button>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3">
               <span className="text-xs font-mono uppercase tracking-[0.14em] text-zinc-300">
                 Efectos de sonido
               </span>

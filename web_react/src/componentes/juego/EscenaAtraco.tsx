@@ -124,7 +124,6 @@ export interface EstadoEntradaAtraco {
   disparoGolpe: number
   disparoSenuelo?: number
   disparoHumo?: number
-  linternaActiva?: boolean
   impulsoRueda: number
   joyX: number
   joyY: number
@@ -1251,8 +1250,6 @@ function MundoAtraco({
 }: PropiedadesEscenaAtraco) {
   const { camera, scene } = useThree()
   const niebla = useMemo(() => new THREE.FogExp2('#050608', 0.022), [])
-  const linternaTarget = useMemo(() => new THREE.Object3D(), [])
-  const linternaJugadorRef = useRef<THREE.SpotLight | null>(null)
 
   const manosRef = useRef<THREE.Group | null>(null)
   const manoIzqRef = useRef<THREE.Group | null>(null)
@@ -1653,17 +1650,6 @@ function MundoAtraco({
       }
     }
 
-    if (linternaJugadorRef.current) {
-      const encendida = Boolean(ent.linternaActiva)
-      linternaJugadorRef.current.intensity = encendida ? 14.0 : 0
-      if (encendida) {
-        linternaJugadorRef.current.position.copy(camera.position)
-        const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation)
-        linternaTarget.position.copy(camera.position).addScaledVector(dir, 8)
-        linternaTarget.updateMatrixWorld()
-      }
-    }
-
     // 3. Animación de golpe por la espalda [F] y manos de primera persona
     if (sim.golpeAnimTimer > 0) {
       sim.golpeAnimTimer = Math.max(0, sim.golpeAnimTimer - dt)
@@ -1933,11 +1919,10 @@ function MundoAtraco({
         const dirZ = Math.cos(p.yaw)
         const dot = dist > 0.01 ? (dx * dirX + dz * dirZ) / dist : 1
 
-        const rangoEfectivoVision = ruta.rangoVision * (ent.linternaActiva ? 1.38 : 1.0)
         const loVe =
           sensoresActivos &&
           !dentroHumo &&
-          dist < rangoEfectivoVision &&
+          dist < ruta.rangoVision &&
           dot > ruta.cosMedioAngulo &&
           !hayCoberturaEntre(p.x, p.z, sim.x, sim.z, sim.agachado)
 
@@ -2276,19 +2261,6 @@ function MundoAtraco({
       <hemisphereLight args={['#94A3B8', '#090A0F', 0.16]} />
       <directionalLight position={[6, 12, 14]} intensity={0.28} color="#DBEAFE" />
       <directionalLight position={[-6, 9, -12]} intensity={0.18} color="#FDE68A" />
-
-      {/* Linterna táctica del jugador [L] */}
-      <primitive object={linternaTarget} />
-      <spotLight
-        ref={linternaJugadorRef}
-        target={linternaTarget}
-        color="#FFF8EA"
-        intensity={0}
-        distance={22}
-        angle={0.44}
-        penumbra={0.55}
-        decay={1.4}
-      />
 
       <Sparkles
         count={42}
