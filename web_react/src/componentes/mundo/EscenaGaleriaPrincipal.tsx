@@ -23,7 +23,7 @@ import { PRENDAS, type PrendaCatalogo } from '../../datos/catalogoNorth'
 useGLTF.preload('/models/north-logo.glb', false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
 
 /** Umbral de scroll necesario para cruzar las puertas e habilitar selección de prendas. */
-export const UMBRAL_PASO_PUERTA = 0.18
+export const UMBRAL_PASO_PUERTA = 0.13
 
 const RAYCAST_NULO = () => null
 
@@ -283,20 +283,20 @@ const FONDO_OBSIDIANA = new THREE.Color('#08080A')
 const PISO_OBSIDIANA = new THREE.Color('#0D0D11')
 
 const EXHIBIDORES_LATERALES: { idxPrenda: number; lado: -1 | 1; z: number }[] = [
-  { idxPrenda: 0, lado: -1, z: -3.8 },
-  { idxPrenda: 16, lado: 1, z: -5.8 },
-  { idxPrenda: 20, lado: -1, z: -8.2 },
-  { idxPrenda: 18, lado: 1, z: -10.8 },
-  { idxPrenda: 24, lado: -1, z: -13.6 },
-  { idxPrenda: 17, lado: 1, z: -16.4 },
-  { idxPrenda: 23, lado: -1, z: -19.2 },
-  { idxPrenda: 19, lado: 1, z: -22.2 },
-  { idxPrenda: 26, lado: -1, z: -25.2 },
-  { idxPrenda: 28, lado: 1, z: -28.2 },
-  { idxPrenda: 21, lado: -1, z: -31.2 },
-  { idxPrenda: 29, lado: 1, z: -34.2 },
-  { idxPrenda: 25, lado: -1, z: -37.2 },
-  { idxPrenda: 27, lado: 1, z: -39.8 },
+  { idxPrenda: 0, lado: -1, z: -12.8 },
+  { idxPrenda: 16, lado: 1, z: -14.8 },
+  { idxPrenda: 20, lado: -1, z: -16.8 },
+  { idxPrenda: 18, lado: 1, z: -18.8 },
+  { idxPrenda: 24, lado: -1, z: -21.0 },
+  { idxPrenda: 17, lado: 1, z: -23.2 },
+  { idxPrenda: 23, lado: -1, z: -25.4 },
+  { idxPrenda: 19, lado: 1, z: -27.6 },
+  { idxPrenda: 26, lado: -1, z: -29.8 },
+  { idxPrenda: 28, lado: 1, z: -32.0 },
+  { idxPrenda: 21, lado: -1, z: -34.2 },
+  { idxPrenda: 29, lado: 1, z: -36.4 },
+  { idxPrenda: 25, lado: -1, z: -38.6 },
+  { idxPrenda: 27, lado: 1, z: -40.8 },
 ]
 
 function LogoPrincipalHero({
