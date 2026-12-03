@@ -853,12 +853,12 @@ function ManoPrimeraPersona({
 }) {
   const esIzq = lado === 'izquierda'
   const s = esIzq ? -1 : 1
-  // Dedos articulados en 2 falanges con curvatura natural asimétrica
+  // Dedos anatómicos de mano normal humana con 2 falanges y uñas sutiles
   const dedos = [
-    { x: s * 0.017, zOff: -0.002, l1: 0.022, l2: 0.016, grosor: 0.0062, sep: s * 0.08 },
-    { x: s * 0.0055, zOff: 0.0, l1: 0.025, l2: 0.017, grosor: 0.0063, sep: s * 0.02 },
-    { x: -s * 0.0065, zOff: -0.002, l1: 0.023, l2: 0.015, grosor: 0.0058, sep: -s * 0.04 },
-    { x: -s * 0.0175, zOff: -0.005, l1: 0.018, l2: 0.013, grosor: 0.0052, sep: -s * 0.1 },
+    { x: s * 0.018, zOff: -0.002, l1: 0.023, l2: 0.016, grosor: 0.007, sep: s * 0.05 },
+    { x: s * 0.006, zOff: 0.0, l1: 0.026, l2: 0.018, grosor: 0.0072, sep: s * 0.01 },
+    { x: -s * 0.0065, zOff: -0.002, l1: 0.024, l2: 0.016, grosor: 0.0067, sep: -s * 0.02 },
+    { x: -s * 0.0185, zOff: -0.005, l1: 0.019, l2: 0.013, grosor: 0.0058, sep: -s * 0.06 },
   ]
 
   return (
@@ -877,10 +877,10 @@ function ManoPrimeraPersona({
         <cylinderGeometry args={[0.0245, 0.0258, 0.02, 18]} />
         <meshStandardMaterial color="#E5E7EB" roughness={0.56} metalness={0.04} />
       </mesh>
-      {/* Muñeca cubierta con guante táctico de cuero mate */}
+      {/* Muñeca en piel natural */}
       <mesh position={[0, 0, -0.104]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.0215, 0.0235, 0.044, 16]} />
-        <meshStandardMaterial color="#1D1A18" roughness={0.78} metalness={0.06} />
+        <cylinderGeometry args={[0.0215, 0.0235, 0.046, 16]} />
+        <meshStandardMaterial color="#D6A17E" roughness={0.62} metalness={0.02} />
       </mesh>
 
       {/* Reloj inteligente de lujo en muñeca izquierda */}
@@ -905,43 +905,47 @@ function ManoPrimeraPersona({
         </group>
       )}
 
-      {/* Palma orgánica esculpida en guante táctico mate */}
-      <mesh position={[0, -0.003, -0.145]} scale={[1.08, 0.52, 1.25]}>
+      {/* Palma orgánica en tono piel natural */}
+      <mesh position={[0, -0.003, -0.145]} scale={[1.12, 0.54, 1.25]}>
         <sphereGeometry args={[0.0265, 16, 14]} />
-        <meshStandardMaterial color="#1B1817" roughness={0.76} metalness={0.05} />
+        <meshStandardMaterial color="#D6A17E" roughness={0.62} metalness={0.02} />
       </mesh>
       {/* Puente dorsal de nudillos */}
       <mesh position={[0, 0.004, -0.168]} rotation={[0, 0, Math.PI / 2]}>
-        <capsuleGeometry args={[0.0105, 0.036, 6, 12]} />
-        <meshStandardMaterial color="#1F1B1A" roughness={0.74} metalness={0.06} />
+        <capsuleGeometry args={[0.0108, 0.038, 6, 12]} />
+        <meshStandardMaterial color="#CF9A77" roughness={0.6} metalness={0.02} />
       </mesh>
 
-      {/* Pulgar articulado en 2 segmentos abrazando suavemente */}
-      <group position={[-s * 0.024, -0.002, -0.138]} rotation={[0.38, -s * 0.48, s * 0.42]}>
+      {/* Pulgar articulado en 2 segmentos con uña sutil */}
+      <group position={[s * 0.024, -0.003, -0.138]} rotation={[0.25, s * 0.42, -s * 0.35]}>
         <mesh position={[0, 0, -0.012]} rotation={[Math.PI / 2, 0, 0]}>
-          <capsuleGeometry args={[0.0068, 0.016, 6, 10]} />
-          <meshStandardMaterial color="#1D1A18" roughness={0.76} metalness={0.05} />
+          <capsuleGeometry args={[0.0074, 0.016, 6, 10]} />
+          <meshStandardMaterial color="#D6A17E" roughness={0.62} metalness={0.02} />
         </mesh>
-        <group position={[0, 0, -0.022]} rotation={[-0.45, -s * 0.15, 0]}>
+        <group position={[0, 0, -0.022]} rotation={[-0.28, s * 0.12, 0]}>
           <mesh position={[0, 0, -0.01]} rotation={[Math.PI / 2, 0, 0]}>
-            <capsuleGeometry args={[0.006, 0.013, 6, 10]} />
-            <meshStandardMaterial color="#211D1B" roughness={0.75} metalness={0.05} />
+            <capsuleGeometry args={[0.0066, 0.013, 6, 10]} />
+            <meshStandardMaterial color="#DAA785" roughness={0.6} metalness={0.02} />
           </mesh>
         </group>
       </group>
 
-      {/* Cuatro dedos articulados con primera y segunda falange curvadas de forma natural */}
-      <group ref={dedosRef} position={[0, 0.002, -0.168]} rotation={[-0.38, 0, 0]}>
+      {/* Cuatro dedos humanos articulados con curvatura relajada y uñas */}
+      <group ref={dedosRef} position={[0, 0.002, -0.168]} rotation={[-0.24, 0, 0]}>
         {dedos.map((d, idx) => (
           <group key={idx} position={[d.x, 0, d.zOff]} rotation={[0, d.sep, 0]}>
             <mesh position={[0, 0, -d.l1 * 0.5]} rotation={[Math.PI / 2, 0, 0]}>
               <capsuleGeometry args={[d.grosor, d.l1, 6, 10]} />
-              <meshStandardMaterial color="#1C1918" roughness={0.76} metalness={0.05} />
+              <meshStandardMaterial color="#D6A17E" roughness={0.62} metalness={0.02} />
             </mesh>
-            <group position={[0, 0, -d.l1]} rotation={[-0.55, 0, 0]}>
+            <group position={[0, 0, -d.l1]} rotation={[-0.34, 0, 0]}>
               <mesh position={[0, 0, -d.l2 * 0.5]} rotation={[Math.PI / 2, 0, 0]}>
                 <capsuleGeometry args={[d.grosor * 0.88, d.l2, 6, 10]} />
-                <meshStandardMaterial color="#201D1B" roughness={0.75} metalness={0.05} />
+                <meshStandardMaterial color="#DAA785" roughness={0.6} metalness={0.02} />
+              </mesh>
+              <mesh position={[0, d.grosor * 0.65, -d.l2 * 0.78]} rotation={[-Math.PI / 2, 0, 0]}>
+                <planeGeometry args={[d.grosor * 1.15, d.l2 * 0.42]} />
+                <meshStandardMaterial color="#F1D5C6" roughness={0.35} metalness={0.04} />
               </mesh>
             </group>
           </group>
