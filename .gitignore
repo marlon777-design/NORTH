@@ -1,0 +1,14 @@
+# Node / Vite (web_react)
+node_modules/
+web_react/node_modules/
+web_react/dist/
+web_react/*.tsbuildinfo
+
+# Flutter / Android (app_flutter)
+app_flutter/.dart_tool/
+app_flutter/build/
+app_flutter/.flutter-plugins
+app_flutter/.flutter-plugins-dependencies
+*.apk
+*.aab
+.DS_Store
