@@ -1070,7 +1070,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                     fill="#22C55E"
                   />
                 )}
-                {[0, 1, 2, 3, 4, 5].map((i) => (
+                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
                   <line
                     key={`rl-${i}`}
                     ref={(el) => {

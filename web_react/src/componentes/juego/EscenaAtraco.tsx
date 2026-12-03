@@ -292,11 +292,13 @@ interface BarreraLaser {
 
 const BARRERAS_LASER: BarreraLaser[] = [
   { zBase: -1.4, zAmp: 1.35, frec: 0.92, zAmp2: 0.55, frec2: 1.7, fase: 0.2, minX: -3.5, maxX: 3.5 },
-  { zBase: -10.2, zAmp: 1.45, frec: 1.1, zAmp2: 0.5, frec2: 1.95, fase: 1.4, minX: -3.5, maxX: 3.5 },
-  { zBase: -19.8, zAmp: 1.4, frec: 1.22, zAmp2: 0.52, frec2: 2.05, fase: 2.6, minX: -3.5, maxX: 3.5 },
-  { zBase: -29.6, zAmp: 1.35, frec: 1.32, zAmp2: 0.55, frec2: 2.2, fase: 3.8, minX: -3.5, maxX: 3.5 },
-  { zBase: -39.4, zAmp: 1.25, frec: 1.44, zAmp2: 0.5, frec2: 2.35, fase: 4.9, minX: -3.6, maxX: 3.6 },
-  { zBase: -49.2, zAmp: 1.2, frec: 1.52, zAmp2: 0.48, frec2: 2.45, fase: 5.8, minX: -3.6, maxX: 3.6 },
+  { zBase: -7.8, zAmp: 1.35, frec: 1.02, zAmp2: 0.5, frec2: 1.85, fase: 0.9, minX: -3.5, maxX: 3.5 },
+  { zBase: -14.5, zAmp: 1.45, frec: 1.12, zAmp2: 0.52, frec2: 1.98, fase: 1.7, minX: -3.5, maxX: 3.5 },
+  { zBase: -21.2, zAmp: 1.4, frec: 1.22, zAmp2: 0.54, frec2: 2.08, fase: 2.5, minX: -3.5, maxX: 3.5 },
+  { zBase: -28.0, zAmp: 1.35, frec: 1.32, zAmp2: 0.55, frec2: 2.2, fase: 3.4, minX: -3.5, maxX: 3.5 },
+  { zBase: -35.0, zAmp: 1.3, frec: 1.4, zAmp2: 0.52, frec2: 2.3, fase: 4.2, minX: -3.6, maxX: 3.6 },
+  { zBase: -42.2, zAmp: 1.25, frec: 1.48, zAmp2: 0.5, frec2: 2.38, fase: 5.0, minX: -3.6, maxX: 3.6 },
+  { zBase: -49.5, zAmp: 1.2, frec: 1.56, zAmp2: 0.48, frec2: 2.48, fase: 5.8, minX: -3.6, maxX: 3.6 },
 ]
 
 interface BarridoCamara {
@@ -394,6 +396,7 @@ const RUTAS_TRYHARD_EXTRA: RutaPatrullaPolicia[] = [
 ]
 
 const ROTOR_CENTRAL = { x: 0, z: -18.4, largo: 4.5, velocidad: 0.56 }
+const ROTOR_TRASERO = { x: 0, z: -41.5, largo: 4.5, velocidad: -0.68 }
 
 interface PoliciaEnVivo {
   x: number
@@ -1339,6 +1342,7 @@ function MundoAtraco({
   const camConoRefs = useRef<(THREE.Group | null)[]>([])
   const camCabezalRefs = useRef<(THREE.Group | null)[]>([])
   const rotorRef = useRef<THREE.Group | null>(null)
+  const rotorTraseroRef = useRef<THREE.Group | null>(null)
 
   const policiaGrupoRefs = useRef<(THREE.Group | null)[]>([])
   const policiaPiernaIzqRefs = useRef<(THREE.Group | null)[]>([])
@@ -1769,6 +1773,22 @@ function MundoAtraco({
         const dxo = sim.x - st.x
         const dzo = sim.z - st.z
         const distObs = Math.hypot(dxo, dzo)
+        // Radar de proximidad en piso: si pasas cerca sin saltar, avisa a los policías
+        if (sim.sabotajeTimer <= 0 && sim.transcurrido > 0.8 && distObs < 1.5 && sim.posY < 0.34) {
+          const ahoraMs = performance.now()
+          if (ahoraMs - sim.ultimaRadioMs > 1600) {
+            sim.ultimaRadioMs = ahoraMs
+            alRadioPolicia?.()
+            sim.emergenciaTimer = Math.max(sim.emergenciaTimer, 4.2)
+          }
+          for (const pol of sim.policias) {
+            if (pol.estado === 'noqueado') continue
+            pol.estado = 'alerta'
+            pol.objetivoX = sim.x
+            pol.objetivoZ = sim.z
+            pol.alertaTimer = 5.5
+          }
+        }
         if (distObs < 0.92) {
           if (sim.posY >= 0.34 && sim.velY <= 0.6) {
             sim.obstaculosDanados[oi] = true
@@ -1776,6 +1796,13 @@ function MundoAtraco({
             sim.enSuelo = false
             sim.sacudidaTimer = 0.24
             alGolpearPolicia()
+            for (const pol of sim.policias) {
+              if (pol.estado === 'noqueado') continue
+              pol.estado = 'alerta'
+              pol.objetivoX = st.x
+              pol.objetivoZ = st.z
+              pol.alertaTimer = 5.0
+            }
           } else if (sim.posY < 0.4) {
             const nx = distObs > 0.01 ? dxo / distObs : 0
             const nz = distObs > 0.01 ? dzo / distObs : 1
@@ -1783,7 +1810,7 @@ function MundoAtraco({
             sim.z = THREE.MathUtils.clamp(st.z + nz * 0.98, LIMITE_Z_FONDO, LIMITE_Z_CALLE)
             st.vx = -st.vx
             st.vz = -st.vz
-            sim.sospecha = Math.min(0.95, sim.sospecha + 0.12)
+            sim.sospecha = Math.min(0.95, sim.sospecha + 0.14)
             sim.sacudidaTimer = 0.16
           }
         }
@@ -2194,12 +2221,15 @@ function MundoAtraco({
           if (p.estado === 'persecucion' && prevEstado !== 'persecucion') {
             if (sim.emergenciaTimer <= 0.2) alEmergencia?.()
             sim.emergenciaTimer = 6.5
-            for (const pol of sim.policias) {
+            for (let pi = 0; pi < sim.policias.length; pi++) {
+              const pol = sim.policias[pi]
               if (pol.estado === 'noqueado' || pol.estado === 'persecucion') continue
               pol.estado = 'alerta'
-              pol.objetivoX = sim.x
+              // Flanqueo lateral en oficiales impares para rodear al jugador
+              const desvioX = pi % 2 === 1 ? 1.8 : -1.8
+              pol.objetivoX = THREE.MathUtils.clamp(sim.x + desvioX, -LIMITE_X_ARENA, LIMITE_X_ARENA)
               pol.objetivoZ = sim.z
-              pol.alertaTimer = 6.0
+              pol.alertaTimer = 6.5
             }
           }
           const cercania = 1 - dist / rangoVisionDif
@@ -2211,6 +2241,22 @@ function MundoAtraco({
           p.objetivoX = sim.x
           p.objetivoZ = sim.z
           p.alertaTimer = 4.2
+          const ahoraMs = performance.now()
+          if (ahoraMs - sim.ultimaRadioMs > 1400) {
+            sim.ultimaRadioMs = ahoraMs
+            alRadioPolicia?.()
+          }
+        } else if (
+          sensoresActivos &&
+          p.estado === 'patrulla' &&
+          botinSetRef.current.has('caja-dinero') &&
+          Math.hypot(p.x - POSICION_DINERO.x, p.z - POSICION_DINERO.z) < 5.2
+        ) {
+          // Si descubre la bóveda vacía, da la voz de alarma por radio
+          p.estado = 'alerta'
+          p.objetivoX = sim.x
+          p.objetivoZ = sim.z
+          p.alertaTimer = 5.5
           const ahoraMs = performance.now()
           if (ahoraMs - sim.ultimaRadioMs > 1400) {
             sim.ultimaRadioMs = ahoraMs
@@ -2432,12 +2478,22 @@ function MundoAtraco({
 
     const angRotor = sim.transcurrido * ROTOR_CENTRAL.velocidad * factorIntensidad
     if (rotorRef.current) rotorRef.current.rotation.y = -angRotor
+    const angRotorTrasero = sim.transcurrido * ROTOR_TRASERO.velocidad * factorIntensidad
+    if (rotorTraseroRef.current) rotorTraseroRef.current.rotation.y = -angRotorTrasero
     if (sensoresActivos) {
       for (const offset of [0, Math.PI]) {
         const a = angRotor + offset
         const ex = ROTOR_CENTRAL.x + Math.cos(a) * ROTOR_CENTRAL.largo
         const ez = ROTOR_CENTRAL.z + Math.sin(a) * ROTOR_CENTRAL.largo
         if (segmentoIntersectaCirculo(ROTOR_CENTRAL.x, ROTOR_CENTRAL.z, ex, ez, sim.x, sim.z, 0.34)) {
+          sim.terminado = true
+          alTerminarRonda('escaner')
+          return
+        }
+        const a2 = angRotorTrasero + offset
+        const ex2 = ROTOR_TRASERO.x + Math.cos(a2) * ROTOR_TRASERO.largo
+        const ez2 = ROTOR_TRASERO.z + Math.sin(a2) * ROTOR_TRASERO.largo
+        if (segmentoIntersectaCirculo(ROTOR_TRASERO.x, ROTOR_TRASERO.z, ex2, ez2, sim.x, sim.z, 0.34)) {
           sim.terminado = true
           alTerminarRonda('escaner')
           return
@@ -3331,37 +3387,42 @@ function MundoAtraco({
         )
       })}
 
-      {/* Rotor central de doble hoja láser */}
-      <group position={[ROTOR_CENTRAL.x, 0, ROTOR_CENTRAL.z]}>
-        <mesh position={[0, 4.95, 0]}>
-          <cylinderGeometry args={[0.4, 0.26, 0.5, 24]} />
-          <meshStandardMaterial color="#1E2028" metalness={0.85} roughness={0.22} />
-        </mesh>
-        <group ref={rotorRef}>
-          {[0, Math.PI].map((ang, idx) => (
-            <group key={idx} rotation={[0, ang, 0]}>
-              <mesh position={[ROTOR_CENTRAL.largo * 0.5, 0.88, 0]} rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[0.016, 0.016, ROTOR_CENTRAL.largo, 8]} />
-                <meshBasicMaterial
-                  color={sabotajeActivo ? '#38BDF8' : '#F87171'}
-                  transparent
-                  opacity={sabotajeActivo ? 0.14 : 0.92}
-                />
-              </mesh>
-              <mesh position={[ROTOR_CENTRAL.largo * 0.5, 0.78, 0]}>
-                <planeGeometry args={[ROTOR_CENTRAL.largo, 1.48]} />
-                <meshBasicMaterial
-                  color={sabotajeActivo ? '#38BDF8' : '#EF4444'}
-                  transparent
-                  opacity={sabotajeActivo ? 0.035 : 0.11}
-                  side={THREE.DoubleSide}
-                  depthWrite={false}
-                />
-              </mesh>
-            </group>
-          ))}
+      {/* Rotores central y trasero de doble hoja láser */}
+      {[
+        { cfg: ROTOR_CENTRAL, refObj: rotorRef },
+        { cfg: ROTOR_TRASERO, refObj: rotorTraseroRef },
+      ].map((rot, rIdx) => (
+        <group key={`rotor-${rIdx}`} position={[rot.cfg.x, 0, rot.cfg.z]}>
+          <mesh position={[0, 4.95, 0]}>
+            <cylinderGeometry args={[0.4, 0.26, 0.5, 24]} />
+            <meshStandardMaterial color="#1E2028" metalness={0.85} roughness={0.22} />
+          </mesh>
+          <group ref={rot.refObj}>
+            {[0, Math.PI].map((ang, idx) => (
+              <group key={idx} rotation={[0, ang, 0]}>
+                <mesh position={[rot.cfg.largo * 0.5, 0.88, 0]} rotation={[0, 0, Math.PI / 2]}>
+                  <cylinderGeometry args={[0.016, 0.016, rot.cfg.largo, 8]} />
+                  <meshBasicMaterial
+                    color={sabotajeActivo ? '#38BDF8' : '#F87171'}
+                    transparent
+                    opacity={sabotajeActivo ? 0.14 : 0.92}
+                  />
+                </mesh>
+                <mesh position={[rot.cfg.largo * 0.5, 0.78, 0]}>
+                  <planeGeometry args={[rot.cfg.largo, 1.48]} />
+                  <meshBasicMaterial
+                    color={sabotajeActivo ? '#38BDF8' : '#EF4444'}
+                    transparent
+                    opacity={sabotajeActivo ? 0.035 : 0.11}
+                    side={THREE.DoubleSide}
+                    depthWrite={false}
+                  />
+                </mesh>
+              </group>
+            ))}
+          </group>
         </group>
-      </group>
+      ))}
 
       {/* Manos articuladas en primera persona con puño de camisa y reloj inteligente */}
       <group ref={manosRef}>
