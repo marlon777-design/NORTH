@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:webview_flutter/webview_flutter.dart';
+import '../componentes/visor_url_adaptativo.dart';
 import '../servicios/puente_nativo_kotlin.dart';
 
-/// Contenedor WebGL 3D adaptado a teléfono para las experiencias `#inicio` (Galería 3D)
+/// Contenedor WebGL 3D adaptado a teléfono y web para las experiencias `#inicio` (Galería 3D)
 /// y `#juego` (Atraco Nocturno en primera persona), conectado a háptica Kotlin.
 class PantallaWebglMovil extends StatefulWidget {
   final String urlDestino;
@@ -19,7 +19,6 @@ class PantallaWebglMovil extends StatefulWidget {
 }
 
 class _PantallaWebglMovilState extends State<PantallaWebglMovil> {
-  late final WebViewController _ctrl;
   bool _cargando = true;
 
   @override
@@ -28,24 +27,6 @@ class _PantallaWebglMovilState extends State<PantallaWebglMovil> {
     if (widget.esModoJuego) {
       PuenteNativoKotlin.mantenerPantallaEncendida(true);
     }
-
-    _ctrl = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF08080A))
-      ..addJavaScriptChannel(
-        'NorthNativo',
-        onMessageReceived: (msg) {
-          PuenteNativoKotlin.vibrar(msg.message);
-        },
-      )
-      ..setNavigationDelegate(
-        NavigationDelegate(
-          onPageFinished: (_) {
-            if (mounted) setState(() => _cargando = false);
-          },
-        ),
-      )
-      ..loadRequest(Uri.parse(widget.urlDestino));
   }
 
   @override
@@ -56,7 +37,6 @@ class _PantallaWebglMovilState extends State<PantallaWebglMovil> {
     }
     if (oldWidget.urlDestino != widget.urlDestino) {
       setState(() => _cargando = true);
-      _ctrl.loadRequest(Uri.parse(widget.urlDestino));
     }
   }
 
@@ -72,7 +52,14 @@ class _PantallaWebglMovilState extends State<PantallaWebglMovil> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        WebViewWidget(controller: _ctrl),
+        VisorUrlAdaptativo(
+          url: widget.urlDestino,
+          colorFondo: const Color(0xFF08080A),
+          alRecibirMensajeJs: (msg) => PuenteNativoKotlin.vibrar(msg),
+          alTerminarCarga: () {
+            if (mounted) setState(() => _cargando = false);
+          },
+        ),
         if (_cargando)
           const ColoredBox(
             color: Color(0xFF08080A),
