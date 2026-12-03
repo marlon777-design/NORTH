@@ -89,10 +89,11 @@ class _PantallaCatalogoMovilState extends State<PantallaCatalogoMovil> {
                   const Text(
                     'Catálogo Editorial',
                     style: TextStyle(
-                      fontSize: 30,
+                      fontFamily: 'serif',
+                      fontSize: 32,
                       fontWeight: FontWeight.w600,
                       color: Colors.white,
-                      letterSpacing: 0.4,
+                      letterSpacing: 0.5,
                     ),
                   ),
                   const SizedBox(height: 14),

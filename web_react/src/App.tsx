@@ -72,6 +72,7 @@ export default function App() {
   const timerSobresaltoRef = useRef<number | null>(null)
   const timerSeguridadInicioRef = useRef<number | null>(null)
   const necesitaFondoInicialRef = useRef(resolverModoVistaInicial() === 'inicio')
+  const toqueEntradaYRef = useRef<number | null>(null)
 
   useEffect(() => {
     try {
@@ -111,6 +112,37 @@ export default function App() {
       if (timerSeguridadInicioRef.current) window.clearTimeout(timerSeguridadInicioRef.current)
     }
   }, [])
+
+  // Gesto fácil táctil en la entrada: arrastrar el dedo hacia arriba (o abajo) abre las puertas al instante
+  useEffect(() => {
+    if (modoVista !== 'inicio' || pasoPuertaEntrada) return
+    const entrarAlEstudio = () => {
+      const maxScroll = Math.max(document.documentElement.scrollHeight - window.innerHeight, 1)
+      window.scrollTo({ top: maxScroll * 0.75, behavior: 'smooth' })
+    }
+    const alIniciarToque = (e: TouchEvent) => {
+      if (e.touches.length > 0) toqueEntradaYRef.current = e.touches[0].clientY
+    }
+    const alMoverToque = (e: TouchEvent) => {
+      if (toqueEntradaYRef.current === null || e.touches.length === 0) return
+      const deltaY = toqueEntradaYRef.current - e.touches[0].clientY
+      if (Math.abs(deltaY) > 34) {
+        toqueEntradaYRef.current = null
+        entrarAlEstudio()
+      }
+    }
+    const alTerminarToque = () => {
+      toqueEntradaYRef.current = null
+    }
+    window.addEventListener('touchstart', alIniciarToque, { passive: true })
+    window.addEventListener('touchmove', alMoverToque, { passive: true })
+    window.addEventListener('touchend', alTerminarToque, { passive: true })
+    return () => {
+      window.removeEventListener('touchstart', alIniciarToque)
+      window.removeEventListener('touchmove', alMoverToque)
+      window.removeEventListener('touchend', alTerminarToque)
+    }
+  }, [modoVista, pasoPuertaEntrada])
 
   // Sincronización de vista con hash URL y sessionStorage para mantener sección al recargar
   useEffect(() => {
@@ -502,12 +534,32 @@ export default function App() {
               veloInicio === 'esperar' ? 'opacity-0 invisible' : 'opacity-100'
             }`}
           >
-            <div ref={textoIntroRef} className="flex flex-col items-center text-center px-5 select-none">
+            <div
+              ref={textoIntroRef}
+              onPointerDown={(e) => {
+                toqueEntradaYRef.current = e.clientY
+              }}
+              onPointerMove={(e) => {
+                if (toqueEntradaYRef.current === null) return
+                if (Math.abs(toqueEntradaYRef.current - e.clientY) > 32) {
+                  toqueEntradaYRef.current = null
+                  const maxScroll = Math.max(
+                    document.documentElement.scrollHeight - window.innerHeight,
+                    1,
+                  )
+                  window.scrollTo({ top: maxScroll * 0.75, behavior: 'smooth' })
+                }
+              }}
+              onPointerUp={() => {
+                toqueEntradaYRef.current = null
+              }}
+              className="pointer-events-auto flex flex-col items-center text-center px-5 select-none touch-none"
+            >
               <p className="text-[10px] font-mono tracking-[0.32em] uppercase text-zinc-400">
                 ESTUDIO TEXTIL · ARCHIVO 01
               </p>
               <p className="mt-2 font-display text-2xl sm:text-3xl text-white/90 tracking-wide">
-                Desliza para abrir las puertas
+                Desliza el dedo para entrar
               </p>
               <button
                 onClick={() => {
@@ -517,9 +569,10 @@ export default function App() {
                   )
                   window.scrollTo({ top: maxScroll * 0.75, behavior: 'smooth' })
                 }}
-                className="pointer-events-auto mt-5 glass-dark rounded-full px-5 py-2 text-[10px] tracking-[0.2em] uppercase text-white/90 hover:border-white/40 transition-all cursor-pointer"
+                className="pointer-events-auto mt-5 glass-dark rounded-full px-6 py-2.5 text-[10px] tracking-[0.2em] uppercase text-white/95 hover:border-white/40 transition-all cursor-pointer flex items-center gap-2"
               >
-                Entrar al estudio ↑
+                <span className="inline-block w-2 h-2 rounded-full bg-[#D8C7B4] animate-pulse" />
+                <span>Arrastra o toca para entrar ↑</span>
               </button>
             </div>
           </div>

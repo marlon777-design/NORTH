@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'datos/catalogo_north.dart';
@@ -191,33 +192,37 @@ class _PantallaPrincipalNorthState extends State<PantallaPrincipalNorth> {
       backgroundColor: const Color(0xFF08080A),
       body: Column(
         children: [
-          // Cabecera móvil adaptada a SafeArea superior
-          SafeArea(
-            bottom: false,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-              decoration: const BoxDecoration(
-                color: Color(0xE608080A),
-                border: Border(bottom: BorderSide(color: Color(0x18FFFFFF))),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  GestureDetector(
-                    onTap: () {
-                      PuenteNativoKotlin.vibrar('seleccion');
-                      setState(() => _seccion = SeccionNorth.inicio);
-                    },
-                    child: const Text(
-                      'NORTH',
-                      style: TextStyle(
-                        fontSize: 20,
-                        letterSpacing: 4.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
+          // Cabecera glassmorphism adaptada a SafeArea superior
+          ClipRect(
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: SafeArea(
+                bottom: false,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                  decoration: const BoxDecoration(
+                    color: Color(0x99121216),
+                    border: Border(bottom: BorderSide(color: Color(0x28FFFFFF))),
                   ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      GestureDetector(
+                        onTap: () {
+                          PuenteNativoKotlin.vibrar('seleccion');
+                          setState(() => _seccion = SeccionNorth.inicio);
+                        },
+                        child: const Text(
+                          'NORTH',
+                          style: TextStyle(
+                            fontFamily: 'serif',
+                            fontSize: 22,
+                            letterSpacing: 4.8,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
                   GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTap: _abrirCarrito,
@@ -256,6 +261,8 @@ class _PantallaPrincipalNorthState extends State<PantallaPrincipalNorth> {
                 ],
               ),
             ),
+            ),
+          ),
           ),
 
           // Contenido principal según pestaña activa (desactiva puntero del iframe cuando hay modal abierto)
