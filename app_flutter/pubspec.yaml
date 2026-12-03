@@ -63,7 +63,7 @@ flutter:
 
   assets:
     - assets/web/
-    - assets/web/assets/
+    - assets/web/_next/static/chunks/
     - assets/web/models/
     - assets/web/thumbs/
 

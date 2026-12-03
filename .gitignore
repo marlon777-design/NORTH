@@ -2,6 +2,8 @@
 node_modules/
 web_react/node_modules/
 web_react/dist/
+web_react/.next/
+web_react/out/
 web_react/*.tsbuildinfo
 
 # Flutter / Android (app_flutter)
