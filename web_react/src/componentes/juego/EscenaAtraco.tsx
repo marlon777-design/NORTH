@@ -61,10 +61,10 @@ export const CONFIG_DIFICULTADES: Record<
   },
   tryhard: {
     etiqueta: 'Tryhard',
-    tiempoSeg: 55,
-    factorPatrulla: 1.68,
-    multiplicadorBotin: 2.2,
-    descripcion: '55s · Muy difícil · Mayor descuento (15%–20%)',
+    tiempoSeg: 50,
+    factorPatrulla: 1.92,
+    multiplicadorBotin: 2.5,
+    descripcion: '50s · 5 guardias (refuerzos atrás) · Botín ×2.5',
   },
 }
 
@@ -362,6 +362,34 @@ const RUTAS_POLICIA: RutaPatrullaPolicia[] = [
     velocidadPatrulla: 2.75,
     rangoVision: 6.4,
     cosMedioAngulo: 0.8,
+  },
+]
+
+/** Dos guardias de élite extra en la zona trasera exclusivos del modo Tryhard. */
+const RUTAS_TRYHARD_EXTRA: RutaPatrullaPolicia[] = [
+  {
+    puntos: [
+      [-4.8, -34.5],
+      [0.8, -42.5],
+      [-4.6, -51.5],
+      [1.2, -48.0],
+      [-5.0, -41.0],
+    ],
+    velocidadPatrulla: 2.85,
+    rangoVision: 6.8,
+    cosMedioAngulo: 0.78,
+  },
+  {
+    puntos: [
+      [5.0, -36.0],
+      [-1.2, -45.5],
+      [4.8, -53.2],
+      [-3.8, -52.8],
+      [4.8, -44.0],
+    ],
+    velocidadPatrulla: 2.95,
+    rangoVision: 7.0,
+    cosMedioAngulo: 0.78,
   },
 ]
 
@@ -1324,8 +1352,13 @@ function MundoAtraco({
   const obstaculoRefs = useRef<(THREE.Group | null)[]>([])
   const dificultadCfg = CONFIG_DIFICULTADES[dificultad] ?? CONFIG_DIFICULTADES.normal
 
-  const crearEstadoInicialPolicias = (): PoliciaEnVivo[] =>
-    RUTAS_POLICIA.map((r) => {
+  const rutasActivas = useMemo(
+    () => (dificultad === 'tryhard' ? [...RUTAS_POLICIA, ...RUTAS_TRYHARD_EXTRA] : RUTAS_POLICIA),
+    [dificultad],
+  )
+
+  const crearEstadoInicialPolicias = (rutas: RutaPatrullaPolicia[]): PoliciaEnVivo[] =>
+    rutas.map((r) => {
       const idxInicio = Math.floor(Math.random() * r.puntos.length)
       const sentido: 1 | -1 = Math.random() < 0.5 ? 1 : -1
       const idxSig = (idxInicio + sentido + r.puntos.length) % r.puntos.length
@@ -1395,7 +1428,7 @@ function MundoAtraco({
     fasePaso: 0,
     ultimoPasoIdx: 0,
     puertaAbiertaSonada: false,
-    policias: crearEstadoInicialPolicias(),
+    policias: crearEstadoInicialPolicias(rutasActivas),
     terminado: false,
   })
 
@@ -1448,7 +1481,7 @@ function MundoAtraco({
       fasePaso: 0,
       ultimoPasoIdx: 0,
       puertaAbiertaSonada: false,
-      policias: crearEstadoInicialPolicias(),
+      policias: crearEstadoInicialPolicias(rutasActivas),
       terminado: false,
     }
     camera.rotation.order = 'YXZ'
@@ -1457,7 +1490,7 @@ function MundoAtraco({
     if (anilloProgresoRef.current) {
       anilloProgresoRef.current.style.strokeDashoffset = '113.1'
     }
-  }, [idRonda, camera, anilloProgresoRef, entradaRef, dificultadCfg.tiempoSeg])
+  }, [idRonda, camera, anilloProgresoRef, entradaRef, dificultadCfg.tiempoSeg, rutasActivas])
 
   useEffect(() => {
     scene.background = new THREE.Color('#07080B')
@@ -2101,7 +2134,8 @@ function MundoAtraco({
 
     for (let i = 0; i < sim.policias.length; i++) {
       const p = sim.policias[i]
-      const ruta = RUTAS_POLICIA[i]
+      const ruta = rutasActivas[i]
+      if (!ruta) continue
 
       if (p.estado === 'noqueado') {
         p.noqueoRestante = Math.max(0, p.noqueoRestante - dt)
@@ -2119,7 +2153,7 @@ function MundoAtraco({
         const dirZ = Math.cos(p.yaw)
         const dot = dist > 0.01 ? (dx * dirX + dz * dirZ) / dist : 1
 
-        const rangoVisionDif = ruta.rangoVision * (dificultad === 'tryhard' ? 1.25 : 1.0)
+        const rangoVisionDif = ruta.rangoVision * (dificultad === 'tryhard' ? 1.32 : 1.0)
         const loVe =
           sensoresActivos &&
           !ocultoPorHumoOProbador &&
@@ -2170,7 +2204,7 @@ function MundoAtraco({
           }
           const cercania = 1 - dist / rangoVisionDif
           const factorAgachado = sim.agachado ? 0.72 : 1.0
-          const multTryhard = dificultad === 'tryhard' ? 1.3 : 1.0
+          const multTryhard = dificultad === 'tryhard' ? 1.48 : 1.0
           maxSubidaSospecha = Math.max(maxSubidaSospecha, (0.95 + cercania * 0.95) * factorAgachado * multTryhard)
         } else if (oyeRuido && p.estado === 'patrulla') {
           p.estado = 'alerta'
@@ -3193,12 +3227,12 @@ function MundoAtraco({
         </group>
       ))}
 
-      {/* 3 policías con IA reactiva y ataque por la espalda */}
-      {RUTAS_POLICIA.map((_, i) => (
+      {/* Policías con IA reactiva (3 en Normal, 5 con refuerzos traseros en Tryhard) */}
+      {rutasActivas.map((_, i) => (
         <OficialPoliciaActor
           key={`policia-${i}`}
           sabotajeActivo={sabotajeActivo}
-          esJefe={i === 2}
+          esJefe={i >= 2}
           texturaPolicia={texturaPolicia}
           grupoRef={(el) => {
             policiaGrupoRefs.current[i] = el

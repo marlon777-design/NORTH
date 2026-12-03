@@ -1109,7 +1109,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                     strokeWidth="0.9"
                   />
                 ))}
-                {[0, 1, 2].map((i) => (
+                {(dificultad === 'tryhard' ? [0, 1, 2, 3, 4] : [0, 1, 2]).map((i) => (
                   <g
                     key={`rp-${i}`}
                     ref={(el) => {
