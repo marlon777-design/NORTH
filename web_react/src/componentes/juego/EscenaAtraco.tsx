@@ -133,9 +133,10 @@ export interface EstadoEntradaAtraco {
 
 /** Elemento interactuable cercano al jugador para mostrar en el indicador central. */
 export type InteraccionCercana =
-  | { tipo: 'prenda'; prenda: PrendaCatalogo }
+  | { tipo: 'prenda'; prenda: PrendaCatalogo; esVip?: boolean }
   | { tipo: 'sabotaje'; enfriamiento: number; activo: boolean }
   | { tipo: 'policia'; indice: number }
+  | { tipo: 'probador'; escondido: boolean }
   | { tipo: 'salida'; etiqueta: string }
   | null
 
@@ -162,6 +163,8 @@ interface PropiedadesEscenaAtraco {
   alRadioPolicia?: () => void
   alEmergencia?: () => void
   alActualizarPeligro?: (policiaCerca: boolean) => void
+  alClickCerradura?: () => void
+  alCambiarEscondido?: (escondido: boolean) => void
   alActualizarSabotaje: (restante: number, enfriamiento: number) => void
   alActualizarTiempo: (segundosRestantes: number) => void
   alActualizarSigilo: (sospecha: number, agachado: boolean, exterior: boolean, contactoPct?: number) => void
@@ -237,6 +240,11 @@ export const CUBIERTAS_SIGILO: BloqueCobertura[] = [
 ]
 
 export const POSICION_SABOTAJE = { x: -8.9, z: -18.2 }
+/** Vestidores oscuros para ocultarse de las patrullas. */
+export const PROBADORES_SIGILO = [
+  { id: 'probador-izq', x: -8.9, z: -8.0, rotY: Math.PI / 2 },
+  { id: 'probador-der', x: 8.9, z: -26.0, rotY: -Math.PI / 2 },
+]
 export const APARICION_EXTERIOR = { x: 0, z: 17.6 }
 export const FACHADA_Z = 11.0
 export const SEMIANCHO_PUERTA = 1.85
@@ -596,10 +604,12 @@ function ExhibidorPrendaBotin({
   puesto,
   recolectada,
   esObjetivo,
+  esMovil = false,
 }: {
   puesto: PuestoBotin
   recolectada: boolean
   esObjetivo: boolean
+  esMovil?: boolean
 }) {
   const gltf = useGLTF(puesto.prenda.modelo, false, false, (l) => l.setMeshoptDecoder(MeshoptDecoder))
   const modeloRef = useRef<THREE.Group>(null)
@@ -701,7 +711,9 @@ function ExhibidorPrendaBotin({
       )}
       {puesto.esVip && !recolectada && (
         <>
-          <pointLight position={[0, 2.75, 0]} color="#FDE68A" intensity={2.2} distance={5.6} decay={2} />
+          {!esMovil && (
+            <pointLight position={[0, 2.75, 0]} color="#FDE68A" intensity={2.2} distance={5.6} decay={2} />
+          )}
           <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.32, 0]}>
             <torusGeometry args={[0.56, 0.024, 12, 28]} />
             <meshStandardMaterial
@@ -1249,11 +1261,14 @@ function MundoAtraco({
   alRadioPolicia,
   alEmergencia,
   alActualizarPeligro,
+  alClickCerradura,
+  alCambiarEscondido,
   alActualizarSabotaje,
   alActualizarTiempo,
   alActualizarSigilo,
   alTerminarRonda,
-}: PropiedadesEscenaAtraco) {
+  esMovil = false,
+}: PropiedadesEscenaAtraco & { esMovil?: boolean }) {
   const { camera, scene } = useThree()
   const niebla = useMemo(() => new THREE.FogExp2('#050608', 0.022), [])
 
@@ -1267,6 +1282,7 @@ function MundoAtraco({
   const puertaDerRef = useRef<THREE.Group | null>(null)
   const rejaEntradaRef = useRef<THREE.Group | null>(null)
   const luzEmergenciaRef = useRef<THREE.PointLight | null>(null)
+  const luzPatrullaExtRef = useRef<THREE.PointLight | null>(null)
   const aroTechoMatRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([])
 
   const laserRefs = useRef<(THREE.Group | null)[]>([])
@@ -1321,6 +1337,11 @@ function MundoAtraco({
     aperturaPuerta: 0,
     rejaBajando: 0,
     emergenciaTimer: 0,
+    sacudidaTimer: 0,
+    inclinacionCam: 0,
+    escondido: false,
+    clicVipDado: false,
+    ultimoInteractuarProbador: false,
     ultimaRadioMs: 0,
     ultimoPeligroReportado: false,
     sospecha: 0,
@@ -1367,6 +1388,11 @@ function MundoAtraco({
       aperturaPuerta: 0,
       rejaBajando: 0,
       emergenciaTimer: 0,
+      sacudidaTimer: 0,
+      inclinacionCam: 0,
+      escondido: false,
+      clicVipDado: false,
+      ultimoInteractuarProbador: false,
       ultimaRadioMs: 0,
       ultimoPeligroReportado: false,
       sospecha: 0,
@@ -1569,8 +1595,8 @@ function MundoAtraco({
     const rgtX = Math.cos(sim.yaw)
     const rgtZ = -Math.sin(sim.yaw)
 
-    let mx = fwdX * fEntrada + rgtX * sEntrada
-    let mz = fwdZ * fEntrada + rgtZ * sEntrada
+    let mx = sim.escondido ? 0 : fwdX * fEntrada + rgtX * sEntrada
+    let mz = sim.escondido ? 0 : fwdZ * fEntrada + rgtZ * sEntrada
     const mag = Math.hypot(mx, mz)
     if (mag > 1) {
       mx /= mag
@@ -1675,13 +1701,27 @@ function MundoAtraco({
     if (sim.golpeAnimTimer > 0) {
       sim.golpeAnimTimer = Math.max(0, sim.golpeAnimTimer - dt)
     }
+    if (sim.sacudidaTimer > 0) {
+      sim.sacudidaTimer = Math.max(0, sim.sacudidaTimer - dt)
+    }
+
+    const objetivoRoll = -sEntrada * (ent.correr ? 0.036 : 0.02) - dirGiro * 0.022
+    sim.inclinacionCam = THREE.MathUtils.damp(sim.inclinacionCam, objetivoRoll, 9, dt)
+    const sacudida =
+      sim.sacudidaTimer > 0
+        ? Math.sin(sim.transcurrido * 58) * 0.024 * (sim.sacudidaTimer / 0.28)
+        : 0
 
     const ampBob = sim.agachado ? 0.018 : 0.032
     const bobY = mag > 0.08 ? Math.sin(sim.fasePaso * 2) * ampBob : Math.sin(sim.transcurrido * 2.0) * 0.006
     const bobX = mag > 0.08 ? Math.cos(sim.fasePaso) * 0.018 : 0
     const impactoSeno = sim.golpeAnimTimer > 0 ? Math.sin((sim.golpeAnimTimer / 0.28) * Math.PI) : 0
-    camera.position.set(sim.x + rgtX * bobX, sim.camY + bobY, sim.z + rgtZ * bobX)
-    camera.rotation.set(sim.pitch - impactoSeno * 0.04, sim.yaw, impactoSeno * 0.035)
+    camera.position.set(sim.x + rgtX * bobX, sim.camY + bobY + sacudida * 0.5, sim.z + rgtZ * bobX)
+    camera.rotation.set(
+      sim.pitch - impactoSeno * 0.04 + sacudida,
+      sim.yaw + sacudida * 0.4,
+      sim.inclinacionCam + impactoSeno * 0.035,
+    )
 
     // 4. Detección de interacción cercana (Prenda, Sabotaje o Golpe por la Espalda / Mira directa)
     let policiaEspaldaIdx: number | null = null
@@ -1755,6 +1795,7 @@ function MundoAtraco({
         objetivo.noqueoRestante = DURACION_NOQUEO_SEG
         objetivo.alertaTimer = 0
         sim.sospecha = sim.sospecha * 0.25
+        sim.sacudidaTimer = 0.28
         alGolpearPolicia()
         // Policías cercanos oyen un ruido leve si estaban a menos de 7.5m
         for (let j = 0; j < sim.policias.length; j++) {
@@ -1784,10 +1825,18 @@ function MundoAtraco({
       sim.sabotajeEnfriamiento <= 0 &&
       sim.sabotajeTimer <= 0
 
+    const cercaProbador =
+      policiaEspaldaIdx === null &&
+      !mejorPrenda &&
+      !cercaSabotaje &&
+      (sim.escondido ||
+        PROBADORES_SIGILO.some((pr) => Math.hypot(pr.x - sim.x, pr.z - sim.z) < 2.25))
+
     const cercaSalida =
       policiaEspaldaIdx === null &&
       !mejorPrenda &&
       !cercaSabotaje &&
+      !cercaProbador &&
       (botinSetRef.current.size > 0 || sim.tiempoRestante <= 20) &&
       sim.z <= -37.4 &&
       Math.abs(sim.x) <= 2.4
@@ -1799,22 +1848,28 @@ function MundoAtraco({
           ? mejorPrenda.id
           : cercaSabotaje
             ? 'sabotaje'
-            : cercaSalida
-              ? 'salida'
-              : null
+            : cercaProbador
+              ? sim.escondido
+                ? 'probador-salir'
+                : 'probador-entrar'
+              : cercaSalida
+                ? 'salida'
+                : null
 
     if (sigClave !== sim.ultimaClaveCercana) {
       sim.ultimaClaveCercana = sigClave
       if (policiaEspaldaIdx !== null) {
         alCambiarCercano({ tipo: 'policia', indice: policiaEspaldaIdx })
       } else if (mejorPrenda) {
-        alCambiarCercano({ tipo: 'prenda', prenda: mejorPrenda.prenda })
+        alCambiarCercano({ tipo: 'prenda', prenda: mejorPrenda.prenda, esVip: mejorPrenda.esVip })
       } else if (cercaSabotaje) {
         alCambiarCercano({
           tipo: 'sabotaje',
           enfriamiento: enfTecho,
           activo: sim.sabotajeTimer > 0,
         })
+      } else if (cercaProbador) {
+        alCambiarCercano({ tipo: 'probador', escondido: sim.escondido })
       } else if (cercaSalida) {
         alCambiarCercano({ tipo: 'salida', etiqueta: 'Puerta SALIDA · Escape' })
       } else {
@@ -1822,10 +1877,22 @@ function MundoAtraco({
       }
     }
 
+    if (cercaProbador && ent.interactuar && !sim.ultimoInteractuarProbador) {
+      sim.ultimoInteractuarProbador = true
+      sim.escondido = !sim.escondido
+      sim.sospecha = Math.max(0, sim.sospecha - 0.35)
+      alCambiarEscondido?.(sim.escondido)
+      alCambiarCercano({ tipo: 'probador', escondido: sim.escondido })
+      sim.ultimaClaveCercana = sim.escondido ? 'probador-salir' : 'probador-entrar'
+    } else if (!ent.interactuar) {
+      sim.ultimoInteractuarProbador = false
+    }
+
     if ((mejorPrenda || cercaSabotaje || cercaSalida) && policiaEspaldaIdx === null && ent.interactuar) {
       if (sim.claveAccion !== sigClave) {
         sim.claveAccion = sigClave
         sim.tiempoAccion = 0
+        sim.clicVipDado = false
       }
       const requerido = cercaSalida
         ? 0.65
@@ -1836,10 +1903,15 @@ function MundoAtraco({
             : TIEMPO_ROBO_SEG
       sim.tiempoAccion = Math.min(requerido, sim.tiempoAccion + dt)
       const pct = sim.tiempoAccion / requerido
+      if (mejorPrenda?.esVip && !sim.clicVipDado && pct >= 0.45) {
+        sim.clicVipDado = true
+        alClickCerradura?.()
+      }
       if (anilloProgresoRef.current) {
         anilloProgresoRef.current.style.strokeDashoffset = (113.1 * (1 - pct)).toFixed(2)
       }
       if (sim.tiempoAccion >= requerido) {
+        if (mejorPrenda?.esVip) alClickCerradura?.()
         sim.claveAccion = null
         sim.tiempoAccion = 0
         sim.ultimaClaveCercana = null
@@ -1860,7 +1932,10 @@ function MundoAtraco({
           // Robar un pedestal VIP sin sabotear alerta a policías cercanos y activa luces rojas de emergencia
           if (sim.sabotajeTimer <= 0) {
             if (mejorPrenda.esVip || mejorPrenda.estilo === 'pedestal') {
-              if (sim.emergenciaTimer <= 0.2) alEmergencia?.()
+              if (sim.emergenciaTimer <= 0.2) {
+                sim.sacudidaTimer = 0.26
+                alEmergencia?.()
+              }
               sim.emergenciaTimer = 6.5
             }
           }
@@ -1917,9 +1992,12 @@ function MundoAtraco({
     const ruidoCorriendo = !sim.agachado && ent.correr && mag > 0.45
     const ruidoRapidoCerca = !sim.agachado && mag > 0.55
     const factorIntensidad =
-      (1 + Math.min(0.28, botinSetRef.current.size * 0.07 + (sim.z < -12 ? 0.14 : 0))) *
+      (1 +
+        Math.min(0.28, botinSetRef.current.size * 0.07 + (sim.z < -12 ? 0.14 : 0)) +
+        (sim.emergenciaTimer > 0 ? 0.16 : 0)) *
       dificultadCfg.factorPatrulla
-    const dentroHumo = sim.humoTimer > 0 && Math.hypot(sim.x - sim.humoX, sim.z - sim.humoZ) < 3.6
+    const ocultoPorHumoOProbador =
+      sim.escondido || (sim.humoTimer > 0 && Math.hypot(sim.x - sim.humoX, sim.z - sim.humoZ) < 3.6)
     const semillaRonda = idRonda * 1.37
 
     const estadosRadarPolicia: { x: number; z: number; yaw: number; estado: EstadoPolicia }[] = []
@@ -1948,7 +2026,7 @@ function MundoAtraco({
 
         const loVe =
           sensoresActivos &&
-          !dentroHumo &&
+          !ocultoPorHumoOProbador &&
           dist < ruta.rangoVision &&
           dot > ruta.cosMedioAngulo &&
           !hayCoberturaEntre(p.x, p.z, sim.x, sim.z, sim.agachado)
@@ -1956,9 +2034,10 @@ function MundoAtraco({
         // Detección auditiva realista: correr fuerte cerca o caminar sin agacharse pegado a su espalda
         const oyeRuido =
           sensoresActivos &&
+          !sim.escondido &&
           ((ruidoCorriendo && dist < 5.8) || (ruidoRapidoCerca && dist < 2.15))
 
-        if (sensoresActivos && !dentroHumo && dist < 0.82) {
+        if (sensoresActivos && !ocultoPorHumoOProbador && dist < 0.82) {
           // Gracia breve (~1.65s) al rozar o pegarse a un policía para poder escapar o esconderse
           sim.contactoPoliciaTimer += dt
           avistadoEsteFrame = true
@@ -2264,6 +2343,16 @@ function MundoAtraco({
     if (luzEmergenciaRef.current) {
       luzEmergenciaRef.current.intensity = parpadeoRojo ? 11.0 : 0
     }
+    if (luzPatrullaExtRef.current) {
+      const patrullaActiva = botinSetRef.current.size > 0 || sim.emergenciaTimer > 0
+      if (patrullaActiva) {
+        const esAzul = Math.sin(sim.transcurrido * 12) > 0
+        luzPatrullaExtRef.current.color.set(esAzul ? '#3B82F6' : '#EF4444')
+        luzPatrullaExtRef.current.intensity = 9.0
+      } else {
+        luzPatrullaExtRef.current.intensity = 0
+      }
+    }
     aroTechoMatRefs.current.forEach((mat) => {
       if (!mat) return
       if (sim.emergenciaTimer > 0) {
@@ -2327,7 +2416,7 @@ function MundoAtraco({
       <directionalLight position={[-6, 9, -12]} intensity={0.18} color="#FDE68A" />
 
       <Sparkles
-        count={42}
+        count={esMovil ? 10 : 32}
         scale={[19, 4.6, 46]}
         position={[0, 2.4, -6]}
         size={1.2}
@@ -2335,6 +2424,9 @@ function MundoAtraco({
         opacity={0.32}
         color="#E2E8F0"
       />
+
+      {/* Luces de patrulla exterior al activarse la huida */}
+      <pointLight ref={luzPatrullaExtRef} position={[0, 2.4, 14.5]} color="#3B82F6" intensity={0} distance={18} />
 
       {/* Piso arquitectónico de mármol oscuro vetado + pasillo central NORTH */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -10.5]}>
@@ -2800,9 +2892,41 @@ function MundoAtraco({
             puesto={puesto}
             recolectada={idsRecolectados.includes(puesto.id)}
             esObjetivo={idObjetivo === puesto.id}
+            esMovil={esMovil}
           />
         ))}
       </Suspense>
+
+      {/* Vestidores oscuros para ocultarse de los policías */}
+      {PROBADORES_SIGILO.map((pr) => (
+        <group key={pr.id} position={[pr.x, 0, pr.z]} rotation={[0, pr.rotY, 0]}>
+          <mesh position={[-0.75, 1.35, 0]}>
+            <boxGeometry args={[0.12, 2.7, 1.4]} />
+            <meshStandardMaterial color="#12141C" roughness={0.5} />
+          </mesh>
+          <mesh position={[0.75, 1.35, 0]}>
+            <boxGeometry args={[0.12, 2.7, 1.4]} />
+            <meshStandardMaterial color="#12141C" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 1.35, -0.68]}>
+            <boxGeometry args={[1.6, 2.7, 0.12]} />
+            <meshStandardMaterial color="#0E1016" roughness={0.55} />
+          </mesh>
+          <mesh position={[0, 2.68, 0]}>
+            <boxGeometry args={[1.6, 0.12, 1.45]} />
+            <meshStandardMaterial color="#161822" roughness={0.45} />
+          </mesh>
+          {/* Barra dorada y cortina entreabierta */}
+          <mesh position={[0, 2.48, 0.65]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.018, 0.018, 1.46, 10]} />
+            <meshStandardMaterial color="#D8C7B4" metalness={0.85} roughness={0.22} />
+          </mesh>
+          <mesh position={[-0.42, 1.25, 0.65]}>
+            <boxGeometry args={[0.62, 2.4, 0.04]} />
+            <meshStandardMaterial color="#1D1A18" roughness={0.85} />
+          </mesh>
+        </group>
+      ))}
 
       {/* 3 policías con IA reactiva y ataque por la espalda */}
       {RUTAS_POLICIA.map((_, i) => (
@@ -3007,7 +3131,7 @@ export default function EscenaAtraco(props: PropiedadesEscenaAtraco) {
         }
       }}
     >
-      <MundoAtraco {...props} />
+      <MundoAtraco {...props} esMovil={esMovilWebView} />
     </Canvas>
   )
 }

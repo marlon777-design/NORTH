@@ -16,6 +16,7 @@ import EscenaAtraco, {
   LIMITE_X_ARENA,
   PILARES_COBERTURA,
   POSICION_SABOTAJE,
+  PROBADORES_SIGILO,
   PUESTOS_BOTIN,
   type DificultadAtraco,
   type EstadoEntradaAtraco,
@@ -27,6 +28,7 @@ import {
   reproducirAcordeEscape,
   reproducirAlarmaEmergencia,
   reproducirCierreMochila,
+  reproducirClickCerradura,
   reproducirEstaticaRadio,
   reproducirGolpeSigilo,
   reproducirHumo,
@@ -96,7 +98,9 @@ const mapearRadarZ = (wz: number) => 7 + ((wz - RADAR_Z_MIN) / RADAR_Z_SPAN) * 1
 export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVistaJuego) {
   const [idRonda, setIdRonda] = useState(1)
   const [estadoRonda, setEstadoRonda] = useState<EstadoRonda>('jugando')
+  const [briefingAbierto, setBriefingAbierto] = useState(true)
   const [pausado, setPausado] = useState(false)
+  const [escondidoProbador, setEscondidoProbador] = useState(false)
   const [sensibilidad, setSensibilidad] = useState<number>(leerSensibilidad)
   const [dificultad, setDificultad] = useState<DificultadAtraco>('normal')
   const [segundosRestantes, setSegundosRestantes] = useState(90)
@@ -527,6 +531,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     reproducirAlarmaEmergencia(silenciado)
   }, [silenciado])
 
+  const alClickCerradura = useCallback(() => {
+    reproducirClickCerradura(silenciado)
+  }, [silenciado])
+
   const alActualizarSabotaje = useCallback((rest: number, enf: number) => {
     setSabotajeRestante(rest)
     setEnfriamientoSabotaje(enf)
@@ -603,6 +611,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       setHumoDisponible(true)
       setHumoActivoSeg(0)
       setPoliciaCerca(false)
+      setEscondidoProbador(false)
+      setBriefingAbierto(false)
       setJoyCorriendo(false)
       reiniciarEntradas()
       setListaRobada([])
@@ -721,7 +731,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       >
         <EscenaAtraco
           idRonda={idRonda}
-          jugando={estadoRonda === 'jugando' && !pausado}
+          jugando={estadoRonda === 'jugando' && !pausado && !briefingAbierto}
           entradaRef={entradaRef}
           anilloProgresoRef={anilloProgresoRef}
           radarRef={radarRef}
@@ -741,6 +751,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           alRadioPolicia={alRadioPolicia}
           alEmergencia={alEmergencia}
           alActualizarPeligro={setPoliciaCerca}
+          alClickCerradura={alClickCerradura}
+          alCambiarEscondido={setEscondidoProbador}
           alActualizarSabotaje={alActualizarSabotaje}
           alActualizarTiempo={setSegundosRestantes}
           alActualizarSigilo={alActualizarSigilo}
@@ -865,6 +877,11 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             {humoActivoSeg > 0 && (
               <div className="rounded-full bg-slate-300/20 border border-slate-200/60 px-3 py-0.5 text-[10px] font-mono tracking-[0.16em] uppercase text-slate-100">
                 Humo · {humoActivoSeg}s
+              </div>
+            )}
+            {escondidoProbador && (
+              <div className="rounded-full bg-emerald-500/20 border border-emerald-400/55 px-3 py-0.5 text-[10px] font-mono tracking-[0.16em] uppercase text-emerald-200">
+                Oculto en vestidor
               </div>
             )}
           </div>
@@ -1021,6 +1038,18 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   r="2.4"
                   fill={enfriamientoSabotaje <= 0 ? '#22D3EE' : '#52525B'}
                 />
+                {PROBADORES_SIGILO.map((pr) => (
+                  <rect
+                    key={pr.id}
+                    x={(mapearRadarX(pr.x) - 1.5).toFixed(1)}
+                    y={(mapearRadarZ(pr.z) - 1.5).toFixed(1)}
+                    width="3"
+                    height="3"
+                    rx="0.6"
+                    fill="#34D399"
+                    opacity="0.78"
+                  />
+                ))}
                 {[0, 1, 2, 3].map((i) => (
                   <line
                     key={`rl-${i}`}
@@ -1142,7 +1171,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   r="18"
                   fill="none"
                   stroke={
-                    cercano.tipo === 'salida'
+                    cercano.tipo === 'salida' || cercano.tipo === 'probador'
                       ? '#34D399'
                       : cercano.tipo === 'sabotaje'
                         ? '#22D3EE'
@@ -1157,7 +1186,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               <div className="text-left">
                 <p
                   className={`text-[11px] font-mono tracking-[0.14em] uppercase font-semibold ${
-                    cercano.tipo === 'salida'
+                    cercano.tipo === 'salida' || cercano.tipo === 'probador'
                       ? 'text-emerald-300'
                       : cercano.tipo === 'sabotaje'
                         ? 'text-cyan-300'
@@ -1166,16 +1195,24 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                 >
                   {cercano.tipo === 'salida'
                     ? 'Mantén [E] para escapar por SALIDA'
-                    : cercano.tipo === 'sabotaje'
-                      ? 'Mantén [E] para apagar sensores (7s)'
-                      : `Mantén [E] para robar — ${formatearCOP(cercano.prenda.precio)}`}
+                    : cercano.tipo === 'probador'
+                      ? cercano.escondido
+                        ? 'Pulsa [E] para salir del vestidor'
+                        : 'Pulsa [E] para esconderte en vestidor'
+                      : cercano.tipo === 'sabotaje'
+                        ? 'Mantén [E] para apagar sensores (7s)'
+                        : cercano.esVip
+                          ? `Mantén [E] para forzar vitrina VIP — ${formatearCOP(cercano.prenda.precio * 2)}`
+                          : `Mantén [E] para robar — ${formatearCOP(cercano.prenda.precio)}`}
                 </p>
                 <p className="text-xs text-zinc-200">
                   {cercano.tipo === 'salida'
                     ? cercano.etiqueta
-                    : cercano.tipo === 'sabotaje'
-                      ? 'Terminal de Seguridad NORTH'
-                      : cercano.prenda.nombre}
+                    : cercano.tipo === 'probador'
+                      ? 'Vestidor oscuro · Fuera de vista'
+                      : cercano.tipo === 'sabotaje'
+                        ? 'Terminal de Seguridad NORTH'
+                        : cercano.prenda.nombre}
                 </p>
               </div>
             </button>
@@ -1339,6 +1376,67 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </button>
           </div>
         </>
+      )}
+
+      {/* Briefing limpio previo al atraco */}
+      {briefingAbierto && estadoRonda === 'jugando' && (
+        <div className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-black/72 backdrop-blur-md">
+          <div className="glass-dark max-w-md w-full rounded-3xl p-6 sm:p-7 border border-white/15 shadow-[0_32px_90px_rgba(0,0,0,0.8)]">
+            <p className="text-[10px] font-mono tracking-[0.26em] uppercase text-[#D8C7B4]">
+              NORTH · OPERACIÓN NOCTURNA
+            </p>
+            <h2 className="mt-1.5 font-display text-3xl text-white tracking-wide">
+              Objetivo del Atraco
+            </h2>
+            <p className="mt-2 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+              Infiltrate por la puerta principal, fuerza la vitrina VIP del fondo o reúne al menos 5 prendas y escapa antes de que termine el tiempo.
+            </p>
+
+            <div className="mt-4 grid grid-cols-3 gap-1.5">
+              {(['normal', 'maxima', 'contrarreloj'] as DificultadAtraco[]).map((idDif) => {
+                const activa = dificultad === idDif
+                return (
+                  <button
+                    key={`brief-${idDif}`}
+                    type="button"
+                    onClick={() => {
+                      dificultadRef.current = idDif
+                      setDificultad(idDif)
+                      setSegundosRestantes(CONFIG_DIFICULTADES[idDif].tiempoSeg)
+                    }}
+                    className={`px-2 py-2 rounded-xl text-[9.5px] font-mono uppercase tracking-[0.08em] border transition-colors cursor-pointer ${
+                      activa
+                        ? 'bg-[#D8C7B4] text-[#1A1714] border-[#D8C7B4] font-semibold'
+                        : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:border-white/30'
+                    }`}
+                  >
+                    {CONFIG_DIFICULTADES[idDif].etiqueta}
+                  </button>
+                )
+              })}
+            </div>
+            <p className="mt-2 text-[10px] font-mono text-zinc-400">
+              {CONFIG_DIFICULTADES[dificultad].descripcion}
+            </p>
+
+            <div className="mt-6 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={alIrInicio}
+                className="glass-dark px-4 py-2.5 rounded-full text-[10px] tracking-[0.14em] uppercase text-zinc-300 hover:text-white cursor-pointer"
+              >
+                Tienda
+              </button>
+              <button
+                type="button"
+                onClick={() => reiniciarRonda(dificultad)}
+                className="px-6 py-2.5 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10.5px] font-semibold tracking-[0.18em] uppercase hover:bg-[#C5AF97] cursor-pointer"
+              >
+                Empezar atraco
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal de Pausa y Ajuste de Sensibilidad */}

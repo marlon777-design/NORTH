@@ -356,3 +356,26 @@ export function reproducirAlarmaEmergencia(silenciado: boolean): void {
     // Ignorar errores de audio
   }
 }
+
+/** Reproduce un clic metálico mecánico al forzar la cerradura VIP. */
+export function reproducirClickCerradura(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const ganancia = ctx.createGain()
+    osc.type = 'square'
+    osc.frequency.setValueAtTime(1280, ahora)
+    osc.frequency.exponentialRampToValueAtTime(420, ahora + 0.045)
+    ganancia.gain.setValueAtTime(0.045, ahora)
+    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.05)
+    osc.connect(ganancia)
+    ganancia.connect(ctx.destination)
+    osc.start(ahora)
+    osc.stop(ahora + 0.055)
+  } catch {
+    // Ignorar errores de audio
+  }
+}
