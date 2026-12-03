@@ -53,7 +53,11 @@ export default function App() {
   const [enZonaTrio, setEnZonaTrio] = useState(false)
   const [pasoPuertaEntrada, setPasoPuertaEntrada] = useState(false)
 
-  const [prendaModal, setPrendaModal] = useState<PrendaCatalogo | null>(null)
+  const [prendaModal, setPrendaModal] = useState<PrendaCatalogo | null>(() => {
+    if (typeof window === 'undefined') return null
+    const idVisor = new URLSearchParams(window.location.search).get('visor')
+    return idVisor ? PRENDAS.find((p) => p.id === idVisor) ?? null : null
+  })
   const scrollGuardadoRef = useRef<{ modo: 'inicio' | 'catalogo'; scrollY: number }>({
     modo: 'inicio',
     scrollY: 0,
@@ -455,17 +459,21 @@ export default function App() {
     () => carrito.reduce((s, i) => s + i.cantidad, 0),
     [carrito],
   )
+  const modoEmbebidoFlutter =
+    typeof window !== 'undefined' && window.location.search.includes('app=flutter')
 
   return (
     <div className="relative bg-obsidian text-white">
-      <BarraNavegacion
-        modoVista={modoVista}
-        cantidadCarrito={cantidadCarrito}
-        alIrInicio={alIrInicio}
-        alIrCatalogo={alIrCatalogo}
-        alIrJuego={alEntrarJuego}
-        alAbrirCarrito={() => setCarritoAbierto(true)}
-      />
+      {!modoEmbebidoFlutter && (
+        <BarraNavegacion
+          modoVista={modoVista}
+          cantidadCarrito={cantidadCarrito}
+          alIrInicio={alIrInicio}
+          alIrCatalogo={alIrCatalogo}
+          alIrJuego={alEntrarJuego}
+          alAbrirCarrito={() => setCarritoAbierto(true)}
+        />
+      )}
 
       {modoVista === 'inicio' ? (
         <>
