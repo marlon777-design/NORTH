@@ -1,6 +1,9 @@
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'package:material_ui/material_ui.dart';
 
-/// Visor WebGL para Flutter Web usando `HtmlElementView.fromTagName` (`iframe`).
+/// Visor WebGL para Flutter Web usando `HtmlElementView.fromTagName` (`iframe`)
+/// con `dart:js_interop_unsafe` compatible con compilación release y Wasm.
 class VisorUrlAdaptativo extends StatefulWidget {
   final String url;
   final Color colorFondo;
@@ -34,11 +37,14 @@ class _VisorUrlAdaptativoState extends State<VisorUrlAdaptativo> {
       key: ValueKey(widget.url),
       tagName: 'iframe',
       onElementCreated: (el) {
-        final dynamic iframe = el;
-        iframe.src = widget.url;
-        iframe.style.border = 'none';
-        iframe.style.width = '100%';
-        iframe.style.height = '100%';
+        final obj = el as JSObject;
+        obj.setProperty('src'.toJS, widget.url.toJS);
+        final style = obj.getProperty('style'.toJS) as JSObject?;
+        if (style != null) {
+          style.setProperty('border'.toJS, 'none'.toJS);
+          style.setProperty('width'.toJS, '100%'.toJS);
+          style.setProperty('height'.toJS, '100%'.toJS);
+        }
       },
     );
   }

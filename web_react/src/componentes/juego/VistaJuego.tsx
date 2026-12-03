@@ -878,7 +878,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               </div>
             </button>
           ) : (
-            <div className="glass-dark rounded-full px-4 py-1.5 text-[10px] font-mono tracking-[0.12em] uppercase text-zinc-300 text-center">
+            <div className="hidden sm:block glass-dark rounded-full px-4 py-1.5 text-[10px] font-mono tracking-[0.12em] uppercase text-zinc-300 text-center">
               {listaRobada.length > 0
                 ? sabotajeRestante > 0
                   ? 'Apagón activo: escapa por SALIDA al fondo o puerta frontal'

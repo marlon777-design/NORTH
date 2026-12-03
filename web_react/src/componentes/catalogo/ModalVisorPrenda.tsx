@@ -137,6 +137,8 @@ export default function ModalVisorPrenda({
 }: PropiedadesModalVisorPrenda) {
   const [talla, setTalla] = useState<TallaPrenda>('M')
   const [agregada, setAgregada] = useState(false)
+  const esFlutterEmbebido =
+    typeof window !== 'undefined' && window.location.search.includes('app=flutter')
 
   useEffect(() => {
     if (!prenda) return
@@ -223,7 +225,11 @@ export default function ModalVisorPrenda({
         </Canvas>
       </div>
 
-      <div className="pointer-events-none relative z-10 flex items-start justify-between gap-4 px-4 sm:px-8 md:px-12 pt-4 sm:pt-7">
+      <div
+        className={`pointer-events-none relative z-10 flex items-start justify-between gap-4 px-4 sm:px-8 md:px-12 ${
+          esFlutterEmbebido ? 'pt-16 sm:pt-16' : 'pt-4 sm:pt-7'
+        }`}
+      >
         <div className="glass-light rounded-2xl px-4 py-3 max-w-sm">
           <p className="text-[10px] font-mono tracking-[0.22em] uppercase text-[#1A1714]/65">
             {prenda.codigo} · {prenda.colorCorto}
@@ -234,15 +240,17 @@ export default function ModalVisorPrenda({
           <p className="mt-1 text-[10px] text-[#1A1714]/75">{prenda.ubicacionLogo}</p>
         </div>
 
-        <button
-          onClick={alCerrar}
-          aria-label="Cerrar visor 3D"
-          className="pointer-events-auto glass-light w-10 h-10 rounded-full flex items-center justify-center text-[#1A1714] hover:bg-white/75 transition-colors cursor-pointer"
-        >
-          <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7">
-            <path d="M2 2L14 14M14 2L2 14" />
-          </svg>
-        </button>
+        {!esFlutterEmbebido && (
+          <button
+            onClick={alCerrar}
+            aria-label="Cerrar visor 3D"
+            className="pointer-events-auto glass-light w-10 h-10 rounded-full flex items-center justify-center text-[#1A1714] hover:bg-white/75 transition-colors cursor-pointer"
+          >
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7">
+              <path d="M2 2L14 14M14 2L2 14" />
+            </svg>
+          </button>
+        )}
       </div>
 
       <div className="pointer-events-none fixed bottom-4 sm:bottom-7 inset-x-0 z-10 flex flex-col items-center gap-2 px-4">

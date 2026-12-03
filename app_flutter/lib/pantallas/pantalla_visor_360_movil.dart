@@ -65,9 +65,16 @@ class _PantallaVisor360MovilState extends State<PantallaVisor360Movil> {
                         borderRadius: BorderRadius.circular(99),
                         border: Border.all(color: const Color(0x44FFFFFF)),
                       ),
-                      child: const Text(
-                        '← Volver al catálogo',
-                        style: TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.arrow_back, size: 15, color: Colors.white),
+                          SizedBox(width: 6),
+                          Text(
+                            'Volver al catálogo',
+                            style: TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w600),
+                          ),
+                        ],
                       ),
                     ),
                   ),

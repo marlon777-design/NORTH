@@ -135,12 +135,13 @@ class _PantallaCatalogoMovilState extends State<PantallaCatalogoMovil> {
               ),
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverList.separated(
-              itemCount: visibles.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 20),
-              itemBuilder: (_, i) {
+          SliverLayoutBuilder(
+            builder: (ctx, constraints) {
+              final ancho = constraints.crossAxisExtent;
+              final columnas = ancho >= 1024 ? 3 : ancho >= 640 ? 2 : 1;
+              final padHorizontal = ancho >= 1024 ? 32.0 : 16.0;
+
+              Widget construirTarjeta(int i) {
                 final prenda = visibles[i];
                 final tallaSel = _tallaPorPrenda[prenda.id] ?? 'M';
                 final agregada = _agregadasReciente.contains(prenda.id);
@@ -169,8 +170,33 @@ class _PantallaCatalogoMovilState extends State<PantallaCatalogoMovil> {
                     widget.alInspeccionar360(prenda);
                   },
                 );
-              },
-            ),
+              }
+
+              if (columnas == 1) {
+                return SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: padHorizontal),
+                  sliver: SliverList.separated(
+                    itemCount: visibles.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 20),
+                    itemBuilder: (_, i) => construirTarjeta(i),
+                  ),
+                );
+              }
+
+              return SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: padHorizontal),
+                sliver: SliverGrid.builder(
+                  itemCount: visibles.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: columnas,
+                    mainAxisSpacing: 22,
+                    crossAxisSpacing: 22,
+                    mainAxisExtent: columnas == 3 ? 585 : 610,
+                  ),
+                  itemBuilder: (_, i) => construirTarjeta(i),
+                ),
+              );
+            },
           ),
           SliverToBoxAdapter(
             child: Padding(
@@ -179,7 +205,7 @@ class _PantallaCatalogoMovilState extends State<PantallaCatalogoMovil> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   _BotonPagina(
-                    etiqueta: '‹',
+                    icono: Icons.chevron_left,
                     habilitado: pagActual > 1,
                     alTocar: () => _cambiarPagina(pagActual - 1),
                   ),
@@ -216,7 +242,7 @@ class _PantallaCatalogoMovilState extends State<PantallaCatalogoMovil> {
                   }),
                   const SizedBox(width: 6),
                   _BotonPagina(
-                    etiqueta: '›',
+                    icono: Icons.chevron_right,
                     habilitado: pagActual < totalPaginas,
                     alTocar: () => _cambiarPagina(pagActual + 1),
                   ),
@@ -291,7 +317,7 @@ class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil> {
             GestureDetector(
               onTap: widget.alInspeccionar360,
               child: AspectRatio(
-                aspectRatio: 4 / 4.2,
+                aspectRatio: 1.05,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -308,8 +334,8 @@ class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil> {
                       animation: widget.scrollCtrl,
                       builder: (ctx, imgChild) {
                         final norm = _calcularNormViewport(ctx);
-                        final paralajeY = norm * -16.0;
-                        final zoomPrenda = 0.96 + (1.0 - norm.abs()) * 0.07;
+                        final paralajeY = norm * -14.0;
+                        final zoomPrenda = 0.97 + (1.0 - norm.abs()) * 0.06;
                         return Transform.translate(
                           offset: Offset(0, paralajeY),
                           child: Transform.scale(
@@ -318,13 +344,10 @@ class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil> {
                           ),
                         );
                       },
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Image.asset(
-                          prenda.miniaturaAsset,
-                          fit: BoxFit.contain,
-                          cacheWidth: 680,
-                        ),
+                      child: Image.asset(
+                        prenda.miniaturaAsset,
+                        fit: BoxFit.cover,
+                        cacheWidth: 680,
                       ),
                     ),
                     Positioned(
@@ -465,12 +488,23 @@ class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil> {
                             side: const BorderSide(color: Color(0x33FFFFFF)),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
-                          child: Text(
-                            widget.agregada
-                                ? '✓ AÑADIDO (${widget.tallaSeleccionada})'
-                                : 'AÑADIR AL CARRITO',
-                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 1.3),
-                          ),
+                          child: widget.agregada
+                              ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.check, size: 13, color: Color(0xFF1A1714)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'AÑADIDO (${widget.tallaSeleccionada})',
+                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.1),
+                                    ),
+                                  ],
+                                )
+                              : const Text(
+                                  'AÑADIR AL CARRITO',
+                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, letterSpacing: 1.3),
+                                ),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -526,12 +560,12 @@ class _EtiquetaVidrio extends StatelessWidget {
 }
 
 class _BotonPagina extends StatelessWidget {
-  final String etiqueta;
+  final IconData icono;
   final bool habilitado;
   final VoidCallback alTocar;
 
   const _BotonPagina({
-    required this.etiqueta,
+    required this.icono,
     required this.habilitado,
     required this.alTocar,
   });
@@ -551,7 +585,7 @@ class _BotonPagina extends StatelessWidget {
             shape: BoxShape.circle,
             border: Border.all(color: const Color(0x28FFFFFF)),
           ),
-          child: Text(etiqueta, style: const TextStyle(fontSize: 16, color: Colors.white)),
+          child: Icon(icono, size: 18, color: Colors.white),
         ),
       ),
     );

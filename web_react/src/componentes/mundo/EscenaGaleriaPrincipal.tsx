@@ -371,7 +371,7 @@ function LogoPrincipalHero({
 
     const desvanecer = 1 - THREE.MathUtils.smoothstep(p, 0.05, 0.18)
     grupoRef.current.visible = desvanecer > 0.01
-    const escalaBase = esMovil ? 0.72 : 1.08
+    const escalaBase = esMovil ? 0.56 : 1.08
     const flotacion = Math.sin(estado.clock.elapsedTime * 0.9) * 0.025
     grupoRef.current.scale.setScalar(escalaBase * (0.86 + 0.14 * desvanecer))
     grupoRef.current.position.y = 1.65 + flotacion + (1 - desvanecer) * 1.1

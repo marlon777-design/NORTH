@@ -55,6 +55,7 @@ class _PantallaPrincipalNorthState extends State<PantallaPrincipalNorth> {
 
   SeccionNorth _seccion = SeccionNorth.inicio;
   List<ItemCarritoNorth> _carrito = [];
+  bool _modalAbierto = false;
 
   @override
   void initState() {
@@ -137,31 +138,36 @@ class _PantallaPrincipalNorthState extends State<PantallaPrincipalNorth> {
     _guardarCarrito();
   }
 
-  void _abrirCarrito() {
+  Future<void> _abrirCarrito() async {
     PuenteNativoKotlin.vibrar('seleccion');
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => StatefulBuilder(
-        builder: (ctx, setModalState) => PanelCarritoMovil(
-          elementos: _carrito,
-          alActualizarCantidad: (k, d) {
-            _actualizarCantidad(k, d);
-            setModalState(() {});
-          },
-          alEliminar: (k) {
-            _eliminarItem(k);
-            setModalState(() {});
-          },
-          alVaciar: () {
-            _vaciarCarrito();
-            setModalState(() {});
-          },
-          alIrCatalogo: () => setState(() => _seccion = SeccionNorth.catalogo),
+    setState(() => _modalAbierto = true);
+    try {
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => StatefulBuilder(
+          builder: (ctx, setModalState) => PanelCarritoMovil(
+            elementos: _carrito,
+            alActualizarCantidad: (k, d) {
+              _actualizarCantidad(k, d);
+              setModalState(() {});
+            },
+            alEliminar: (k) {
+              _eliminarItem(k);
+              setModalState(() {});
+            },
+            alVaciar: () {
+              _vaciarCarrito();
+              setModalState(() {});
+            },
+            alIrCatalogo: () => setState(() => _seccion = SeccionNorth.catalogo),
+          ),
         ),
-      ),
-    );
+      );
+    } finally {
+      if (mounted) setState(() => _modalAbierto = false);
+    }
   }
 
   void _abrirVisor360(PrendaNorth prenda) {
@@ -213,6 +219,7 @@ class _PantallaPrincipalNorthState extends State<PantallaPrincipalNorth> {
                     ),
                   ),
                   GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: _abrirCarrito,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -251,24 +258,27 @@ class _PantallaPrincipalNorthState extends State<PantallaPrincipalNorth> {
             ),
           ),
 
-          // Contenido principal según pestaña activa
+          // Contenido principal según pestaña activa (desactiva puntero del iframe cuando hay modal abierto)
           Expanded(
-            child: switch (_seccion) {
-              SeccionNorth.inicio => PantallaWebglMovil(
-                  key: const ValueKey('inicio'),
-                  urlDestino: '$base/?app=flutter#inicio',
-                  esModoJuego: false,
-                ),
-              SeccionNorth.catalogo => PantallaCatalogoMovil(
-                  alInspeccionar360: _abrirVisor360,
-                  alAgregarCarrito: _agregarAlCarrito,
-                ),
-              SeccionNorth.juego => PantallaWebglMovil(
-                  key: const ValueKey('juego'),
-                  urlDestino: '$base/?app=flutter#juego',
-                  esModoJuego: true,
-                ),
-            },
+            child: IgnorePointer(
+              ignoring: _modalAbierto,
+              child: switch (_seccion) {
+                SeccionNorth.inicio => PantallaWebglMovil(
+                    key: const ValueKey('inicio'),
+                    urlDestino: '$base/?app=flutter#inicio',
+                    esModoJuego: false,
+                  ),
+                SeccionNorth.catalogo => PantallaCatalogoMovil(
+                    alInspeccionar360: _abrirVisor360,
+                    alAgregarCarrito: _agregarAlCarrito,
+                  ),
+                SeccionNorth.juego => PantallaWebglMovil(
+                    key: const ValueKey('juego'),
+                    urlDestino: '$base/?app=flutter#juego',
+                    esModoJuego: true,
+                  ),
+              },
+            ),
           ),
         ],
       ),
