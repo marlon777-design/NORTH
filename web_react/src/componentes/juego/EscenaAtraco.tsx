@@ -40,7 +40,7 @@ export interface PuestoBotin {
 }
 
 /** Modos de dificultad seleccionables para la ronda. */
-export type DificultadAtraco = 'normal' | 'maxima' | 'contrarreloj'
+export type DificultadAtraco = 'normal' | 'contrarreloj' | 'tryhard'
 
 export const CONFIG_DIFICULTADES: Record<
   DificultadAtraco,
@@ -54,24 +54,24 @@ export const CONFIG_DIFICULTADES: Record<
 > = {
   normal: {
     etiqueta: 'Normal',
-    tiempoSeg: 80,
-    factorPatrulla: 1.22,
+    tiempoSeg: 95,
+    factorPatrulla: 0.9,
     multiplicadorBotin: 1.0,
-    descripcion: '80s · Patrulla exigente',
-  },
-  maxima: {
-    etiqueta: 'Seguridad Máxima',
-    tiempoSeg: 70,
-    factorPatrulla: 1.55,
-    multiplicadorBotin: 1.4,
-    descripcion: '70s · Guardias +55% · Botín ×1.4',
+    descripcion: '95s · Patrulla básica',
   },
   contrarreloj: {
     etiqueta: 'Contrarreloj',
-    tiempoSeg: 50,
-    factorPatrulla: 1.38,
-    multiplicadorBotin: 1.65,
-    descripcion: '50s · Alta velocidad · Botín ×1.65',
+    tiempoSeg: 55,
+    factorPatrulla: 1.25,
+    multiplicadorBotin: 1.45,
+    descripcion: '55s · Ritmo rápido · Botín ×1.45',
+  },
+  tryhard: {
+    etiqueta: 'Tryhard',
+    tiempoSeg: 55,
+    factorPatrulla: 1.78,
+    multiplicadorBotin: 2.2,
+    descripcion: '55s · Casi imposible · Botín ×2.2',
   },
 }
 
@@ -2028,6 +2028,13 @@ function MundoAtraco({
               alEmergencia?.()
             }
             sim.emergenciaTimer = 6.5
+            for (const pol of sim.policias) {
+              if (pol.estado === 'noqueado') continue
+              pol.estado = 'alerta'
+              pol.objetivoX = sim.x
+              pol.objetivoZ = sim.z
+              pol.alertaTimer = 6.0
+            }
           }
         } else if (mejorCuadro) {
           botinSetRef.current.add(mejorCuadro.id)
@@ -2048,6 +2055,13 @@ function MundoAtraco({
                 alEmergencia?.()
               }
               sim.emergenciaTimer = 6.5
+              for (const pol of sim.policias) {
+                if (pol.estado === 'noqueado') continue
+                pol.estado = 'alerta'
+                pol.objetivoX = mejorPrenda.x
+                pol.objetivoZ = mejorPrenda.z
+                pol.alertaTimer = 6.0
+              }
             }
           }
           if (mejorPrenda.estilo === 'pedestal' && sim.sabotajeTimer <= 0) {
@@ -2134,10 +2148,11 @@ function MundoAtraco({
         const dirZ = Math.cos(p.yaw)
         const dot = dist > 0.01 ? (dx * dirX + dz * dirZ) / dist : 1
 
+        const rangoVisionDif = ruta.rangoVision * (dificultad === 'tryhard' ? 1.25 : 1.0)
         const loVe =
           sensoresActivos &&
           !ocultoPorHumoOProbador &&
-          dist < ruta.rangoVision &&
+          dist < rangoVisionDif &&
           dot > ruta.cosMedioAngulo &&
           !hayCoberturaEntre(p.x, p.z, sim.x, sim.z, sim.agachado)
 
@@ -2172,10 +2187,18 @@ function MundoAtraco({
           if (p.estado === 'persecucion' && prevEstado !== 'persecucion') {
             if (sim.emergenciaTimer <= 0.2) alEmergencia?.()
             sim.emergenciaTimer = 6.5
+            for (const pol of sim.policias) {
+              if (pol.estado === 'noqueado' || pol.estado === 'persecucion') continue
+              pol.estado = 'alerta'
+              pol.objetivoX = sim.x
+              pol.objetivoZ = sim.z
+              pol.alertaTimer = 6.0
+            }
           }
-          const cercania = 1 - dist / ruta.rangoVision
+          const cercania = 1 - dist / rangoVisionDif
           const factorAgachado = sim.agachado ? 0.72 : 1.0
-          maxSubidaSospecha = Math.max(maxSubidaSospecha, (0.95 + cercania * 0.95) * factorAgachado)
+          const multTryhard = dificultad === 'tryhard' ? 1.35 : 1.0
+          maxSubidaSospecha = Math.max(maxSubidaSospecha, (0.95 + cercania * 0.95) * factorAgachado * multTryhard)
         } else if (oyeRuido && p.estado === 'patrulla') {
           p.estado = 'alerta'
           p.objetivoX = sim.x

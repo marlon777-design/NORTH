@@ -114,7 +114,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const [escondidoProbador, setEscondidoProbador] = useState(false)
   const [sensibilidad, setSensibilidad] = useState<number>(leerSensibilidad)
   const [dificultad, setDificultad] = useState<DificultadAtraco>('normal')
-  const [segundosRestantes, setSegundosRestantes] = useState(80)
+  const [segundosRestantes, setSegundosRestantes] = useState(95)
   const [policiaCerca, setPoliciaCerca] = useState(false)
   const [joyCorriendo, setJoyCorriendo] = useState(false)
   const [listaRobada, setListaRobada] = useState<PrendaCatalogo[]>([])
@@ -1405,7 +1405,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </p>
 
             <div className="mt-4 grid grid-cols-3 gap-1.5">
-              {(['normal', 'maxima', 'contrarreloj'] as DificultadAtraco[]).map((idDif) => {
+              {(['normal', 'contrarreloj', 'tryhard'] as DificultadAtraco[]).map((idDif) => {
                 const activa = dificultad === idDif
                 return (
                   <button
@@ -1501,7 +1501,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                 Dificultad (reinicia la ronda)
               </p>
               <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-                {(['normal', 'maxima', 'contrarreloj'] as DificultadAtraco[]).map((idDif) => {
+                {(['normal', 'contrarreloj', 'tryhard'] as DificultadAtraco[]).map((idDif) => {
                   const activa = dificultad === idDif
                   return (
                     <button
