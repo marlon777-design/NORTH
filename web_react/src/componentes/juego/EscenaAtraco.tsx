@@ -159,6 +159,9 @@ interface PropiedadesEscenaAtraco {
   alGolpearPolicia: () => void
   alPaso?: (corriendo: boolean) => void
   alAbrirPuerta?: () => void
+  alRadioPolicia?: () => void
+  alEmergencia?: () => void
+  alActualizarPeligro?: (policiaCerca: boolean) => void
   alActualizarSabotaje: (restante: number, enfriamiento: number) => void
   alActualizarTiempo: (segundosRestantes: number) => void
   alActualizarSigilo: (sospecha: number, agachado: boolean, exterior: boolean, contactoPct?: number) => void
@@ -1243,6 +1246,9 @@ function MundoAtraco({
   alGolpearPolicia,
   alPaso,
   alAbrirPuerta,
+  alRadioPolicia,
+  alEmergencia,
+  alActualizarPeligro,
   alActualizarSabotaje,
   alActualizarTiempo,
   alActualizarSigilo,
@@ -1259,6 +1265,9 @@ function MundoAtraco({
 
   const puertaIzqRef = useRef<THREE.Group | null>(null)
   const puertaDerRef = useRef<THREE.Group | null>(null)
+  const rejaEntradaRef = useRef<THREE.Group | null>(null)
+  const luzEmergenciaRef = useRef<THREE.PointLight | null>(null)
+  const aroTechoMatRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([])
 
   const laserRefs = useRef<(THREE.Group | null)[]>([])
   const camConoRefs = useRef<(THREE.Group | null)[]>([])
@@ -1310,6 +1319,10 @@ function MundoAtraco({
     ultimoAgachadoReportado: false,
     ultimoExteriorReportado: true,
     aperturaPuerta: 0,
+    rejaBajando: 0,
+    emergenciaTimer: 0,
+    ultimaRadioMs: 0,
+    ultimoPeligroReportado: false,
     sospecha: 0,
     ultimaSospechaReportada: 0,
     ultimoDisparo180: 0,
@@ -1352,6 +1365,10 @@ function MundoAtraco({
       ultimoAgachadoReportado: false,
       ultimoExteriorReportado: true,
       aperturaPuerta: 0,
+      rejaBajando: 0,
+      emergenciaTimer: 0,
+      ultimaRadioMs: 0,
+      ultimoPeligroReportado: false,
       sospecha: 0,
       ultimaSospechaReportada: 0,
       ultimoDisparo180: entradaRef.current.disparoGiro180,
@@ -1602,6 +1619,10 @@ function MundoAtraco({
     sim.aperturaPuerta = THREE.MathUtils.damp(sim.aperturaPuerta, deseaAbrirPuerta, 7, dt)
     if (puertaIzqRef.current) puertaIzqRef.current.position.x = -0.96 - sim.aperturaPuerta * 1.45
     if (puertaDerRef.current) puertaDerRef.current.position.x = 0.96 + sim.aperturaPuerta * 1.45
+    sim.rejaBajando = THREE.MathUtils.damp(sim.rejaBajando, cierrePuertas ? 1 : 0, 5.5, dt)
+    if (rejaEntradaRef.current) {
+      rejaEntradaRef.current.position.y = 3.55 - sim.rejaBajando * 1.85
+    }
 
     for (const puesto of PUESTOS_BOTIN) {
       const minDist = 0.68 + RADIO_JUGADOR
@@ -1767,7 +1788,7 @@ function MundoAtraco({
       policiaEspaldaIdx === null &&
       !mejorPrenda &&
       !cercaSabotaje &&
-      botinSetRef.current.size > 0 &&
+      (botinSetRef.current.size > 0 || sim.tiempoRestante <= 20) &&
       sim.z <= -37.4 &&
       Math.abs(sim.x) <= 2.4
 
@@ -1836,7 +1857,13 @@ function MundoAtraco({
         } else if (mejorPrenda) {
           botinSetRef.current.add(mejorPrenda.id)
           alCompletarRobo(mejorPrenda.prenda)
-          // Robar un pedestal VIP sin sabotear alerta a policías cercanos a investigar la vitrina
+          // Robar un pedestal VIP sin sabotear alerta a policías cercanos y activa luces rojas de emergencia
+          if (sim.sabotajeTimer <= 0) {
+            if (mejorPrenda.esVip || mejorPrenda.estilo === 'pedestal') {
+              if (sim.emergenciaTimer <= 0.2) alEmergencia?.()
+              sim.emergenciaTimer = 6.5
+            }
+          }
           if (mejorPrenda.estilo === 'pedestal' && sim.sabotajeTimer <= 0) {
             for (const p of sim.policias) {
               if (p.estado === 'noqueado') continue
@@ -1951,7 +1978,12 @@ function MundoAtraco({
           p.objetivoX = sim.x
           p.objetivoZ = sim.z
           p.alertaTimer = 4.2
+          const prevEstado = p.estado
           p.estado = sim.sospecha >= 0.4 ? 'persecucion' : 'alerta'
+          if (p.estado === 'persecucion' && prevEstado !== 'persecucion') {
+            if (sim.emergenciaTimer <= 0.2) alEmergencia?.()
+            sim.emergenciaTimer = 6.5
+          }
           const cercania = 1 - dist / ruta.rangoVision
           const factorAgachado = sim.agachado ? 0.72 : 1.0
           maxSubidaSospecha = Math.max(maxSubidaSospecha, (0.95 + cercania * 0.95) * factorAgachado)
@@ -1960,6 +1992,11 @@ function MundoAtraco({
           p.objetivoX = sim.x
           p.objetivoZ = sim.z
           p.alertaTimer = 3.8
+          const ahoraMs = performance.now()
+          if (ahoraMs - sim.ultimaRadioMs > 1400) {
+            sim.ultimaRadioMs = ahoraMs
+            alRadioPolicia?.()
+          }
         }
 
         if (sim.sabotajeTimer <= 0) {
@@ -2203,15 +2240,42 @@ function MundoAtraco({
     }
 
     let algunContactoCercano = false
+    let policiaCerca = false
     for (let i = 0; i < sim.policias.length; i++) {
-      if (sim.policias[i].estado !== 'noqueado' && Math.hypot(sim.x - sim.policias[i].x, sim.z - sim.policias[i].z) < 0.95) {
+      if (sim.policias[i].estado === 'noqueado') continue
+      const dp = Math.hypot(sim.x - sim.policias[i].x, sim.z - sim.policias[i].z)
+      if (dp < 5.5) policiaCerca = true
+      if (dp < 0.95) {
         algunContactoCercano = true
-        break
       }
+    }
+    if (policiaCerca !== sim.ultimoPeligroReportado) {
+      sim.ultimoPeligroReportado = policiaCerca
+      alActualizarPeligro?.(policiaCerca)
     }
     if (!algunContactoCercano && sim.contactoPoliciaTimer > 0) {
       sim.contactoPoliciaTimer = Math.max(0, sim.contactoPoliciaTimer - dt * 1.4)
     }
+
+    if (sim.emergenciaTimer > 0) {
+      sim.emergenciaTimer = Math.max(0, sim.emergenciaTimer - dt)
+    }
+    const parpadeoRojo = sim.emergenciaTimer > 0 && Math.sin(sim.transcurrido * 10) > 0
+    if (luzEmergenciaRef.current) {
+      luzEmergenciaRef.current.intensity = parpadeoRojo ? 11.0 : 0
+    }
+    aroTechoMatRefs.current.forEach((mat) => {
+      if (!mat) return
+      if (sim.emergenciaTimer > 0) {
+        mat.color.set(parpadeoRojo ? '#FCA5A5' : '#450A0A')
+        mat.emissive.set('#EF4444')
+        mat.emissiveIntensity = parpadeoRojo ? 2.6 : 0.3
+      } else {
+        mat.color.set('#FFFFFF')
+        mat.emissive.set('#E2E8F0')
+        mat.emissiveIntensity = 1.25
+      }
+    })
 
     // 7. Escape: solo al cruzar hasta la calle exterior (z >= 18.2) o confirmar [E] en SALIDA
     if (botinSetRef.current.size > 0 && sim.z >= 18.2) {
@@ -2307,48 +2371,50 @@ function MundoAtraco({
         <planeGeometry args={[28, 7.0]} />
         <meshStandardMaterial color="#07080C" roughness={0.48} metalness={0.35} />
       </mesh>
-      {/* Auto oscuro de huida esperando en la calle con luces bajas */}
-      <group position={[0, 0, 19.7]} rotation={[0, Math.PI / 2, 0]}>
-        {/* Carrocería baja y cabina estilizada */}
-        <mesh position={[0, 0.48, 0]}>
-          <boxGeometry args={[1.9, 0.56, 4.35]} />
-          <meshStandardMaterial color="#0B0D12" metalness={0.86} roughness={0.2} />
-        </mesh>
-        <mesh position={[0, 0.92, -0.22]}>
-          <boxGeometry args={[1.64, 0.46, 2.25]} />
-          <meshStandardMaterial color="#0E1118" metalness={0.85} roughness={0.22} />
-        </mesh>
-        {/* Parabrisas y cristales polarizados */}
-        <mesh position={[0, 0.92, -0.22]}>
-          <boxGeometry args={[1.68, 0.34, 2.02]} />
-          <meshStandardMaterial color="#05070B" metalness={0.95} roughness={0.12} />
-        </mesh>
-        {/* Faros delanteros cálidos y luces traseras rojas */}
-        {[-0.64, 0.64].map((lx) => (
-          <group key={`faro-${lx}`}>
-            <mesh position={[lx, 0.52, 2.18]}>
-              <boxGeometry args={[0.34, 0.12, 0.04]} />
-              <meshStandardMaterial color="#FFFBEB" emissive="#FDE68A" emissiveIntensity={2.8} />
+      {/* Auto oscuro de huida: solo aparece afuera al tener botín (nunca al inicio) */}
+      {listoParaEscapar &&
+        [
+          { pos: [0, 0, 19.7] as [number, number, number], rot: Math.PI / 2 },
+          { pos: [0, 0, -43.6] as [number, number, number], rot: Math.PI / 2 },
+        ].map((veh, vIdx) => (
+          <group key={`auto-huida-${vIdx}`} position={veh.pos} rotation={[0, veh.rot, 0]}>
+            <mesh position={[0, 0.48, 0]}>
+              <boxGeometry args={[1.9, 0.56, 4.35]} />
+              <meshStandardMaterial color="#0B0D12" metalness={0.86} roughness={0.2} />
             </mesh>
-            <mesh position={[lx, 0.54, -2.18]}>
-              <boxGeometry args={[0.36, 0.11, 0.04]} />
-              <meshStandardMaterial color="#FCA5A5" emissive="#EF4444" emissiveIntensity={2.6} />
+            <mesh position={[0, 0.92, -0.22]}>
+              <boxGeometry args={[1.64, 0.46, 2.25]} />
+              <meshStandardMaterial color="#0E1118" metalness={0.85} roughness={0.22} />
             </mesh>
+            <mesh position={[0, 0.92, -0.22]}>
+              <boxGeometry args={[1.68, 0.34, 2.02]} />
+              <meshStandardMaterial color="#05070B" metalness={0.95} roughness={0.12} />
+            </mesh>
+            {[-0.64, 0.64].map((lx) => (
+              <group key={`faro-${lx}`}>
+                <mesh position={[lx, 0.52, 2.18]}>
+                  <boxGeometry args={[0.34, 0.12, 0.04]} />
+                  <meshStandardMaterial color="#FFFBEB" emissive="#FDE68A" emissiveIntensity={2.8} />
+                </mesh>
+                <mesh position={[lx, 0.54, -2.18]}>
+                  <boxGeometry args={[0.36, 0.11, 0.04]} />
+                  <meshStandardMaterial color="#FCA5A5" emissive="#EF4444" emissiveIntensity={2.6} />
+                </mesh>
+              </group>
+            ))}
+            {[
+              [-0.92, 1.32],
+              [0.92, 1.32],
+              [-0.92, -1.32],
+              [0.92, -1.32],
+            ].map(([wx, wz], idx) => (
+              <mesh key={`rueda-${idx}`} position={[wx, 0.3, wz]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[0.3, 0.3, 0.22, 18]} />
+                <meshStandardMaterial color="#18181B" roughness={0.65} metalness={0.45} />
+              </mesh>
+            ))}
           </group>
         ))}
-        {/* Cuatro ruedas con rines metálicos */}
-        {[
-          [-0.92, 1.32],
-          [0.92, 1.32],
-          [-0.92, -1.32],
-          [0.92, -1.32],
-        ].map(([wx, wz], idx) => (
-          <mesh key={`rueda-${idx}`} position={[wx, 0.3, wz]} rotation={[0, 0, Math.PI / 2]}>
-            <cylinderGeometry args={[0.3, 0.3, 0.22, 18]} />
-            <meshStandardMaterial color="#18181B" roughness={0.65} metalness={0.45} />
-          </mesh>
-        ))}
-      </group>
       {[-5.6, -2.5, 2.5, 5.6].map((bx) => (
         <group key={`bolardo-${bx}`} position={[bx, 0, 16.5]}>
           <mesh position={[0, 0.42, 0]}>
@@ -2486,17 +2552,54 @@ function MundoAtraco({
             />
           </mesh>
         </group>
+        {/* Reja metálica de cierre frontal que baja al robar sin sabotear */}
+        <group ref={rejaEntradaRef} position={[0, 3.55, -0.18]}>
+          <mesh position={[0, 1.62, 0]}>
+            <boxGeometry args={[3.72, 0.12, 0.08]} />
+            <meshStandardMaterial color="#181A22" metalness={0.85} roughness={0.25} />
+          </mesh>
+          {[-1.5, -1.0, -0.5, 0, 0.5, 1.0, 1.5].map((rx) => (
+            <mesh key={`barrote-${rx}`} position={[rx, 0, 0]}>
+              <cylinderGeometry args={[0.025, 0.025, 3.3, 8]} />
+              <meshStandardMaterial color="#272A36" metalness={0.88} roughness={0.22} />
+            </mesh>
+          ))}
+          {[-1.1, -0.35, 0.4, 1.15].map((ry) => (
+            <mesh key={`travesano-${ry}`} position={[0, ry, 0]}>
+              <boxGeometry args={[3.68, 0.045, 0.045]} />
+              <meshStandardMaterial color="#1F222D" metalness={0.85} roughness={0.28} />
+            </mesh>
+          ))}
+          <mesh position={[0, 1.58, -0.06]}>
+            <sphereGeometry args={[0.065, 12, 12]} />
+            <meshStandardMaterial
+              color={listoParaEscapar && !sabotajeActivo ? '#EF4444' : '#34D399'}
+              emissive={listoParaEscapar && !sabotajeActivo ? '#EF4444' : '#10B981'}
+              emissiveIntensity={2.0}
+            />
+          </mesh>
+        </group>
       </group>
+
+      {/* Luz de emergencia roja para toda la tienda */}
+      <pointLight ref={luzEmergenciaRef} position={[0, 4.6, -15]} color="#EF4444" intensity={0} distance={48} decay={1.2} />
 
       {/* Techo arquitectónico amplio y aros luminosos */}
       <mesh position={[0, 5.45, -14.5]}>
         <boxGeometry args={[21.4, 0.25, 54]} />
         <meshStandardMaterial color="#090A0F" roughness={0.62} />
       </mesh>
-      {[-31.0, -18.4, -7.0, 4.4].map((rz) => (
+      {[-31.0, -18.4, -7.0, 4.4].map((rz, idx) => (
         <mesh key={`aro-${rz}`} rotation={[Math.PI / 2, 0, 0]} position={[0, 5.22, rz]}>
           <torusGeometry args={[2.35, 0.026, 10, 48]} />
-          <meshStandardMaterial color="#FFFFFF" emissive="#E2E8F0" emissiveIntensity={1.25} />
+          <meshStandardMaterial
+            ref={(el) => {
+              aroTechoMatRefs.current[idx] = el
+            }}
+            color="#FFFFFF"
+            emissive="#E2E8F0"
+            emissiveIntensity={1.25}
+          />
         </mesh>
       ))}
       {[-34, -26, -18, -10, -2, 6].map((bz) => (

@@ -253,3 +253,106 @@ export function reproducirPuertaVidrio(silenciado: boolean): void {
     // Ignorar errores de audio
   }
 }
+
+/** Reproduce un chasquido corto de estática de radio policial (kshh). */
+export function reproducirEstaticaRadio(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const duracion = 0.11
+    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duracion), ctx.sampleRate)
+    const datos = buffer.getChannelData(0)
+    for (let i = 0; i < datos.length; i++) {
+      datos[i] = (Math.random() * 2 - 1) * 0.7
+    }
+    const fuente = ctx.createBufferSource()
+    fuente.buffer = buffer
+    const filtro = ctx.createBiquadFilter()
+    filtro.type = 'bandpass'
+    filtro.frequency.setValueAtTime(2200, ahora)
+    filtro.Q.setValueAtTime(1.8, ahora)
+    const ganancia = ctx.createGain()
+    ganancia.gain.setValueAtTime(0.055, ahora)
+    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + duracion)
+    fuente.connect(filtro)
+    filtro.connect(ganancia)
+    ganancia.connect(ctx.destination)
+    fuente.start(ahora)
+    fuente.stop(ahora + duracion)
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce el sonido rápido de cierre de bolso al guardar una prenda. */
+export function reproducirCierreMochila(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const ganancia = ctx.createGain()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(680, ahora)
+    osc.frequency.exponentialRampToValueAtTime(1650, ahora + 0.12)
+    ganancia.gain.setValueAtTime(0.032, ahora)
+    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.13)
+    osc.connect(ganancia)
+    ganancia.connect(ctx.destination)
+    osc.start(ahora)
+    osc.stop(ahora + 0.14)
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce un latido cardíaco doble sutil en momentos de peligro cercano. */
+export function reproducirLatidoCorazon(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    ;[0, 0.18].forEach((offset, idx) => {
+      const osc = ctx.createOscillator()
+      const ganancia = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(idx === 0 ? 54 : 46, ahora + offset)
+      osc.frequency.exponentialRampToValueAtTime(30, ahora + offset + 0.12)
+      ganancia.gain.setValueAtTime(idx === 0 ? 0.08 : 0.055, ahora + offset)
+      ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + offset + 0.13)
+      osc.connect(ganancia)
+      ganancia.connect(ctx.destination)
+      osc.start(ahora + offset)
+      osc.stop(ahora + offset + 0.14)
+    })
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce un pulso de alarma de emergencia al activarse las luces rojas. */
+export function reproducirAlarmaEmergencia(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const ganancia = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(520, ahora)
+    osc.frequency.linearRampToValueAtTime(390, ahora + 0.22)
+    ganancia.gain.setValueAtTime(0.045, ahora)
+    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.24)
+    osc.connect(ganancia)
+    ganancia.connect(ctx.destination)
+    osc.start(ahora)
+    osc.stop(ahora + 0.25)
+  } catch {
+    // Ignorar errores de audio
+  }
+}

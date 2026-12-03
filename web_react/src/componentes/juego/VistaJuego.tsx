@@ -25,8 +25,12 @@ import EscenaAtraco, {
 } from './EscenaAtraco'
 import {
   reproducirAcordeEscape,
+  reproducirAlarmaEmergencia,
+  reproducirCierreMochila,
+  reproducirEstaticaRadio,
   reproducirGolpeSigilo,
   reproducirHumo,
+  reproducirLatidoCorazon,
   reproducirPasoMarmol,
   reproducirPuertaVidrio,
   reproducirPulsoSabotaje,
@@ -98,6 +102,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const [segundosRestantes, setSegundosRestantes] = useState(90)
   const [humoDisponible, setHumoDisponible] = useState(true)
   const [humoActivoSeg, setHumoActivoSeg] = useState(0)
+  const [policiaCerca, setPoliciaCerca] = useState(false)
   const [joyCorriendo, setJoyCorriendo] = useState(false)
   const [listaRobada, setListaRobada] = useState<PrendaCatalogo[]>([])
   const [cercano, setCercano] = useState<InteraccionCercana>(null)
@@ -162,6 +167,16 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     }, intervaloMs)
     return () => window.clearInterval(timer)
   }, [estadoRonda, pausado, silenciado, contactoPct, sospechaPct, segundosRestantes])
+  useEffect(() => {
+    if (estadoRonda !== 'jugando' || pausado || silenciado) return
+    const urgenciaTiempo =
+      segundosRestantes <= 15 && segundosRestantes < CONFIG_DIFICULTADES[dificultad].tiempoSeg
+    if (!policiaCerca && !urgenciaTiempo) return
+    const timer = window.setInterval(() => {
+      reproducirLatidoCorazon(silenciadoRef.current)
+    }, 680)
+    return () => window.clearInterval(timer)
+  }, [estadoRonda, pausado, silenciado, policiaCerca, segundosRestantes, dificultad])
 
   const radarJugadorRef = useRef<SVGGElement | null>(null)
   const radarRuidoRef = useRef<SVGCircleElement | null>(null)
@@ -470,6 +485,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const alCompletarRobo = useCallback(
     (prenda: PrendaCatalogo) => {
       reproducirSonidoRobo(silenciado)
+      reproducirCierreMochila(silenciado)
       setListaRobada((prev) => {
         if (prev.some((p) => p.id === prenda.id)) return prev
         const siguiente = [...prev, prenda]
@@ -501,6 +517,14 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
 
   const alAbrirPuerta = useCallback(() => {
     reproducirPuertaVidrio(silenciado)
+  }, [silenciado])
+
+  const alRadioPolicia = useCallback(() => {
+    reproducirEstaticaRadio(silenciado)
+  }, [silenciado])
+
+  const alEmergencia = useCallback(() => {
+    reproducirAlarmaEmergencia(silenciado)
   }, [silenciado])
 
   const alActualizarSabotaje = useCallback((rest: number, enf: number) => {
@@ -578,6 +602,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       humoDisponibleRef.current = true
       setHumoDisponible(true)
       setHumoActivoSeg(0)
+      setPoliciaCerca(false)
       setJoyCorriendo(false)
       reiniciarEntradas()
       setListaRobada([])
@@ -713,6 +738,9 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           alGolpearPolicia={alGolpearPolicia}
           alPaso={alPaso}
           alAbrirPuerta={alAbrirPuerta}
+          alRadioPolicia={alRadioPolicia}
+          alEmergencia={alEmergencia}
+          alActualizarPeligro={setPoliciaCerca}
           alActualizarSabotaje={alActualizarSabotaje}
           alActualizarTiempo={setSegundosRestantes}
           alActualizarSigilo={alActualizarSigilo}
@@ -747,6 +775,18 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </div>
           )}
         </div>
+      )}
+
+      {/* Viñeta sutil de pasamontañas en los bordes */}
+      {estadoRonda === 'jugando' && (
+        <div
+          aria-hidden="true"
+          style={{
+            background:
+              'radial-gradient(circle at center, transparent 58%, rgba(4, 5, 8, 0.72) 100%)',
+          }}
+          className="pointer-events-none fixed inset-0 z-10"
+        />
       )}
 
       {/* Viñeta de alerta policial o captura */}
@@ -1074,7 +1114,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           ) : cercano ? (
             <button
               type="button"
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse') return
                 entradaRef.current.interactuar = true
               }}
               onPointerUp={() => {
@@ -1277,7 +1318,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </button>
             <button
               type="button"
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                if (e.pointerType === 'mouse') return
                 entradaRef.current.interactuar = true
               }}
               onPointerUp={() => {
