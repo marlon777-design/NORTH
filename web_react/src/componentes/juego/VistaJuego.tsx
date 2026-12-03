@@ -588,9 +588,11 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         )
         const cantRobada = listaRobadaRef.current.length + extrasRobadosRef.current.length
         if (cantRobada >= MIN_PRENDAS_BONO) {
+          const esTryhard = dificultadRef.current === 'tryhard'
+          const pct = esTryhard ? (cantRobada >= 8 ? 20 : 15) : cantRobada >= 8 ? 10 : 5
           const bono = {
-            codigo: cantRobada >= 8 ? 'NORTH15' : 'NORTH10',
-            porcentaje: cantRobada >= 8 ? 15 : 10,
+            codigo: `NORTH${pct}`,
+            porcentaje: pct,
           }
           setBonoDesbloqueado(bono)
           try {
@@ -1405,8 +1407,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               Infiltrate por la puerta principal, fuerza la vitrina VIP del fondo o reúne al menos 5 prendas y escapa antes de que termine el tiempo.
             </p>
 
-            <div className="mt-4 grid grid-cols-3 gap-1.5">
-              {(['normal', 'contrarreloj', 'tryhard'] as DificultadAtraco[]).map((idDif) => {
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {(['normal', 'tryhard'] as DificultadAtraco[]).map((idDif) => {
                 const activa = dificultad === idDif
                 return (
                   <button
@@ -1504,8 +1506,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               <p className="text-[10px] font-mono uppercase tracking-[0.16em] text-zinc-300">
                 Dificultad (reinicia la ronda)
               </p>
-              <div className="mt-2.5 grid grid-cols-3 gap-1.5">
-                {(['normal', 'contrarreloj', 'tryhard'] as DificultadAtraco[]).map((idDif) => {
+              <div className="mt-2.5 grid grid-cols-2 gap-2">
+                {(['normal', 'tryhard'] as DificultadAtraco[]).map((idDif) => {
                   const activa = dificultad === idDif
                   return (
                     <button

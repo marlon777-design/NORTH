@@ -40,7 +40,7 @@ export interface PuestoBotin {
 }
 
 /** Modos de dificultad seleccionables para la ronda. */
-export type DificultadAtraco = 'normal' | 'contrarreloj' | 'tryhard'
+export type DificultadAtraco = 'normal' | 'tryhard'
 
 export const CONFIG_DIFICULTADES: Record<
   DificultadAtraco,
@@ -55,23 +55,16 @@ export const CONFIG_DIFICULTADES: Record<
   normal: {
     etiqueta: 'Normal',
     tiempoSeg: 95,
-    factorPatrulla: 0.9,
+    factorPatrulla: 0.85,
     multiplicadorBotin: 1.0,
-    descripcion: '95s · Patrulla básica',
-  },
-  contrarreloj: {
-    etiqueta: 'Contrarreloj',
-    tiempoSeg: 55,
-    factorPatrulla: 1.25,
-    multiplicadorBotin: 1.45,
-    descripcion: '55s · Ritmo rápido · Botín ×1.45',
+    descripcion: '95s · Fácil · Descuento menor (5%–10%)',
   },
   tryhard: {
     etiqueta: 'Tryhard',
     tiempoSeg: 55,
-    factorPatrulla: 1.78,
+    factorPatrulla: 1.68,
     multiplicadorBotin: 2.2,
-    descripcion: '55s · Casi imposible · Botín ×2.2',
+    descripcion: '55s · Muy difícil · Mayor descuento (15%–20%)',
   },
 }
 
@@ -2157,9 +2150,11 @@ function MundoAtraco({
 
         if (loVe) {
           avistadoEsteFrame = true
-          p.objetivoX = sim.x
-          p.objetivoZ = sim.z
-          p.alertaTimer = 4.2
+          // Predice levemente el desplazamiento del jugador al perseguirlo
+          const factorPred = p.estado === 'persecucion' ? 1.05 : 0.35
+          p.objetivoX = THREE.MathUtils.clamp(sim.x + mx * factorPred, -LIMITE_X_ARENA, LIMITE_X_ARENA)
+          p.objetivoZ = THREE.MathUtils.clamp(sim.z + mz * factorPred, LIMITE_Z_FONDO, FACHADA_Z - 0.5)
+          p.alertaTimer = 4.6
           const prevEstado = p.estado
           p.estado = sim.sospecha >= 0.4 ? 'persecucion' : 'alerta'
           if (p.estado === 'persecucion' && prevEstado !== 'persecucion') {
@@ -2175,13 +2170,13 @@ function MundoAtraco({
           }
           const cercania = 1 - dist / rangoVisionDif
           const factorAgachado = sim.agachado ? 0.72 : 1.0
-          const multTryhard = dificultad === 'tryhard' ? 1.35 : 1.0
+          const multTryhard = dificultad === 'tryhard' ? 1.3 : 1.0
           maxSubidaSospecha = Math.max(maxSubidaSospecha, (0.95 + cercania * 0.95) * factorAgachado * multTryhard)
         } else if (oyeRuido && p.estado === 'patrulla') {
           p.estado = 'alerta'
           p.objetivoX = sim.x
           p.objetivoZ = sim.z
-          p.alertaTimer = 3.8
+          p.alertaTimer = 4.2
           const ahoraMs = performance.now()
           if (ahoraMs - sim.ultimaRadioMs > 1400) {
             sim.ultimaRadioMs = ahoraMs
@@ -2199,13 +2194,16 @@ function MundoAtraco({
               const tdx = p.objetivoX - p.x
               const tdz = p.objetivoZ - p.z
               const tdist = Math.hypot(tdx, tdz)
-              const yawObj = Math.atan2(tdx, tdz)
-              p.yaw = girarHaciaYaw(p.yaw, yawObj, 6.5, dt)
               if (tdist > 0.65) {
-                const vel = (p.estado === 'persecucion' ? 3.1 : 2.55) * factorIntensidad
+                const yawObj = Math.atan2(tdx, tdz)
+                p.yaw = girarHaciaYaw(p.yaw, yawObj, 6.8, dt)
+                const vel = (p.estado === 'persecucion' ? 3.2 : 2.6) * factorIntensidad
                 p.x += (tdx / tdist) * vel * dt
                 p.z += (tdz / tdist) * vel * dt
                 p.fasePaso += dt * vel * 3.1
+              } else if (!loVe) {
+                // Al llegar al último punto visto, barre la zona mirando a ambos lados
+                p.yaw += Math.sin(sim.transcurrido * 3.6 + i) * dt * 2.4
               }
             }
           } else {
