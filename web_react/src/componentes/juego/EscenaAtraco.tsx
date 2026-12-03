@@ -1371,6 +1371,7 @@ function MundoAtraco({
     escondido: false,
     clicVipDado: false,
     ultimoInteractuarProbador: false,
+    ultimoClicAccion: false,
     ultimaRadioMs: 0,
     ultimoPeligroReportado: false,
     sospecha: 0,
@@ -1423,6 +1424,7 @@ function MundoAtraco({
       escondido: false,
       clicVipDado: false,
       ultimoInteractuarProbador: false,
+      ultimoClicAccion: false,
       ultimaRadioMs: 0,
       ultimoPeligroReportado: false,
       sospecha: 0,
@@ -1978,43 +1980,20 @@ function MundoAtraco({
       sim.ultimoInteractuarProbador = false
     }
 
+    const clicNuevo = accionActiva && !sim.ultimoClicAccion
+    sim.ultimoClicAccion = accionActiva
+
     if (
       (mejorPrenda || mejorCuadro || cercaDinero || cercaSabotaje || cercaSalida) &&
       policiaEspaldaIdx === null &&
-      accionActiva
+      clicNuevo
     ) {
-      if (sim.claveAccion !== sigClave) {
-        sim.claveAccion = sigClave
-        sim.tiempoAccion = 0
-        sim.clicVipDado = false
-      }
-      const requerido = cercaSalida
-        ? 0.65
-        : cercaSabotaje
-          ? TIEMPO_SABOTAJE_SEG
-          : cercaDinero
-            ? 1.35
-            : mejorCuadro
-              ? 1.15
-              : mejorPrenda?.esVip
-                ? 1.65
-                : TIEMPO_ROBO_SEG
-      sim.tiempoAccion = Math.min(requerido, sim.tiempoAccion + dt)
-      const pct = sim.tiempoAccion / requerido
-      if (mejorPrenda?.esVip && !sim.clicVipDado && pct >= 0.45) {
-        sim.clicVipDado = true
-        alClickCerradura?.()
-      }
-      if (anilloProgresoRef.current) {
-        anilloProgresoRef.current.style.strokeDashoffset = (113.1 * (1 - pct)).toFixed(2)
-      }
-      if (sim.tiempoAccion >= requerido) {
-        if (mejorPrenda?.esVip) alClickCerradura?.()
-        sim.claveAccion = null
-        sim.tiempoAccion = 0
-        sim.ultimaClaveCercana = null
-        if (anilloProgresoRef.current) anilloProgresoRef.current.style.strokeDashoffset = '113.1'
-        alCambiarCercano(null)
+      if (mejorPrenda?.esVip) alClickCerradura?.()
+      sim.claveAccion = null
+      sim.tiempoAccion = 0
+      sim.ultimaClaveCercana = null
+      if (anilloProgresoRef.current) anilloProgresoRef.current.style.strokeDashoffset = '113.1'
+      alCambiarCercano(null)
         if (cercaSalida) {
           sim.terminado = true
           alTerminarRonda('escapado')
@@ -2076,7 +2055,6 @@ function MundoAtraco({
             }
           }
         }
-      }
     } else {
       sim.claveAccion = null
       sim.tiempoAccion = 0

@@ -1211,20 +1211,20 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   }`}
                 >
                   {cercano.tipo === 'salida'
-                    ? 'Mantén Clic Izq para escapar por SALIDA'
+                    ? 'Clic Izq para escapar por SALIDA'
                     : cercano.tipo === 'probador'
                       ? cercano.escondido
                         ? 'Clic Izq para salir del vestidor'
                         : 'Clic Izq para esconderte en vestidor'
                       : cercano.tipo === 'dinero'
-                        ? `Mantén Clic Izq para robar efectivo — ${formatearCOP(cercano.precio)}`
+                        ? `Clic Izq para robar efectivo — ${formatearCOP(cercano.precio)}`
                         : cercano.tipo === 'cuadro'
-                          ? `Mantén Clic Izq para robar cuadro — ${formatearCOP(cercano.precio)}`
+                          ? `Clic Izq para robar cuadro — ${formatearCOP(cercano.precio)}`
                           : cercano.tipo === 'sabotaje'
-                            ? 'Mantén Clic Izq para apagar sensores (7s)'
+                            ? 'Clic Izq para apagar sensores (7s)'
                             : cercano.esVip
-                              ? `Mantén Clic Izq para forzar vitrina VIP — ${formatearCOP(cercano.prenda.precio * 2)}`
-                              : `Mantén Clic Izq para robar — ${formatearCOP(cercano.prenda.precio)}`}
+                              ? `Clic Izq para robar vitrina VIP — ${formatearCOP(cercano.prenda.precio * 2)}`
+                              : `Clic Izq para robar — ${formatearCOP(cercano.prenda.precio)}`}
                 </p>
                 <p className="text-xs text-zinc-200">
                   {cercano.tipo === 'salida'
