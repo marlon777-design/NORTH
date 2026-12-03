@@ -219,6 +219,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     agacharse: false,
     saltar: false,
     interactuar: false,
+    ratonIzqAbajo: false,
     disparoGiro180: 0,
     disparoGolpe: 0,
     impulsoRueda: 0,
@@ -252,6 +253,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       agacharse: false,
       saltar: false,
       interactuar: false,
+      ratonIzqAbajo: false,
       disparoGiro180: giroActual,
       disparoGolpe: golpeActual,
       impulsoRueda: 0,
@@ -287,7 +289,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         codigo === 'ControlRight'
       ) {
         entradaRef.current.correr = abajo
-      } else if (k === 'e') entradaRef.current.interactuar = abajo
+      }
     }
 
     const alPresionar = (e: KeyboardEvent) => {
@@ -343,6 +345,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
 
     const alSoltarRaton = () => {
       arrastreVistaRef.current.activo = false
+      entradaRef.current.ratonIzqAbajo = false
     }
 
     const alPresionarRatonGlobal = (e: MouseEvent) => {
@@ -354,6 +357,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       ) {
         return
       }
+      entradaRef.current.ratonIzqAbajo = true
       if (document.pointerLockElement) {
         entradaRef.current.disparoGolpe += 1
       }
@@ -1063,7 +1067,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                     fill="#22C55E"
                   />
                 )}
-                {[0, 1, 2, 3].map((i) => (
+                {[0, 1, 2, 3, 4, 5].map((i) => (
                   <line
                     key={`rl-${i}`}
                     ref={(el) => {
@@ -1156,8 +1160,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           ) : cercano ? (
             <button
               type="button"
-              onPointerDown={(e) => {
-                if (e.pointerType === 'mouse') return
+              onPointerDown={() => {
                 entradaRef.current.interactuar = true
               }}
               onPointerUp={() => {
@@ -1207,20 +1210,20 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   }`}
                 >
                   {cercano.tipo === 'salida'
-                    ? 'Mantén [E] para escapar por SALIDA'
+                    ? 'Mantén Clic Izq para escapar por SALIDA'
                     : cercano.tipo === 'probador'
                       ? cercano.escondido
-                        ? 'Pulsa [E] para salir del vestidor'
-                        : 'Pulsa [E] para esconderte en vestidor'
+                        ? 'Clic Izq para salir del vestidor'
+                        : 'Clic Izq para esconderte en vestidor'
                       : cercano.tipo === 'dinero'
-                        ? `Mantén [E] para robar efectivo — ${formatearCOP(cercano.precio)}`
+                        ? `Mantén Clic Izq para robar efectivo — ${formatearCOP(cercano.precio)}`
                         : cercano.tipo === 'cuadro'
-                          ? `Mantén [E] para robar cuadro — ${formatearCOP(cercano.precio)}`
+                          ? `Mantén Clic Izq para robar cuadro — ${formatearCOP(cercano.precio)}`
                           : cercano.tipo === 'sabotaje'
-                            ? 'Mantén [E] para apagar sensores (7s)'
+                            ? 'Mantén Clic Izq para apagar sensores (7s)'
                             : cercano.esVip
-                              ? `Mantén [E] para forzar vitrina VIP — ${formatearCOP(cercano.prenda.precio * 2)}`
-                              : `Mantén [E] para robar — ${formatearCOP(cercano.prenda.precio)}`}
+                              ? `Mantén Clic Izq para forzar vitrina VIP — ${formatearCOP(cercano.prenda.precio * 2)}`
+                              : `Mantén Clic Izq para robar — ${formatearCOP(cercano.prenda.precio)}`}
                 </p>
                 <p className="text-xs text-zinc-200">
                   {cercano.tipo === 'salida'
@@ -1244,8 +1247,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   ? 'Apagón activo: escapa por SALIDA al fondo o puerta frontal'
                   : 'Puerta frontal sellada · Escapa por SALIDA al fondo'
                 : punteroBloqueado
-                  ? 'WASD mover · [Espacio] Saltar · [SHIFT/CTRL] Correr · [C] Agacharse · [E] Robar'
-                  : 'Arrastra 360° · WASD · [Espacio] Saltar · [SHIFT/CTRL] Correr · [C] Agacharse · [E] Robar'}
+                  ? 'WASD mover · [Espacio] Saltar · [SHIFT/CTRL] Correr · [C] Agacharse · [Clic Izq] Robar'
+                  : 'Arrastra 360° · WASD · [Espacio] Saltar · [SHIFT/CTRL] Correr · [C] Agacharse · [Clic Izq] Robar'}
             </div>
           )}
         </div>
@@ -1365,8 +1368,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </button>
             <button
               type="button"
-              onPointerDown={(e) => {
-                if (e.pointerType === 'mouse') return
+              onPointerDown={() => {
                 entradaRef.current.interactuar = true
               }}
               onPointerUp={() => {
@@ -1382,7 +1384,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               }`}
             >
               <span className="sm:hidden">Robar</span>
-              <span className="hidden sm:inline">Robar / Sabotear [E]</span>
+              <span className="hidden sm:inline">Robar / Sabotear [Clic]</span>
             </button>
           </div>
         </>

@@ -121,6 +121,7 @@ export interface EstadoEntradaAtraco {
   agacharse: boolean
   saltar: boolean
   interactuar: boolean
+  ratonIzqAbajo?: boolean
   disparoGiro180: number
   disparoGolpe: number
   impulsoRueda: number
@@ -220,12 +221,12 @@ export const CUADROS_ARTE = [
   { id: 'cuadro-4', nombre: 'Retrato Imperial VIP', precio: 520_000, x: 9.95, z: -45.5, rotY: -Math.PI / 2, color: '#FDE68A' },
 ]
 
-/** Módulos móviles bajos en el piso para saltar encima o dañar al caer sobre ellos. */
+/** Robots aspiradora de seguridad redondos que patrullan en 2D por todo el piso. */
 export const OBSTACULOS_PISO = [
-  { id: 'obs-1', z: -4.2, amp: 3.1, vel: 1.55, fase: 0.2 },
-  { id: 'obs-2', z: -16.2, amp: 3.3, vel: 1.8, fase: 1.7 },
-  { id: 'obs-3', z: -29.4, amp: 3.2, vel: 2.0, fase: 3.1 },
-  { id: 'obs-4', z: -42.4, amp: 3.4, vel: 2.15, fase: 4.5 },
+  { id: 'obs-1', x0: -3.2, z0: -4.2, vx: 2.35, vz: 1.65 },
+  { id: 'obs-2', x0: 3.6, z0: -16.2, vx: -2.55, vz: 1.85 },
+  { id: 'obs-3', x0: -2.4, z0: -29.4, vx: 2.65, vz: -1.95 },
+  { id: 'obs-4', x0: 2.8, z0: -42.4, vx: -2.85, vz: 2.05 },
 ]
 
 export const POSICION_DINERO = { x: 0, z: -53.0, precio: 750_000 }
@@ -297,11 +298,12 @@ interface BarreraLaser {
 }
 
 const BARRERAS_LASER: BarreraLaser[] = [
-  { zBase: -1.4, zAmp: 1.35, frec: 0.88, zAmp2: 0.55, frec2: 1.65, fase: 0.2, minX: -3.4, maxX: 3.4 },
-  { zBase: -12.8, zAmp: 1.45, frec: 1.12, zAmp2: 0.5, frec2: 1.95, fase: 1.9, minX: -3.4, maxX: 3.4 },
-  { zBase: -24.2, zAmp: 1.35, frec: 1.28, zAmp2: 0.55, frec2: 2.15, fase: 3.4, minX: -3.4, maxX: 3.4 },
-  // Cuarta barrera más exigente en la zona trasera antes de SALIDA (esquivable por los costados)
-  { zBase: -35.6, zAmp: 1.2, frec: 1.45, zAmp2: 0.48, frec2: 2.4, fase: 4.7, minX: -3.5, maxX: 3.5 },
+  { zBase: -1.4, zAmp: 1.35, frec: 0.92, zAmp2: 0.55, frec2: 1.7, fase: 0.2, minX: -3.5, maxX: 3.5 },
+  { zBase: -10.2, zAmp: 1.45, frec: 1.1, zAmp2: 0.5, frec2: 1.95, fase: 1.4, minX: -3.5, maxX: 3.5 },
+  { zBase: -19.8, zAmp: 1.4, frec: 1.22, zAmp2: 0.52, frec2: 2.05, fase: 2.6, minX: -3.5, maxX: 3.5 },
+  { zBase: -29.6, zAmp: 1.35, frec: 1.32, zAmp2: 0.55, frec2: 2.2, fase: 3.8, minX: -3.5, maxX: 3.5 },
+  { zBase: -39.4, zAmp: 1.25, frec: 1.44, zAmp2: 0.5, frec2: 2.35, fase: 4.9, minX: -3.6, maxX: 3.6 },
+  { zBase: -49.2, zAmp: 1.2, frec: 1.52, zAmp2: 0.48, frec2: 2.45, fase: 5.8, minX: -3.6, maxX: 3.6 },
 ]
 
 interface BarridoCamara {
@@ -1380,6 +1382,7 @@ function MundoAtraco({
     velY: 0,
     enSuelo: true,
     obstaculosDanados: [false, false, false, false],
+    obstaculosPos: OBSTACULOS_PISO.map((o) => ({ x: o.x0, z: o.z0, vx: o.vx, vz: o.vz })),
     posAntesProbador: null as { x: number; z: number; yaw: number } | null,
     capturando: null as { x: number; z: number; timer: number } | null,
     golpeAnimTimer: 0,
@@ -1431,6 +1434,7 @@ function MundoAtraco({
       velY: 0,
       enSuelo: true,
       obstaculosDanados: [false, false, false, false],
+      obstaculosPos: OBSTACULOS_PISO.map((o) => ({ x: o.x0, z: o.z0, vx: o.vx, vz: o.vz })),
       posAntesProbador: null,
       capturando: null,
       golpeAnimTimer: 0,
@@ -1707,33 +1711,51 @@ function MundoAtraco({
     sim.x = THREE.MathUtils.clamp(sigX, -LIMITE_X_ARENA, LIMITE_X_ARENA)
     sim.z = THREE.MathUtils.clamp(sigZ, LIMITE_Z_FONDO, LIMITE_Z_CALLE)
 
-    // Obstáculos móviles en el piso: se pueden saltar encima o dañar al caer sobre ellos
+    // Robots aspiradora redondos: patrullan en todas direcciones (X y Z)
     for (let oi = 0; oi < OBSTACULOS_PISO.length; oi++) {
-      const ob = OBSTACULOS_PISO[oi]
       const danado = sim.obstaculosDanados[oi]
-      const ox = danado ? 0 : Math.sin(sim.transcurrido * ob.vel + ob.fase) * ob.amp
+      const st = sim.obstaculosPos[oi]
+      if (!danado && st) {
+        st.x += st.vx * dt
+        st.z += st.vz * dt
+        if (st.x > 6.8 || st.x < -6.8) {
+          st.x = THREE.MathUtils.clamp(st.x, -6.8, 6.8)
+          st.vx = -st.vx
+        }
+        if (st.z > 7.8 || st.z < -51.2) {
+          st.z = THREE.MathUtils.clamp(st.z, -51.2, 7.8)
+          st.vz = -st.vz
+        }
+      }
       const grp = obstaculoRefs.current[oi]
-      if (grp) {
+      if (grp && st) {
         if (danado) {
           grp.scale.y = THREE.MathUtils.damp(grp.scale.y, 0.22, 10, dt)
         } else {
-          grp.position.x = ox
+          grp.position.set(st.x, 0, st.z)
+          grp.rotation.y += dt * 3.6
           grp.scale.y = 1
         }
       }
-      if (!danado && !sim.escondido) {
-        const distObs = Math.hypot(sim.x - ox, sim.z - ob.z)
+      if (!danado && st && !sim.escondido) {
+        const dxo = sim.x - st.x
+        const dzo = sim.z - st.z
+        const distObs = Math.hypot(dxo, dzo)
         if (distObs < 0.92) {
-          if (sim.posY >= 0.35 && sim.velY <= 0.6) {
+          if (sim.posY >= 0.34 && sim.velY <= 0.6) {
             sim.obstaculosDanados[oi] = true
             sim.velY = 4.6
             sim.enSuelo = false
             sim.sacudidaTimer = 0.24
             alGolpearPolicia()
-          } else if (sim.posY < 0.42) {
-            const empujeZ = sim.z >= ob.z ? 0.65 : -0.65
-            sim.z = THREE.MathUtils.clamp(ob.z + empujeZ, LIMITE_Z_FONDO, LIMITE_Z_CALLE)
-            sim.sospecha = Math.min(0.95, sim.sospecha + 0.14)
+          } else if (sim.posY < 0.4) {
+            const nx = distObs > 0.01 ? dxo / distObs : 0
+            const nz = distObs > 0.01 ? dzo / distObs : 1
+            sim.x = THREE.MathUtils.clamp(st.x + nx * 0.98, -LIMITE_X_ARENA, LIMITE_X_ARENA)
+            sim.z = THREE.MathUtils.clamp(st.z + nz * 0.98, LIMITE_Z_FONDO, LIMITE_Z_CALLE)
+            st.vx = -st.vx
+            st.vz = -st.vz
+            sim.sospecha = Math.min(0.95, sim.sospecha + 0.12)
             sim.sacudidaTimer = 0.16
           }
         }
@@ -1930,7 +1952,9 @@ function MundoAtraco({
       }
     }
 
-    if (cercaProbador && ent.interactuar && !sim.ultimoInteractuarProbador) {
+    const accionActiva = ent.interactuar || (Boolean(ent.ratonIzqAbajo) && policiaEspaldaIdx === null)
+
+    if (cercaProbador && accionActiva && !sim.ultimoInteractuarProbador) {
       sim.ultimoInteractuarProbador = true
       if (!sim.escondido && probadorCercano) {
         sim.posAntesProbador = { x: sim.x, z: sim.z, yaw: sim.yaw }
@@ -1950,14 +1974,14 @@ function MundoAtraco({
       alCambiarEscondido?.(sim.escondido)
       alCambiarCercano({ tipo: 'probador', escondido: sim.escondido })
       sim.ultimaClaveCercana = sim.escondido ? 'probador-salir' : 'probador-entrar'
-    } else if (!ent.interactuar) {
+    } else if (!accionActiva) {
       sim.ultimoInteractuarProbador = false
     }
 
     if (
       (mejorPrenda || mejorCuadro || cercaDinero || cercaSabotaje || cercaSalida) &&
       policiaEspaldaIdx === null &&
-      ent.interactuar
+      accionActiva
     ) {
       if (sim.claveAccion !== sigClave) {
         sim.claveAccion = sigClave
@@ -2912,56 +2936,149 @@ function MundoAtraco({
         <meshStandardMaterial color="#0F1016" roughness={0.6} metalness={0.35} />
       </mesh>
 
-      {/* Cuadros caros en las paredes */}
-      {CUADROS_ARTE.map((c) => {
+      {/* Cuadros de arte de galería con marco biselado, paspartú y foco propio */}
+      {CUADROS_ARTE.map((c, cIdx) => {
         const robado = idsRecolectados.includes(c.id)
         return (
-          <group key={c.id} position={[c.x, 2.1, c.z]} rotation={[0, c.rotY, 0]}>
-            <mesh>
-              <boxGeometry args={[1.45, 1.85, 0.08]} />
-              <meshStandardMaterial color="#D8C7B4" metalness={0.86} roughness={0.22} />
+          <group key={c.id} position={[c.x, 2.15, c.z]} rotation={[0, c.rotY, 0]}>
+            {/* Lámpara superior de galería */}
+            <mesh position={[0, 1.15, 0.22]}>
+              <boxGeometry args={[0.72, 0.06, 0.14]} />
+              <meshStandardMaterial color="#D8C7B4" metalness={0.88} roughness={0.22} />
+            </mesh>
+            <mesh position={[0, 1.12, 0.26]}>
+              <boxGeometry args={[0.56, 0.025, 0.06]} />
+              <meshStandardMaterial color="#FFFBEB" emissive="#FDE68A" emissiveIntensity={1.9} />
+            </mesh>
+            {/* Marco dorado esculpido (4 listones) + fondo oscuro */}
+            <mesh position={[0, 0, -0.02]}>
+              <boxGeometry args={[1.56, 1.98, 0.04]} />
+              <meshStandardMaterial color="#14151C" roughness={0.5} />
+            </mesh>
+            <mesh position={[0, 0.95, 0.03]}>
+              <boxGeometry args={[1.6, 0.09, 0.09]} />
+              <meshStandardMaterial color="#D8C7B4" metalness={0.88} roughness={0.2} />
+            </mesh>
+            <mesh position={[0, -0.95, 0.03]}>
+              <boxGeometry args={[1.6, 0.09, 0.09]} />
+              <meshStandardMaterial color="#D8C7B4" metalness={0.88} roughness={0.2} />
+            </mesh>
+            <mesh position={[-0.755, 0, 0.03]}>
+              <boxGeometry args={[0.09, 1.98, 0.09]} />
+              <meshStandardMaterial color="#D8C7B4" metalness={0.88} roughness={0.2} />
+            </mesh>
+            <mesh position={[0.755, 0, 0.03]}>
+              <boxGeometry args={[0.09, 1.98, 0.09]} />
+              <meshStandardMaterial color="#D8C7B4" metalness={0.88} roughness={0.2} />
             </mesh>
             {!robado && (
-              <mesh position={[0, 0, 0.05]}>
-                <planeGeometry args={[1.22, 1.62]} />
-                <meshStandardMaterial color={c.color} emissive={c.color} emissiveIntensity={0.35} roughness={0.4} />
-              </mesh>
+              <group position={[0, 0, 0.02]}>
+                {/* Paspartú crema */}
+                <mesh>
+                  <planeGeometry args={[1.38, 1.78]} />
+                  <meshStandardMaterial color="#E7DFD3" roughness={0.75} />
+                </mesh>
+                {/* Composición artística en relieve */}
+                <mesh position={[0, 0, 0.012]}>
+                  <planeGeometry args={[1.12, 1.52]} />
+                  <meshStandardMaterial color="#11131A" roughness={0.48} />
+                </mesh>
+                <mesh position={[cIdx % 2 === 0 ? -0.14 : 0.14, 0.18, 0.02]}>
+                  <circleGeometry args={[0.32, 24]} />
+                  <meshStandardMaterial color={c.color} emissive={c.color} emissiveIntensity={0.45} metalness={0.45} roughness={0.3} />
+                </mesh>
+                <mesh position={[cIdx % 2 === 0 ? 0.18 : -0.18, -0.24, 0.024]} rotation={[0, 0, 0.35]}>
+                  <planeGeometry args={[0.52, 0.62]} />
+                  <meshStandardMaterial color="#D8C7B4" metalness={0.6} roughness={0.28} />
+                </mesh>
+              </group>
             )}
           </group>
         )
       })}
 
-      {/* Bóveda / mesa de dinero en efectivo al fondo */}
+      {/* Bóveda blindada de efectivo con dial giratorio y fajos de billetes */}
       <group position={[POSICION_DINERO.x, 0, POSICION_DINERO.z]}>
-        <mesh position={[0, 0.45, 0]}>
-          <boxGeometry args={[1.9, 0.9, 1.05]} />
-          <meshStandardMaterial color="#14161F" metalness={0.78} roughness={0.28} />
+        {/* Cuerpo blindado y zócalo */}
+        <mesh position={[0, 0.08, 0]}>
+          <boxGeometry args={[2.16, 0.16, 1.3]} />
+          <meshStandardMaterial color="#0D0E14" metalness={0.8} roughness={0.3} />
         </mesh>
+        <mesh position={[0, 0.72, 0]}>
+          <boxGeometry args={[1.98, 1.15, 1.12]} />
+          <meshStandardMaterial color="#181B26" metalness={0.84} roughness={0.26} />
+        </mesh>
+        {/* Puerta frontal abierta / marco con dial de combinación */}
+        <mesh position={[-1.08, 0.72, 0.72]} rotation={[0, -0.65, 0]}>
+          <boxGeometry args={[0.92, 1.04, 0.08]} />
+          <meshStandardMaterial color="#272C3A" metalness={0.88} roughness={0.22} />
+        </mesh>
+        <mesh position={[-1.02, 0.76, 0.78]} rotation={[Math.PI / 2, 0, -0.65]}>
+          <cylinderGeometry args={[0.16, 0.16, 0.05, 20]} />
+          <meshStandardMaterial color="#D8C7B4" metalness={0.92} roughness={0.18} />
+        </mesh>
+        {/* LED indicador */}
+        <mesh position={[0.78, 1.2, 0.57]}>
+          <sphereGeometry args={[0.04, 12, 12]} />
+          <meshStandardMaterial
+            color={idsRecolectados.includes('caja-dinero') ? '#EF4444' : '#22C55E'}
+            emissive={idsRecolectados.includes('caja-dinero') ? '#EF4444' : '#22C55E'}
+            emissiveIntensity={2.2}
+          />
+        </mesh>
+        {/* Fajos de billetes con cinta blanca sobre la cubierta */}
         {!idsRecolectados.includes('caja-dinero') &&
-          [-0.45, 0, 0.45].map((bx, i) => (
-            <mesh key={`fajo-${i}`} position={[bx, 0.97, 0]}>
-              <boxGeometry args={[0.32, 0.14, 0.5]} />
-              <meshStandardMaterial color="#15803D" emissive="#16A34A" emissiveIntensity={0.45} roughness={0.45} />
-            </mesh>
+          [-0.52, 0, 0.52].map((bx, i) => (
+            <group key={`fajo-${i}`} position={[bx, 1.36, 0]}>
+              <mesh>
+                <boxGeometry args={[0.36, 0.16, 0.54]} />
+                <meshStandardMaterial color="#15803D" emissive="#16A34A" emissiveIntensity={0.42} roughness={0.42} />
+              </mesh>
+              <mesh>
+                <boxGeometry args={[0.12, 0.166, 0.548]} />
+                <meshStandardMaterial color="#F8FAFC" roughness={0.5} />
+              </mesh>
+            </group>
           ))}
       </group>
 
-      {/* Obstáculos móviles bajos en el piso para saltar o dañar cayendo encima */}
+      {/* Robots aspiradora redondos de seguridad patrullando el piso */}
       {OBSTACULOS_PISO.map((ob, idx) => (
         <group
           key={ob.id}
           ref={(el) => {
             obstaculoRefs.current[idx] = el
           }}
-          position={[0, 0, ob.z]}
+          position={[ob.x0, 0, ob.z0]}
         >
-          <mesh position={[0, 0.28, 0]}>
-            <boxGeometry args={[1.45, 0.52, 0.56]} />
-            <meshStandardMaterial color="#1E202B" metalness={0.76} roughness={0.3} />
+          {/* Chasis circular principal */}
+          <mesh position={[0, 0.12, 0]}>
+            <cylinderGeometry args={[0.52, 0.55, 0.2, 28]} />
+            <meshStandardMaterial color="#11131B" metalness={0.82} roughness={0.25} />
           </mesh>
-          <mesh position={[0, 0.56, 0]}>
-            <boxGeometry args={[1.38, 0.06, 0.48]} />
-            <meshStandardMaterial color="#F59E0B" emissive="#F59E0B" emissiveIntensity={1.6} />
+          {/* Aro luminoso perimetral */}
+          <mesh position={[0, 0.22, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.48, 0.025, 10, 28]} />
+            <meshStandardMaterial color="#F59E0B" emissive="#F59E0B" emissiveIntensity={1.7} />
+          </mesh>
+          {/* Cúpula LiDAR superior */}
+          <mesh position={[0, 0.28, 0]}>
+            <cylinderGeometry args={[0.16, 0.18, 0.1, 20]} />
+            <meshStandardMaterial color="#1F2430" metalness={0.86} roughness={0.22} />
+          </mesh>
+          {/* Sensor frontal rojo */}
+          <mesh position={[0, 0.28, 0.16]}>
+            <sphereGeometry args={[0.042, 12, 12]} />
+            <meshStandardMaterial color="#EF4444" emissive="#EF4444" emissiveIntensity={2.2} />
+          </mesh>
+          {/* Aspas laterales de cepillo */}
+          <mesh position={[0.42, 0.04, 0.22]}>
+            <boxGeometry args={[0.26, 0.02, 0.04]} />
+            <meshStandardMaterial color="#94A3B8" metalness={0.8} roughness={0.3} />
+          </mesh>
+          <mesh position={[-0.42, 0.04, -0.22]}>
+            <boxGeometry args={[0.26, 0.02, 0.04]} />
+            <meshStandardMaterial color="#94A3B8" metalness={0.8} roughness={0.3} />
           </mesh>
         </group>
       ))}
@@ -3064,6 +3181,15 @@ function MundoAtraco({
           <mesh position={[-0.42, 1.25, 0.65]}>
             <boxGeometry args={[0.62, 2.4, 0.04]} />
             <meshStandardMaterial color="#1D1A18" roughness={0.85} />
+          </mesh>
+          {/* Espejo interior y percha metálica */}
+          <mesh position={[0, 1.45, -0.6]}>
+            <planeGeometry args={[0.72, 1.75]} />
+            <meshStandardMaterial color="#CBD5E1" metalness={0.95} roughness={0.08} />
+          </mesh>
+          <mesh position={[0.45, 1.9, -0.58]}>
+            <sphereGeometry args={[0.04, 10, 10]} />
+            <meshStandardMaterial color="#D8C7B4" metalness={0.9} roughness={0.2} />
           </mesh>
         </group>
       ))}
