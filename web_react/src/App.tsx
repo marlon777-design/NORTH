@@ -87,8 +87,8 @@ export default function App() {
     if (veloInicio !== 'esperar') return
     timerSeguridadInicioRef.current = window.setTimeout(() => {
       setVeloInicio('desvanecer')
-      timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 1600)
-    }, 950)
+      timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 750)
+    }, 350)
     return () => {
       if (timerSeguridadInicioRef.current) window.clearTimeout(timerSeguridadInicioRef.current)
     }
@@ -98,12 +98,10 @@ export default function App() {
     if (veloInicio !== 'esperar') return
     if (timerSeguridadInicioRef.current) window.clearTimeout(timerSeguridadInicioRef.current)
     window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        timerSeguridadInicioRef.current = window.setTimeout(() => {
-          setVeloInicio('desvanecer')
-          timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 1600)
-        }, 420)
-      })
+      timerSeguridadInicioRef.current = window.setTimeout(() => {
+        setVeloInicio('desvanecer')
+        timerSobresaltoRef.current = window.setTimeout(() => setVeloInicio('listo'), 750)
+      }, 100)
     })
   }, [veloInicio])
 
@@ -651,7 +649,7 @@ export default function App() {
       {veloInicio !== 'listo' && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none fixed inset-0 z-30 transition-opacity duration-[1500ms] ease-out ${
+          className={`pointer-events-none fixed inset-0 z-30 transition-opacity duration-700 ease-out ${
             veloInicio === 'esperar' ? 'opacity-95' : 'opacity-0'
           }`}
           style={{

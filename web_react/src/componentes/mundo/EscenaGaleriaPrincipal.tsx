@@ -7,12 +7,13 @@
  */
 
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Center, Environment, Lightformer, Sparkles, useGLTF } from '@react-three/drei'
+import { Center, ContactShadows, Environment, Sparkles, useGLTF } from '@react-three/drei'
 import {
   Suspense,
   useEffect,
   useMemo,
   useRef,
+  useState,
   type MutableRefObject,
 } from 'react'
 import * as THREE from 'three'
@@ -117,6 +118,7 @@ function PuertaFinalRuta({
   const hojaDerRef = useRef<THREE.Group>(null)
   const grupoLetreroRef = useRef<THREE.Group>(null)
   const matLetreroRef = useRef<THREE.MeshStandardMaterial>(null)
+  const luzLetreroRef = useRef<THREE.PointLight>(null)
   const sobreRef = useRef(false)
   const activadaRef = useRef(false)
 
@@ -150,6 +152,14 @@ function PuertaFinalRuta({
       matLetreroRef.current.emissiveIntensity = THREE.MathUtils.damp(
         matLetreroRef.current.emissiveIntensity,
         activadaRef.current ? 3.4 : activa ? 2.8 : 1.9,
+        7,
+        dt,
+      )
+    }
+    if (luzLetreroRef.current) {
+      luzLetreroRef.current.intensity = THREE.MathUtils.damp(
+        luzLetreroRef.current.intensity,
+        activadaRef.current ? 6.5 : activa ? 5.6 : 3.2,
         7,
         dt,
       )
@@ -255,7 +265,16 @@ function PuertaFinalRuta({
             />
           </mesh>
         )}
+        <pointLight
+          ref={luzLetreroRef}
+          position={[0, -0.35, 1.4]}
+          color="#F4F8FF"
+          intensity={3.6}
+          distance={5.5}
+          decay={1.9}
+        />
       </group>
+      <pointLight position={[0, 2.0, 2.2]} color="#E8EEF8" intensity={2.8} distance={5.2} decay={2.0} />
     </group>
   )
 }
@@ -498,7 +517,16 @@ function PrendaInteractivaGaleria({
   const grupoRef = useRef<THREE.Group>(null)
   const barraLuzRef = useRef<THREE.Mesh>(null)
   const rebotePisoRef = useRef<THREE.Mesh>(null)
+  const luzReboteRef = useRef<THREE.PointLight>(null)
+  const focoAscendenteRef = useRef<THREE.SpotLight>(null)
+  const objetivoFoco = useMemo(() => new THREE.Object3D(), [])
   const texBrillo = useMemo(() => obtenerTexturaBrilloLineal(), [])
+
+  useEffect(() => {
+    if (focoAscendenteRef.current) {
+      focoAscendenteRef.current.target = objetivoFoco
+    }
+  }, [objetivoFoco])
 
   const normalizado = useMemo(() => {
     const clon = gltf.scene.clone(true)
@@ -562,6 +590,22 @@ function PrendaInteractivaGaleria({
       const mat = rebotePisoRef.current.material as THREE.MeshBasicMaterial
       mat.opacity = THREE.MathUtils.damp(mat.opacity, activaResaltada ? 0.42 : 0.24, 6, dt)
     }
+    if (luzReboteRef.current) {
+      luzReboteRef.current.intensity = THREE.MathUtils.damp(
+        luzReboteRef.current.intensity,
+        activaResaltada ? 4.2 : 2.6,
+        6,
+        dt,
+      )
+    }
+    if (focoAscendenteRef.current) {
+      focoAscendenteRef.current.intensity = THREE.MathUtils.damp(
+        focoAscendenteRef.current.intensity,
+        activaResaltada ? 34 : 23,
+        6,
+        dt,
+      )
+    }
   })
 
   const anchoBarra = escalaBase * 0.68
@@ -595,6 +639,27 @@ function PrendaInteractivaGaleria({
             />
           </mesh>
         )}
+
+        <pointLight
+          ref={luzReboteRef}
+          position={[0, 0.24, 0.14]}
+          color="#F2F6FC"
+          intensity={2.6}
+          distance={3.6}
+          decay={2.1}
+        />
+
+        <primitive object={objetivoFoco} position={[0, 1.85, 0]} />
+        <spotLight
+          ref={focoAscendenteRef}
+          position={[0, 0.14, 0.72]}
+          angle={0.72}
+          penumbra={0.92}
+          intensity={23}
+          distance={4.8}
+          decay={1.6}
+          color="#F8FAFF"
+        />
       </group>
 
       <group
@@ -853,12 +918,24 @@ function ContenidoMundoGaleria({
   const progresoSuaveRef = useRef(0)
   const comandoBucleRef = useRef<'catalogo' | 'juego' | 'sobresalto' | null>(null)
   const bucleActivoRef = useRef(false)
+  const [interiorListo, setInteriorListo] = useState(false)
   const prendaIzq = PRENDAS[(indiceCentroTrio - 1 + PRENDAS.length) % PRENDAS.length]
   const prendaCentro = PRENDAS[indiceCentroTrio % PRENDAS.length]
   const prendaDer = PRENDAS[(indiceCentroTrio + 1) % PRENDAS.length]
 
   const ladoX = esMovil ? 1.48 : 2.15
   const trioX = esMovil ? 1.52 : 2.1
+
+  // Montar exhibidores interiores tras asentarse la intro (o al hacer scroll) para arranque instantáneo
+  useEffect(() => {
+    const activar = () => setInteriorListo(true)
+    const idTimer = window.setTimeout(activar, 950)
+    window.addEventListener('scroll', activar, { once: true, passive: true })
+    return () => {
+      window.clearTimeout(idTimer)
+      window.removeEventListener('scroll', activar)
+    }
+  }, [])
 
   // Precarga escalonada tras asentarse la intro para evitar tirones durante el giro inicial
   useEffect(() => {
@@ -877,11 +954,9 @@ function ContenidoMundoGaleria({
 
   return (
     <>
-      <Environment resolution={64} frames={1} environmentIntensity={0.62}>
-        <Lightformer form="rect" intensity={2.2} position={[0, 7, 2]} scale={[16, 6, 1]} rotation={[Math.PI / 2, 0, 0]} color="#FFFFFF" />
-        <Lightformer form="rect" intensity={1.4} position={[-8, 3, -14]} scale={[14, 4, 1]} rotation={[0, Math.PI / 2, 0]} color="#E6EEF9" />
-        <Lightformer form="rect" intensity={1.4} position={[8, 3, -14]} scale={[14, 4, 1]} rotation={[0, -Math.PI / 2, 0]} color="#F5EFE6" />
-      </Environment>
+      <Suspense fallback={null}>
+        <Environment preset="studio" environmentIntensity={0.34} />
+      </Suspense>
       <ControladorCoreografia
         progresoRef={progresoRef}
         progresoSuaveRef={progresoSuaveRef}
@@ -894,7 +969,7 @@ function ContenidoMundoGaleria({
       />
 
       <Sparkles
-        count={esMovil ? 18 : 36}
+        count={esMovil ? 28 : 65}
         scale={[10, 4.5, 14]}
         position={[0, 2.0, 2.0]}
         size={1.4}
@@ -913,6 +988,8 @@ function ContenidoMundoGaleria({
 
       <PuertasDoblesEntrada z={0} inicioApertura={0.03} finApertura={0.22} progresoSuaveRef={progresoSuaveRef} />
 
+      {interiorListo && (
+      <>
       <Suspense fallback={null}>
         {EXHIBIDORES_LATERALES.map((slot) => {
           const prod = PRENDAS[slot.idxPrenda]
@@ -976,6 +1053,8 @@ function ContenidoMundoGaleria({
         />
       </Suspense>
 
+      <ContactShadows position={[0, 0.01, -45.4]} opacity={0.35} scale={10} blur={2.5} far={3.5} color="#000000" />
+
       <PuertaFinalRuta
         etiqueta="JUGAR"
         posicion={[esMovil ? -1.32 : -2.68, 0, -62.5]}
@@ -997,6 +1076,8 @@ function ContenidoMundoGaleria({
           alEntrarCatalogo()
         }}
       />
+      </>
+      )}
     </>
   )
 }
@@ -1006,7 +1087,8 @@ export default function EscenaGaleriaPrincipal(props: PropiedadesEscenaGaleria) 
   return (
     <div className="fixed inset-0 z-0">
       <Canvas
-        dpr={[1, 1.35]}
+        shadows
+        dpr={[1, 2]}
         camera={{
           position: [0, 1.56, props.esMovil ? 8.2 : 7.3],
           fov: props.esMovil ? 46 : 36,
