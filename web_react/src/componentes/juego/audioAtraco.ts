@@ -6,6 +6,7 @@
 
 let contextoAudio: AudioContext | null = null
 let bufferRuidoCompartido: AudioBuffer | null = null
+let audioDerrota: HTMLAudioElement | null = null
 
 /** Obtiene o inicializa de forma segura la instancia global de AudioContext. */
 function obtenerContexto(): AudioContext | null {
@@ -321,25 +322,33 @@ export function reproducirGolpeSigilo(silenciado: boolean): void {
   }
 }
 
-/** Reproduce la sirena de alerta cuando la policía o los escáneres te interceptan. */
+/** Reproduce el audio personalizado de derrota al perder la ronda. */
 export function reproducirSirenaAlarma(silenciado: boolean): void {
-  if (silenciado) return
+  if (silenciado || typeof window === 'undefined') return
   try {
-    const ctx = obtenerContexto()
-    if (!ctx) return
-    const ahora = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const ganancia = ctx.createGain()
-    osc.type = 'sawtooth'
-    osc.frequency.setValueAtTime(420, ahora)
-    osc.frequency.linearRampToValueAtTime(220, ahora + 0.28)
-    osc.frequency.linearRampToValueAtTime(440, ahora + 0.52)
-    ganancia.gain.setValueAtTime(0.075, ahora)
-    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.58)
-    osc.connect(ganancia)
-    ganancia.connect(ctx.destination)
-    osc.start(ahora)
-    osc.stop(ahora + 0.6)
+    if (!audioDerrota) {
+      audioDerrota = new Audio('/audio/derrota.mp3')
+      audioDerrota.preload = 'auto'
+    }
+    audioDerrota.currentTime = 0
+    audioDerrota.volume = 0.85
+    void audioDerrota.play().catch(() => {
+      // Respaldo sintético si el navegador bloquea el archivo
+      const ctx = obtenerContexto()
+      if (!ctx) return
+      const ahora = ctx.currentTime
+      const osc = ctx.createOscillator()
+      const ganancia = ctx.createGain()
+      osc.type = 'sawtooth'
+      osc.frequency.setValueAtTime(420, ahora)
+      osc.frequency.linearRampToValueAtTime(220, ahora + 0.28)
+      ganancia.gain.setValueAtTime(0.075, ahora)
+      ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.58)
+      osc.connect(ganancia)
+      ganancia.connect(ctx.destination)
+      osc.start(ahora)
+      osc.stop(ahora + 0.6)
+    })
   } catch {
     // Ignorar errores de audio
   }
