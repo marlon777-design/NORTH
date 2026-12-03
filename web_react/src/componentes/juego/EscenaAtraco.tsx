@@ -166,6 +166,8 @@ interface PropiedadesEscenaAtraco {
   alActualizarPeligro?: (policiaCerca: boolean) => void
   alClickCerradura?: () => void
   alCambiarEscondido?: (escondido: boolean) => void
+  alSaltar?: () => void
+  alAterrizar?: () => void
   alActualizarSabotaje: (restante: number, enfriamiento: number) => void
   alActualizarTiempo: (segundosRestantes: number) => void
   alActualizarSigilo: (sospecha: number, agachado: boolean, exterior: boolean, contactoPct?: number) => void
@@ -1286,6 +1288,8 @@ function MundoAtraco({
   alActualizarPeligro,
   alClickCerradura,
   alCambiarEscondido,
+  alSaltar,
+  alAterrizar,
   alActualizarSabotaje,
   alActualizarTiempo,
   alActualizarSigilo,
@@ -1583,6 +1587,7 @@ function MundoAtraco({
       sim.velY = 6.8
       sim.enSuelo = false
       ent.agacharse = false
+      alSaltar?.()
     }
     sim.agachado = ent.agacharse && sim.enSuelo
     if (!sim.enSuelo) {
@@ -1592,6 +1597,7 @@ function MundoAtraco({
         sim.posY = 0
         sim.velY = 0
         sim.enSuelo = true
+        alAterrizar?.()
       }
     }
     sim.camY = sim.posY + THREE.MathUtils.damp(sim.camY - sim.posY, sim.agachado ? 1.04 : 1.64, 12, dt)

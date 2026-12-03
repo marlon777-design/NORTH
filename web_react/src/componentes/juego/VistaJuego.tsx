@@ -29,6 +29,7 @@ import EscenaAtraco, {
 import {
   reproducirAcordeEscape,
   reproducirAlarmaEmergencia,
+  reproducirAterrizaje,
   reproducirCierreMochila,
   reproducirClickCerradura,
   reproducirEstaticaRadio,
@@ -38,6 +39,7 @@ import {
   reproducirPuertaVidrio,
   reproducirPulsoSabotaje,
   reproducirPulsoTension,
+  reproducirSalto,
   reproducirSirenaAlarma,
   reproducirSonidoRobo,
 } from './audioAtraco'
@@ -537,6 +539,14 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     reproducirClickCerradura(silenciado)
   }, [silenciado])
 
+  const alSaltar = useCallback(() => {
+    reproducirSalto(silenciado)
+  }, [silenciado])
+
+  const alAterrizar = useCallback(() => {
+    reproducirAterrizaje(silenciado)
+  }, [silenciado])
+
   const alActualizarSabotaje = useCallback((rest: number, enf: number) => {
     setSabotajeRestante(rest)
     setEnfriamientoSabotaje(enf)
@@ -739,6 +749,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           alActualizarPeligro={setPoliciaCerca}
           alClickCerradura={alClickCerradura}
           alCambiarEscondido={setEscondidoProbador}
+          alSaltar={alSaltar}
+          alAterrizar={alAterrizar}
           alActualizarSabotaje={alActualizarSabotaje}
           alActualizarTiempo={setSegundosRestantes}
           alActualizarSigilo={alActualizarSigilo}

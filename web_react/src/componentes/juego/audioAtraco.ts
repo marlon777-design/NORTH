@@ -1,10 +1,11 @@
 /**
  * @file audioAtraco.ts
- * @description Sintetizador procedural Web Audio ligero para retroalimentación sonora
- * del modo de sigilo (sin archivos MP3/WAV externos).
+ * @description Sintetizador acústico Web Audio por capas (ruido filtrado + subgraves)
+ * para pisadas reales sobre mármol, latido, salto, cierres y alertas sin archivos externos.
  */
 
 let contextoAudio: AudioContext | null = null
+let bufferRuidoCompartido: AudioBuffer | null = null
 
 /** Obtiene o inicializa de forma segura la instancia global de AudioContext. */
 function obtenerContexto(): AudioContext | null {
@@ -22,27 +23,253 @@ function obtenerContexto(): AudioContext | null {
   return contextoAudio
 }
 
-/** Reproduce un destello doble armónico al sustraer una prenda. */
+/** Genera y reutiliza un buffer de ruido blanco de 1s para texturas físicas reales. */
+function obtenerBufferRuido(ctx: AudioContext): AudioBuffer {
+  if (!bufferRuidoCompartido || bufferRuidoCompartido.sampleRate !== ctx.sampleRate) {
+    const largo = ctx.sampleRate
+    const buf = ctx.createBuffer(1, largo, ctx.sampleRate)
+    const canal = buf.getChannelData(0)
+    for (let i = 0; i < largo; i++) {
+      canal[i] = Math.random() * 2 - 1
+    }
+    bufferRuidoCompartido = buf
+  }
+  return bufferRuidoCompartido
+}
+
+/** Dispara una ráfaga corta de ruido filtrado (fricción de tela, tacón o estática). */
+function dispararRuido(
+  ctx: AudioContext,
+  inicio: number,
+  duracion: number,
+  tipoFiltro: BiquadFilterType,
+  frecInicio: number,
+  frecFin: number,
+  q: number,
+  volumen: number,
+): void {
+  const fuente = ctx.createBufferSource()
+  fuente.buffer = obtenerBufferRuido(ctx)
+  const filtro = ctx.createBiquadFilter()
+  filtro.type = tipoFiltro
+  filtro.Q.setValueAtTime(q, inicio)
+  filtro.frequency.setValueAtTime(frecInicio, inicio)
+  filtro.frequency.exponentialRampToValueAtTime(Math.max(40, frecFin), inicio + duracion)
+
+  const ganancia = ctx.createGain()
+  ganancia.gain.setValueAtTime(0.0001, inicio)
+  ganancia.gain.linearRampToValueAtTime(volumen, inicio + Math.min(0.008, duracion * 0.25))
+  ganancia.gain.exponentialRampToValueAtTime(0.0008, inicio + duracion)
+
+  fuente.connect(filtro)
+  filtro.connect(ganancia)
+  ganancia.connect(ctx.destination)
+  fuente.start(inicio, Math.random() * 0.4, duracion + 0.02)
+  fuente.stop(inicio + duracion + 0.02)
+}
+
+/** Reproduce una pisada realista en mármol (suela grave + chasquido de tacón + roce). */
+export function reproducirPasoMarmol(corriendo: boolean, silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const varPitch = 0.94 + Math.random() * 0.12
+
+    // 1. Impacto grave de la suela sobre la losa
+    const osc = ctx.createOscillator()
+    const gGrave = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime((corriendo ? 128 : 92) * varPitch, ahora)
+    osc.frequency.exponentialRampToValueAtTime(34, ahora + 0.075)
+    gGrave.gain.setValueAtTime(corriendo ? 0.095 : 0.042, ahora)
+    gGrave.gain.exponentialRampToValueAtTime(0.001, ahora + 0.085)
+    osc.connect(gGrave)
+    gGrave.connect(ctx.destination)
+    osc.start(ahora)
+    osc.stop(ahora + 0.09)
+
+    // 2. Chasquido seco del tacón en mármol
+    dispararRuido(
+      ctx,
+      ahora,
+      corriendo ? 0.048 : 0.032,
+      'bandpass',
+      (corriendo ? 2400 : 1750) * varPitch,
+      900,
+      2.2,
+      corriendo ? 0.065 : 0.026,
+    )
+
+    // 3. Roce sutil de tela al correr
+    if (corriendo) {
+      dispararRuido(ctx, ahora + 0.01, 0.085, 'highpass', 1400, 900, 0.8, 0.018)
+    }
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce impulso de tela y aire al saltar. */
+export function reproducirSalto(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    dispararRuido(ctx, ahora, 0.12, 'bandpass', 520, 1450, 1.4, 0.055)
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = 'triangle'
+    osc.frequency.setValueAtTime(95, ahora)
+    osc.frequency.exponentialRampToValueAtTime(170, ahora + 0.09)
+    g.gain.setValueAtTime(0.045, ahora)
+    g.gain.exponentialRampToValueAtTime(0.001, ahora + 0.1)
+    osc.connect(g)
+    g.connect(ctx.destination)
+    osc.start(ahora)
+    osc.stop(ahora + 0.11)
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce impacto doble de botas al aterrizar sobre el mármol. */
+export function reproducirAterrizaje(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    ;[0, 0.035].forEach((off, idx) => {
+      const osc = ctx.createOscillator()
+      const g = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(idx === 0 ? 115 : 88, ahora + off)
+      osc.frequency.exponentialRampToValueAtTime(30, ahora + off + 0.1)
+      g.gain.setValueAtTime(idx === 0 ? 0.11 : 0.075, ahora + off)
+      g.gain.exponentialRampToValueAtTime(0.001, ahora + off + 0.11)
+      osc.connect(g)
+      g.connect(ctx.destination)
+      osc.start(ahora + off)
+      osc.stop(ahora + off + 0.12)
+      dispararRuido(ctx, ahora + off, 0.055, 'lowpass', 1400, 420, 1.2, 0.055)
+    })
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce un latido cardíaco orgánico (lub-dub profundo + respiración sutil). */
+export function reproducirLatidoCorazon(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    ;[0, 0.19].forEach((offset, idx) => {
+      const osc = ctx.createOscillator()
+      const filtro = ctx.createBiquadFilter()
+      const ganancia = ctx.createGain()
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(idx === 0 ? 58 : 48, ahora + offset)
+      osc.frequency.exponentialRampToValueAtTime(28, ahora + offset + 0.14)
+
+      filtro.type = 'lowpass'
+      filtro.frequency.setValueAtTime(115, ahora + offset)
+
+      ganancia.gain.setValueAtTime(0.001, ahora + offset)
+      ganancia.gain.linearRampToValueAtTime(idx === 0 ? 0.13 : 0.085, ahora + offset + 0.015)
+      ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + offset + 0.16)
+
+      osc.connect(filtro)
+      filtro.connect(ganancia)
+      ganancia.connect(ctx.destination)
+      osc.start(ahora + offset)
+      osc.stop(ahora + offset + 0.17)
+    })
+    // Respiración tensa casi imperceptible acompañando el pulso
+    dispararRuido(ctx, ahora + 0.24, 0.22, 'bandpass', 620, 420, 1.8, 0.014)
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce un pulso grave cinematográfico cuya intensidad sube con la alerta. */
+export function reproducirPulsoTension(
+  nivel: 'sigilo' | 'alerta' | 'urgente',
+  silenciado: boolean,
+): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const frecBase = nivel === 'urgente' ? 69.3 : nivel === 'alerta' ? 58.27 : 51.91
+    ;[1, 2].forEach((mult, i) => {
+      const osc = ctx.createOscillator()
+      const filtro = ctx.createBiquadFilter()
+      const ganancia = ctx.createGain()
+      osc.type = nivel === 'urgente' ? 'sawtooth' : 'triangle'
+      osc.frequency.setValueAtTime(frecBase * mult, ahora)
+      osc.frequency.exponentialRampToValueAtTime(frecBase * mult * 0.88, ahora + 0.28)
+
+      filtro.type = 'lowpass'
+      filtro.Q.setValueAtTime(2.5, ahora)
+      filtro.frequency.setValueAtTime(nivel === 'urgente' ? 320 : nivel === 'alerta' ? 220 : 150, ahora)
+
+      const vol = (nivel === 'urgente' ? 0.048 : nivel === 'alerta' ? 0.036 : 0.022) / (i + 1)
+      ganancia.gain.setValueAtTime(0.001, ahora)
+      ganancia.gain.linearRampToValueAtTime(vol, ahora + 0.025)
+      ganancia.gain.exponentialRampToValueAtTime(0.0008, ahora + 0.3)
+
+      osc.connect(filtro)
+      filtro.connect(ganancia)
+      ganancia.connect(ctx.destination)
+      osc.start(ahora)
+      osc.stop(ahora + 0.32)
+    })
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce roce de tela y destello armónico al sustraer una prenda o botín. */
 export function reproducirSonidoRobo(silenciado: boolean): void {
   if (silenciado) return
   try {
     const ctx = obtenerContexto()
     if (!ctx) return
     const ahora = ctx.currentTime
+    dispararRuido(ctx, ahora, 0.1, 'bandpass', 1200, 650, 1.3, 0.045)
     ;[587.33, 880].forEach((frec, idx) => {
       const osc = ctx.createOscillator()
       const ganancia = ctx.createGain()
       osc.type = 'sine'
-      osc.frequency.setValueAtTime(frec, ahora + idx * 0.06)
-      ganancia.gain.setValueAtTime(0.06, ahora + idx * 0.06)
-      ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + idx * 0.06 + 0.24)
+      osc.frequency.setValueAtTime(frec, ahora + idx * 0.055)
+      ganancia.gain.setValueAtTime(0.045, ahora + idx * 0.055)
+      ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + idx * 0.055 + 0.22)
       osc.connect(ganancia)
       ganancia.connect(ctx.destination)
-      osc.start(ahora + idx * 0.06)
-      osc.stop(ahora + idx * 0.06 + 0.25)
+      osc.start(ahora + idx * 0.055)
+      osc.stop(ahora + idx * 0.055 + 0.24)
     })
   } catch {
-    // Ignorar bloqueos de reproducción del navegador
+    // Ignorar bloqueos de reproducción
+  }
+}
+
+/** Reproduce un cierre granular de mochila al guardar el botín. */
+export function reproducirCierreMochila(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    dispararRuido(ctx, ahora, 0.13, 'bandpass', 2400, 4800, 3.2, 0.048)
+  } catch {
+    // Ignorar errores de audio
   }
 }
 
@@ -57,19 +284,20 @@ export function reproducirPulsoSabotaje(silenciado: boolean): void {
     const ganancia = ctx.createGain()
     osc.type = 'triangle'
     osc.frequency.setValueAtTime(640, ahora)
-    osc.frequency.exponentialRampToValueAtTime(140, ahora + 0.42)
-    ganancia.gain.setValueAtTime(0.08, ahora)
+    osc.frequency.exponentialRampToValueAtTime(110, ahora + 0.42)
+    ganancia.gain.setValueAtTime(0.075, ahora)
     ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.45)
     osc.connect(ganancia)
     ganancia.connect(ctx.destination)
     osc.start(ahora)
     osc.stop(ahora + 0.46)
+    dispararRuido(ctx, ahora, 0.28, 'bandpass', 1800, 400, 2.0, 0.035)
   } catch {
     // Ignorar errores de audio
   }
 }
 
-/** Reproduce un golpe seco grave al noquear a un policía por la espalda. */
+/** Reproduce golpe seco con textura física al noquear un guardia o aplastar un módulo. */
 export function reproducirGolpeSigilo(silenciado: boolean): void {
   if (silenciado) return
   try {
@@ -79,14 +307,15 @@ export function reproducirGolpeSigilo(silenciado: boolean): void {
     const osc = ctx.createOscillator()
     const ganancia = ctx.createGain()
     osc.type = 'triangle'
-    osc.frequency.setValueAtTime(145, ahora)
-    osc.frequency.exponentialRampToValueAtTime(42, ahora + 0.16)
-    ganancia.gain.setValueAtTime(0.14, ahora)
+    osc.frequency.setValueAtTime(160, ahora)
+    osc.frequency.exponentialRampToValueAtTime(36, ahora + 0.16)
+    ganancia.gain.setValueAtTime(0.16, ahora)
     ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.18)
     osc.connect(ganancia)
     ganancia.connect(ctx.destination)
     osc.start(ahora)
     osc.stop(ahora + 0.19)
+    dispararRuido(ctx, ahora, 0.09, 'lowpass', 1800, 320, 1.1, 0.09)
   } catch {
     // Ignorar errores de audio
   }
@@ -140,201 +369,33 @@ export function reproducirAcordeEscape(silenciado: boolean): void {
   }
 }
 
-/** Reproduce un pulso grave electrónico cuya intensidad depende del nivel de tensión. */
-export function reproducirPulsoTension(
-  nivel: 'sigilo' | 'alerta' | 'urgente',
-  silenciado: boolean,
-): void {
-  if (silenciado) return
-  try {
-    const ctx = obtenerContexto()
-    if (!ctx) return
-    const ahora = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const filtro = ctx.createBiquadFilter()
-    const ganancia = ctx.createGain()
-
-    osc.type = nivel === 'urgente' ? 'sawtooth' : 'triangle'
-    const frecBase = nivel === 'urgente' ? 73.42 : nivel === 'alerta' ? 61.74 : 55.0
-    osc.frequency.setValueAtTime(frecBase, ahora)
-    osc.frequency.exponentialRampToValueAtTime(frecBase * 0.82, ahora + 0.18)
-
-    filtro.type = 'lowpass'
-    filtro.frequency.setValueAtTime(nivel === 'urgente' ? 360 : nivel === 'alerta' ? 240 : 170, ahora)
-
-    const vol = nivel === 'urgente' ? 0.055 : nivel === 'alerta' ? 0.04 : 0.025
-    ganancia.gain.setValueAtTime(vol, ahora)
-    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.22)
-
-    osc.connect(filtro)
-    filtro.connect(ganancia)
-    ganancia.connect(ctx.destination)
-    osc.start(ahora)
-    osc.stop(ahora + 0.23)
-  } catch {
-    // Ignorar errores de audio
-  }
-}
-
-/** Reproduce el sonido de dispersión de la bomba de humo táctica. */
-export function reproducirHumo(silenciado: boolean): void {
-  if (silenciado) return
-  try {
-    const ctx = obtenerContexto()
-    if (!ctx) return
-    const ahora = ctx.currentTime
-    const duracion = 0.5
-    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duracion), ctx.sampleRate)
-    const datos = buffer.getChannelData(0)
-    for (let i = 0; i < datos.length; i++) {
-      datos[i] = (Math.random() * 2 - 1) * (1 - i / datos.length)
-    }
-    const fuente = ctx.createBufferSource()
-    fuente.buffer = buffer
-    const filtro = ctx.createBiquadFilter()
-    filtro.type = 'bandpass'
-    filtro.frequency.setValueAtTime(900, ahora)
-    filtro.frequency.exponentialRampToValueAtTime(260, ahora + duracion)
-    const ganancia = ctx.createGain()
-    ganancia.gain.setValueAtTime(0.11, ahora)
-    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + duracion)
-    fuente.connect(filtro)
-    filtro.connect(ganancia)
-    ganancia.connect(ctx.destination)
-    fuente.start(ahora)
-    fuente.stop(ahora + duracion)
-  } catch {
-    // Ignorar errores de audio
-  }
-}
-
-/** Reproduce una pisada seca sutil sobre el piso de mármol. */
-export function reproducirPasoMarmol(corriendo: boolean, silenciado: boolean): void {
-  if (silenciado) return
-  try {
-    const ctx = obtenerContexto()
-    if (!ctx) return
-    const ahora = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const ganancia = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(corriendo ? 135 : 98, ahora)
-    osc.frequency.exponentialRampToValueAtTime(38, ahora + 0.06)
-    ganancia.gain.setValueAtTime(corriendo ? 0.038 : 0.018, ahora)
-    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.065)
-    osc.connect(ganancia)
-    ganancia.connect(ctx.destination)
-    osc.start(ahora)
-    osc.stop(ahora + 0.07)
-  } catch {
-    // Ignorar errores de audio
-  }
-}
-
-/** Reproduce el deslizamiento suave de las puertas automáticas de vidrio. */
+/** Reproduce deslizamiento neumático suave de puertas de vidrio. */
 export function reproducirPuertaVidrio(silenciado: boolean): void {
   if (silenciado) return
   try {
     const ctx = obtenerContexto()
     if (!ctx) return
     const ahora = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const ganancia = ctx.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(190, ahora)
-    osc.frequency.linearRampToValueAtTime(270, ahora + 0.22)
-    ganancia.gain.setValueAtTime(0.025, ahora)
-    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.25)
-    osc.connect(ganancia)
-    ganancia.connect(ctx.destination)
-    osc.start(ahora)
-    osc.stop(ahora + 0.26)
+    dispararRuido(ctx, ahora, 0.24, 'bandpass', 480, 920, 2.2, 0.032)
   } catch {
     // Ignorar errores de audio
   }
 }
 
-/** Reproduce un chasquido corto de estática de radio policial (kshh). */
+/** Reproduce chasquido corto de estática de radio policial (kshh). */
 export function reproducirEstaticaRadio(silenciado: boolean): void {
   if (silenciado) return
   try {
     const ctx = obtenerContexto()
     if (!ctx) return
     const ahora = ctx.currentTime
-    const duracion = 0.11
-    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duracion), ctx.sampleRate)
-    const datos = buffer.getChannelData(0)
-    for (let i = 0; i < datos.length; i++) {
-      datos[i] = (Math.random() * 2 - 1) * 0.7
-    }
-    const fuente = ctx.createBufferSource()
-    fuente.buffer = buffer
-    const filtro = ctx.createBiquadFilter()
-    filtro.type = 'bandpass'
-    filtro.frequency.setValueAtTime(2200, ahora)
-    filtro.Q.setValueAtTime(1.8, ahora)
-    const ganancia = ctx.createGain()
-    ganancia.gain.setValueAtTime(0.055, ahora)
-    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + duracion)
-    fuente.connect(filtro)
-    filtro.connect(ganancia)
-    ganancia.connect(ctx.destination)
-    fuente.start(ahora)
-    fuente.stop(ahora + duracion)
+    dispararRuido(ctx, ahora, 0.11, 'bandpass', 2300, 1600, 1.9, 0.055)
   } catch {
     // Ignorar errores de audio
   }
 }
 
-/** Reproduce el sonido rápido de cierre de bolso al guardar una prenda. */
-export function reproducirCierreMochila(silenciado: boolean): void {
-  if (silenciado) return
-  try {
-    const ctx = obtenerContexto()
-    if (!ctx) return
-    const ahora = ctx.currentTime
-    const osc = ctx.createOscillator()
-    const ganancia = ctx.createGain()
-    osc.type = 'sawtooth'
-    osc.frequency.setValueAtTime(680, ahora)
-    osc.frequency.exponentialRampToValueAtTime(1650, ahora + 0.12)
-    ganancia.gain.setValueAtTime(0.032, ahora)
-    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.13)
-    osc.connect(ganancia)
-    ganancia.connect(ctx.destination)
-    osc.start(ahora)
-    osc.stop(ahora + 0.14)
-  } catch {
-    // Ignorar errores de audio
-  }
-}
-
-/** Reproduce un latido cardíaco doble sutil en momentos de peligro cercano. */
-export function reproducirLatidoCorazon(silenciado: boolean): void {
-  if (silenciado) return
-  try {
-    const ctx = obtenerContexto()
-    if (!ctx) return
-    const ahora = ctx.currentTime
-    ;[0, 0.18].forEach((offset, idx) => {
-      const osc = ctx.createOscillator()
-      const ganancia = ctx.createGain()
-      osc.type = 'sine'
-      osc.frequency.setValueAtTime(idx === 0 ? 54 : 46, ahora + offset)
-      osc.frequency.exponentialRampToValueAtTime(30, ahora + offset + 0.12)
-      ganancia.gain.setValueAtTime(idx === 0 ? 0.08 : 0.055, ahora + offset)
-      ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + offset + 0.13)
-      osc.connect(ganancia)
-      ganancia.connect(ctx.destination)
-      osc.start(ahora + offset)
-      osc.stop(ahora + offset + 0.14)
-    })
-  } catch {
-    // Ignorar errores de audio
-  }
-}
-
-/** Reproduce un pulso de alarma de emergencia al activarse las luces rojas. */
+/** Reproduce pulso de alarma de emergencia al activarse las luces rojas. */
 export function reproducirAlarmaEmergencia(silenciado: boolean): void {
   if (silenciado) return
   try {
@@ -357,7 +418,7 @@ export function reproducirAlarmaEmergencia(silenciado: boolean): void {
   }
 }
 
-/** Reproduce un clic metálico mecánico al forzar la cerradura VIP. */
+/** Reproduce clic metálico mecánico al forzar la cerradura VIP. */
 export function reproducirClickCerradura(silenciado: boolean): void {
   if (silenciado) return
   try {
@@ -369,12 +430,13 @@ export function reproducirClickCerradura(silenciado: boolean): void {
     osc.type = 'square'
     osc.frequency.setValueAtTime(1280, ahora)
     osc.frequency.exponentialRampToValueAtTime(420, ahora + 0.045)
-    ganancia.gain.setValueAtTime(0.045, ahora)
+    ganancia.gain.setValueAtTime(0.042, ahora)
     ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.05)
     osc.connect(ganancia)
     ganancia.connect(ctx.destination)
     osc.start(ahora)
     osc.stop(ahora + 0.055)
+    dispararRuido(ctx, ahora, 0.03, 'highpass', 2600, 1800, 1.5, 0.03)
   } catch {
     // Ignorar errores de audio
   }
