@@ -283,19 +283,19 @@ const FONDO_OBSIDIANA = new THREE.Color('#08080A')
 const PISO_OBSIDIANA = new THREE.Color('#0D0D11')
 
 const EXHIBIDORES_LATERALES: { idxPrenda: number; lado: -1 | 1; z: number }[] = [
-  { idxPrenda: 0, lado: -1, z: -8.5 },
-  { idxPrenda: 16, lado: 1, z: -10.5 },
-  { idxPrenda: 20, lado: -1, z: -13.0 },
-  { idxPrenda: 18, lado: 1, z: -15.2 },
-  { idxPrenda: 24, lado: -1, z: -17.8 },
-  { idxPrenda: 17, lado: 1, z: -20.0 },
-  { idxPrenda: 23, lado: -1, z: -22.5 },
-  { idxPrenda: 19, lado: 1, z: -24.8 },
-  { idxPrenda: 26, lado: -1, z: -27.5 },
-  { idxPrenda: 28, lado: 1, z: -29.8 },
-  { idxPrenda: 21, lado: -1, z: -32.4 },
-  { idxPrenda: 29, lado: 1, z: -34.8 },
-  { idxPrenda: 25, lado: -1, z: -37.5 },
+  { idxPrenda: 0, lado: -1, z: -3.8 },
+  { idxPrenda: 16, lado: 1, z: -5.8 },
+  { idxPrenda: 20, lado: -1, z: -8.2 },
+  { idxPrenda: 18, lado: 1, z: -10.8 },
+  { idxPrenda: 24, lado: -1, z: -13.6 },
+  { idxPrenda: 17, lado: 1, z: -16.4 },
+  { idxPrenda: 23, lado: -1, z: -19.2 },
+  { idxPrenda: 19, lado: 1, z: -22.2 },
+  { idxPrenda: 26, lado: -1, z: -25.2 },
+  { idxPrenda: 28, lado: 1, z: -28.2 },
+  { idxPrenda: 21, lado: -1, z: -31.2 },
+  { idxPrenda: 29, lado: 1, z: -34.2 },
+  { idxPrenda: 25, lado: -1, z: -37.2 },
   { idxPrenda: 27, lado: 1, z: -39.8 },
 ]
 
