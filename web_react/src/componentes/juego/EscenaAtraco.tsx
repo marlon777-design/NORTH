@@ -136,6 +136,7 @@ export type InteraccionCercana =
   | { tipo: 'prenda'; prenda: PrendaCatalogo }
   | { tipo: 'sabotaje'; enfriamiento: number; activo: boolean }
   | { tipo: 'policia'; indice: number }
+  | { tipo: 'salida'; etiqueta: string }
   | null
 
 interface PropiedadesEscenaAtraco {
@@ -1736,6 +1737,14 @@ function MundoAtraco({
       sim.sabotajeEnfriamiento <= 0 &&
       sim.sabotajeTimer <= 0
 
+    const cercaSalida =
+      policiaEspaldaIdx === null &&
+      !mejorPrenda &&
+      !cercaSabotaje &&
+      botinSetRef.current.size > 0 &&
+      sim.z <= -37.4 &&
+      Math.abs(sim.x) <= 2.4
+
     const sigClave =
       policiaEspaldaIdx !== null
         ? `policia-${policiaEspaldaIdx}`
@@ -1743,7 +1752,9 @@ function MundoAtraco({
           ? mejorPrenda.id
           : cercaSabotaje
             ? 'sabotaje'
-            : null
+            : cercaSalida
+              ? 'salida'
+              : null
 
     if (sigClave !== sim.ultimaClaveCercana) {
       sim.ultimaClaveCercana = sigClave
@@ -1757,21 +1768,25 @@ function MundoAtraco({
           enfriamiento: enfTecho,
           activo: sim.sabotajeTimer > 0,
         })
+      } else if (cercaSalida) {
+        alCambiarCercano({ tipo: 'salida', etiqueta: 'Puerta SALIDA · Escape' })
       } else {
         alCambiarCercano(null)
       }
     }
 
-    if ((mejorPrenda || cercaSabotaje) && policiaEspaldaIdx === null && ent.interactuar) {
+    if ((mejorPrenda || cercaSabotaje || cercaSalida) && policiaEspaldaIdx === null && ent.interactuar) {
       if (sim.claveAccion !== sigClave) {
         sim.claveAccion = sigClave
         sim.tiempoAccion = 0
       }
-      const requerido = cercaSabotaje
-        ? TIEMPO_SABOTAJE_SEG
-        : mejorPrenda?.esVip
-          ? 1.65
-          : TIEMPO_ROBO_SEG
+      const requerido = cercaSalida
+        ? 0.65
+        : cercaSabotaje
+          ? TIEMPO_SABOTAJE_SEG
+          : mejorPrenda?.esVip
+            ? 1.65
+            : TIEMPO_ROBO_SEG
       sim.tiempoAccion = Math.min(requerido, sim.tiempoAccion + dt)
       const pct = sim.tiempoAccion / requerido
       if (anilloProgresoRef.current) {
@@ -1783,7 +1798,11 @@ function MundoAtraco({
         sim.ultimaClaveCercana = null
         if (anilloProgresoRef.current) anilloProgresoRef.current.style.strokeDashoffset = '113.1'
         alCambiarCercano(null)
-        if (cercaSabotaje) {
+        if (cercaSalida) {
+          sim.terminado = true
+          alTerminarRonda('escapado')
+          return
+        } else if (cercaSabotaje) {
           sim.sabotajeTimer = DURACION_SABOTAJE_SEG
           sim.sabotajeEnfriamiento = DURACION_SABOTAJE_SEG + 9.0
           sim.sospecha = 0
@@ -2168,11 +2187,8 @@ function MundoAtraco({
       sim.contactoPoliciaTimer = Math.max(0, sim.contactoPoliciaTimer - dt * 1.4)
     }
 
-    // 7. Escape dual: por el portal SALIDA al fondo o regresando a la calle exterior
-    if (
-      botinSetRef.current.size > 0 &&
-      ((sim.z <= -38.8 && Math.abs(sim.x) <= 2.3) || sim.z >= 14.5)
-    ) {
+    // 7. Escape: solo al cruzar hasta la calle exterior (z >= 18.2) o confirmar [E] en SALIDA
+    if (botinSetRef.current.size > 0 && sim.z >= 18.2) {
       sim.terminado = true
       alTerminarRonda('escapado')
     }

@@ -1068,7 +1068,13 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   cy="22"
                   r="18"
                   fill="none"
-                  stroke={cercano.tipo === 'sabotaje' ? '#22D3EE' : '#D8C7B4'}
+                  stroke={
+                    cercano.tipo === 'salida'
+                      ? '#34D399'
+                      : cercano.tipo === 'sabotaje'
+                        ? '#22D3EE'
+                        : '#D8C7B4'
+                  }
                   strokeWidth="3.5"
                   strokeLinecap="round"
                   strokeDasharray="113.1"
@@ -1078,17 +1084,25 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               <div className="text-left">
                 <p
                   className={`text-[11px] font-mono tracking-[0.14em] uppercase font-semibold ${
-                    cercano.tipo === 'sabotaje' ? 'text-cyan-300' : 'text-[#D8C7B4]'
+                    cercano.tipo === 'salida'
+                      ? 'text-emerald-300'
+                      : cercano.tipo === 'sabotaje'
+                        ? 'text-cyan-300'
+                        : 'text-[#D8C7B4]'
                   }`}
                 >
-                  {cercano.tipo === 'sabotaje'
-                    ? 'Mantén [E] para apagar sensores (7s)'
-                    : `Mantén [E] para robar — ${formatearCOP(cercano.prenda.precio)}`}
+                  {cercano.tipo === 'salida'
+                    ? 'Mantén [E] para escapar por SALIDA'
+                    : cercano.tipo === 'sabotaje'
+                      ? 'Mantén [E] para apagar sensores (7s)'
+                      : `Mantén [E] para robar — ${formatearCOP(cercano.prenda.precio)}`}
                 </p>
                 <p className="text-xs text-zinc-200">
-                  {cercano.tipo === 'sabotaje'
-                    ? 'Terminal de Seguridad NORTH'
-                    : cercano.prenda.nombre}
+                  {cercano.tipo === 'salida'
+                    ? cercano.etiqueta
+                    : cercano.tipo === 'sabotaje'
+                      ? 'Terminal de Seguridad NORTH'
+                      : cercano.prenda.nombre}
                 </p>
               </div>
             </button>
