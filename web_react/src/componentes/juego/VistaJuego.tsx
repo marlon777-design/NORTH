@@ -806,13 +806,13 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                     : 'text-white'
               }`}
             >
-              ⏱ {segundosRestantes}s
+              {segundosRestantes}s
             </div>
 
             {contactoPct > 0 ? (
               <div className="glass-dark rounded-full px-3.5 py-1 border border-red-500/80 flex items-center gap-2 shadow-[0_0_18px_rgba(239,68,68,0.45)]">
                 <span className="text-[10px] font-mono tracking-[0.14em] uppercase text-red-300 font-semibold animate-pulse">
-                  ⚠ ¡Escapa del oficial!
+                  Escapa del oficial
                 </span>
                 <div className="w-16 h-1.5 rounded-full bg-white/15 overflow-hidden">
                   <div
@@ -824,7 +824,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             ) : sospechaPct > 4 ? (
               <div className="glass-dark rounded-full px-3.5 py-1 border border-red-400/70 flex items-center gap-2">
                 <span className="text-[10px] font-mono tracking-[0.14em] uppercase text-red-300 font-semibold animate-pulse">
-                  ⚠ Policía viéndote — Escóndete [C]
+                  Alerta
                 </span>
                 <div className="w-16 h-1.5 rounded-full bg-white/15 overflow-hidden">
                   <div
@@ -833,33 +833,16 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   />
                 </div>
               </div>
-            ) : exterior && listaRobada.length === 0 ? (
-              <div className="rounded-full bg-[#D8C7B4]/15 border border-[#D8C7B4]/45 px-3.5 py-0.5 text-[10px] font-mono tracking-[0.15em] uppercase text-[#F3E5D2]">
-                Exterior · Entra por las puertas de vidrio
-              </div>
-            ) : listaRobada.length > 0 && sabotajeRestante <= 0 ? (
-              <div className="rounded-full bg-red-500/20 border border-red-400/55 px-3.5 py-0.5 text-[10px] font-mono tracking-[0.14em] uppercase text-red-200">
-                Cierre Frontal Activo · Escapa por SALIDA al fondo
-              </div>
-            ) : agachado ? (
-              <div className="rounded-full bg-emerald-500/18 border border-emerald-400/45 px-3.5 py-0.5 text-[10px] font-mono tracking-[0.15em] uppercase text-emerald-200">
-                Sigilo · Agachado tras cobertura
-              </div>
             ) : null}
 
             {sabotajeRestante > 0 && (
               <div className="rounded-full bg-cyan-500/20 border border-cyan-300/60 px-3 py-0.5 text-[10px] font-mono tracking-[0.16em] uppercase text-cyan-200">
-                Sensores y radios bloqueados · {sabotajeRestante}s
+                Sensores bloqueados · {sabotajeRestante}s
               </div>
             )}
             {humoActivoSeg > 0 && (
               <div className="rounded-full bg-slate-300/20 border border-slate-200/60 px-3 py-0.5 text-[10px] font-mono tracking-[0.16em] uppercase text-slate-100">
-                ☁ Humo táctico · {humoActivoSeg}s
-              </div>
-            )}
-            {linternaActiva && (
-              <div className="rounded-full bg-amber-400/18 border border-amber-300/50 px-3 py-0.5 text-[10px] font-mono tracking-[0.14em] uppercase text-amber-200">
-                🔦 Linterna activa · Más visible
+                Humo · {humoActivoSeg}s
               </div>
             )}
           </div>
@@ -872,14 +855,13 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                 onClick={alternarLinterna}
                 title="Encender o apagar linterna táctica [L]"
                 aria-label={linternaActiva ? 'Apagar linterna' : 'Encender linterna'}
-                className={`pointer-events-auto px-2.5 sm:px-3 h-9 rounded-full flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.12em] cursor-pointer transition-colors ${
+                className={`hidden sm:flex pointer-events-auto px-3 h-9 rounded-full items-center gap-1 text-[10px] font-mono uppercase tracking-[0.12em] cursor-pointer transition-colors ${
                   linternaActiva
                     ? 'bg-amber-400/25 border border-amber-300/65 text-amber-100'
                     : 'glass-dark text-zinc-300 hover:text-white'
                 }`}
               >
-                <span>🔦</span>
-                <span className="hidden sm:inline">[L]</span>
+                <span>Luz [L]</span>
               </button>
               <button
                 type="button"
@@ -889,18 +871,17 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   setPausado((prev) => !prev)
                 }}
                 aria-label="Pausar juego y ajustar sensibilidad"
-                className="pointer-events-auto glass-dark px-3 h-9 rounded-full flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-200 hover:text-white cursor-pointer"
+                className="pointer-events-auto glass-dark px-3 h-9 rounded-full flex items-center text-[10px] font-mono uppercase tracking-[0.14em] text-zinc-200 hover:text-white cursor-pointer"
               >
-                <span>⏸</span>
-                <span className="hidden sm:inline">Pausa</span>
+                Pausa
               </button>
               <button
                 type="button"
                 onClick={() => setSilenciado((s) => !s)}
                 aria-label={silenciado ? 'Activar sonido' : 'Silenciar sonido'}
-                className="pointer-events-auto glass-dark w-9 h-9 rounded-full flex items-center justify-center text-xs text-zinc-300 hover:text-white cursor-pointer"
+                className="pointer-events-auto glass-dark px-3 h-9 rounded-full flex items-center justify-center text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-300 hover:text-white cursor-pointer"
               >
-                {silenciado ? '🔇' : '🔊'}
+                {silenciado ? 'Mute' : 'Audio'}
               </button>
               <div className="glass-dark rounded-2xl px-4 py-2 text-right">
                 <p className="text-[9px] font-mono tracking-[0.2em] uppercase text-zinc-400">
@@ -1253,19 +1234,19 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             />
           </div>
 
-          <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-8 z-20 grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-1.5 sm:gap-2 w-[184px] sm:w-auto sm:max-w-[72vw]">
+          <div className="fixed bottom-4 right-3 sm:bottom-6 sm:right-8 z-20 grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-2 w-[188px] sm:w-auto sm:max-w-[72vw]">
             <button
               type="button"
               onClick={activarGiro180}
               title="Girar vista 180° hacia atrás [V]"
-              className="glass-dark min-h-[36px] px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase text-zinc-200 hover:border-white/40 cursor-pointer"
+              className="hidden sm:inline-flex items-center justify-center glass-dark min-h-[36px] px-3 py-2 rounded-full text-[10px] font-mono tracking-[0.1em] uppercase text-zinc-200 hover:border-white/40 cursor-pointer"
             >
-              ↶ 180°
+              180°
             </button>
             <button
               type="button"
               onClick={alternarAgachado}
-              className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all cursor-pointer ${
+              className={`min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all cursor-pointer ${
                 agachado
                   ? 'bg-emerald-400/25 border border-emerald-300/65 text-emerald-100'
                   : 'glass-dark text-zinc-200 hover:border-white/40'
@@ -1293,20 +1274,20 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               onClick={activarSenuelo}
               disabled={enfriamientoSenuelo > 0}
               title="Atraer al policía más cercano [G]"
-              className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all ${
+              className={`min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all ${
                 enfriamientoSenuelo > 0
                   ? 'glass-dark opacity-50 text-zinc-400 cursor-not-allowed'
                   : 'glass-dark text-cyan-200 border-cyan-400/35 hover:border-cyan-300/65 cursor-pointer'
               }`}
             >
-              {enfriamientoSenuelo > 0 ? `Señuelo ${enfriamientoSenuelo}s` : 'Señuelo [G]'}
+              {enfriamientoSenuelo > 0 ? `Señuelo ${enfriamientoSenuelo}s` : 'Señuelo'}
             </button>
             <button
               type="button"
               onClick={activarHumo}
               disabled={!humoDisponible}
               title="Bomba de humo táctica — 1 uso por ronda [H]"
-              className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all ${
+              className={`hidden sm:inline-flex items-center justify-center min-h-[36px] px-3.5 py-2 rounded-full text-[10px] font-mono tracking-[0.1em] uppercase transition-all ${
                 !humoDisponible
                   ? 'glass-dark opacity-45 text-zinc-500 cursor-not-allowed'
                   : 'glass-dark text-slate-100 border-slate-300/40 hover:border-white/60 cursor-pointer'
@@ -1317,7 +1298,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             <button
               type="button"
               onClick={activarGolpe}
-              className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all cursor-pointer ${
+              className={`min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all cursor-pointer ${
                 cercano?.tipo === 'policia'
                   ? 'bg-amber-400 text-[#1A1714] shadow-[0_0_20px_rgba(251,191,36,0.55)]'
                   : 'glass-dark text-zinc-300 hover:border-white/40'
@@ -1336,13 +1317,13 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               onPointerLeave={() => {
                 entradaRef.current.interactuar = false
               }}
-              className={`min-h-[36px] px-2 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10.5px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.14em] uppercase transition-all touch-none cursor-pointer ${
+              className={`min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[10px] sm:text-[10.5px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.14em] uppercase transition-all touch-none cursor-pointer ${
                 cercano && cercano.tipo !== 'policia'
                   ? 'bg-[#D8C7B4] text-[#1A1714] shadow-[0_0_20px_rgba(216,199,180,0.4)]'
                   : 'glass-dark text-zinc-300'
               }`}
             >
-              <span className="sm:hidden">Robar [E]</span>
+              <span className="sm:hidden">Robar</span>
               <span className="hidden sm:inline">Robar / Sabotear [E]</span>
             </button>
           </div>
@@ -1423,6 +1404,19 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </div>
 
             <div className="mt-4 flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3">
+              <span className="text-xs font-mono uppercase tracking-[0.14em] text-zinc-300">
+                Linterna táctica
+              </span>
+              <button
+                type="button"
+                onClick={alternarLinterna}
+                className="glass-dark px-3.5 py-1.5 rounded-full text-[10px] font-mono uppercase tracking-[0.14em] text-[#D8C7B4] cursor-pointer"
+              >
+                {linternaActiva ? 'Encendida' : 'Apagada'}
+              </button>
+            </div>
+
+            <div className="mt-3 flex items-center justify-between rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3">
               <span className="text-xs font-mono uppercase tracking-[0.14em] text-zinc-300">
                 Efectos de sonido
               </span>
@@ -1543,10 +1537,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             {estadoRonda === 'escapado' && (() => {
               const vipRobado = ID_PRENDA_VIP ? listaRobada.some((p) => p.id === ID_PRENDA_VIP) : false
               const medallas = [
-                maxSospechaRef.current <= 20 ? '👻 Fantasma' : null,
-                golpesPoliciaRef.current === 0 ? '🕊️ Sin bajas' : null,
-                vipRobado ? '💎 Botín VIP' : null,
-                listaRobada.length >= 6 ? '👑 Botín completo' : null,
+                maxSospechaRef.current <= 20 ? 'Fantasma' : null,
+                golpesPoliciaRef.current === 0 ? 'Sin bajas' : null,
+                vipRobado ? 'Botín VIP' : null,
+                listaRobada.length >= 6 ? 'Botín completo' : null,
               ].filter((m): m is string => Boolean(m))
               const rango =
                 (vipRobado && botinActualCOP >= 900_000) || medallas.length >= 3
@@ -1608,7 +1602,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                     }}
                     className="px-3.5 py-2 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10px] font-mono font-semibold uppercase tracking-[0.14em] hover:bg-[#C5AF97] flex-shrink-0 cursor-pointer"
                   >
-                    {bonoCopiado ? '✓ Copiado' : 'Copiar'}
+                    {bonoCopiado ? 'Copiado' : 'Copiar'}
                   </button>
                 </div>
               ) : (

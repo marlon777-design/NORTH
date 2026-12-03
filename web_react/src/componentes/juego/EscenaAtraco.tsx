@@ -1327,6 +1327,7 @@ function MundoAtraco({
     golpeAnimTimer: 0,
     contactoPoliciaTimer: 0,
     transcurrido: 0,
+    iniciado: false,
     tiempoRestante: dificultadCfg.tiempoSeg,
     ultimoSegundoReportado: dificultadCfg.tiempoSeg,
     sabotajeTimer: 0,
@@ -1368,6 +1369,7 @@ function MundoAtraco({
       golpeAnimTimer: 0,
       contactoPoliciaTimer: 0,
       transcurrido: 0,
+      iniciado: false,
       tiempoRestante: dificultadCfg.tiempoSeg,
       ultimoSegundoReportado: dificultadCfg.tiempoSeg,
       sabotajeTimer: 0,
@@ -1466,16 +1468,21 @@ function MundoAtraco({
     }
 
     sim.transcurrido += dt
-    sim.tiempoRestante = Math.max(0, sim.tiempoRestante - dt)
-    const segTecho = Math.ceil(sim.tiempoRestante)
-    if (segTecho !== sim.ultimoSegundoReportado) {
-      sim.ultimoSegundoReportado = segTecho
-      alActualizarTiempo(segTecho)
+    if (!sim.iniciado && sim.z <= FACHADA_Z) {
+      sim.iniciado = true
     }
-    if (sim.tiempoRestante <= 0) {
-      sim.terminado = true
-      alTerminarRonda('tiempo')
-      return
+    if (sim.iniciado) {
+      sim.tiempoRestante = Math.max(0, sim.tiempoRestante - dt)
+      const segTecho = Math.ceil(sim.tiempoRestante)
+      if (segTecho !== sim.ultimoSegundoReportado) {
+        sim.ultimoSegundoReportado = segTecho
+        alActualizarTiempo(segTecho)
+      }
+      if (sim.tiempoRestante <= 0) {
+        sim.terminado = true
+        alTerminarRonda('tiempo')
+        return
+      }
     }
 
     if (sim.sabotajeTimer > 0) sim.sabotajeTimer = Math.max(0, sim.sabotajeTimer - dt)

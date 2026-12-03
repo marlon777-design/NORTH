@@ -301,7 +301,7 @@ function BloquePrendaEditorial({
                   : 'glass-dark text-white hover:bg-white/20 hover:border-white/35'
               }`}
             >
-              {agregada ? '✓ Añadido al carrito' : 'Añadir al carrito'}
+              {agregada ? 'Añadido al carrito' : 'Añadir al carrito'}
             </button>
 
             <button

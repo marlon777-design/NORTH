@@ -303,7 +303,7 @@ export default function ModalVisorPrenda({
                 : 'glass-light text-[#1A1714] hover:bg-white/75'
             }`}
           >
-            {agregada ? '✓ Añadido al carrito' : 'Añadir al carrito'}
+            {agregada ? 'Añadido al carrito' : 'Añadir al carrito'}
           </button>
         </div>
       </div>

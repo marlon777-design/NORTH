@@ -602,7 +602,7 @@ export default function App() {
                         aria-label="Quitar selección"
                         className="glass-dark w-7 h-7 rounded-full flex items-center justify-center text-xs text-white/80 hover:text-white cursor-pointer"
                       >
-                        ✕
+                        Cerrar
                       </button>
                     )}
                   </div>
@@ -627,7 +627,7 @@ export default function App() {
                     }}
                     className="px-4 py-2 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10px] font-semibold tracking-[0.16em] uppercase hover:bg-[#C5AF97] transition-colors cursor-pointer"
                   >
-                    {agregadoRapido ? '✓ Añadido (M)' : 'Añadir al carrito'}
+                    {agregadoRapido ? 'Añadido (M)' : 'Añadir al carrito'}
                   </button>
                 </div>
               </div>

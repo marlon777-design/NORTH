@@ -290,7 +290,7 @@ export default function PanelCarrito({
               onClick={manejarCompra}
               className="w-full py-3 rounded-full bg-white text-obsidian text-[10.5px] font-semibold tracking-[0.2em] uppercase hover:bg-zinc-200 transition-all cursor-pointer shadow-[0_10px_28px_rgba(255,255,255,0.18)]"
             >
-              {pedidoConfirmado ? '✓ Pedido NORTH confirmado' : 'Finalizar compra'}
+              {pedidoConfirmado ? 'Pedido NORTH confirmado' : 'Finalizar compra'}
             </button>
 
             <button
