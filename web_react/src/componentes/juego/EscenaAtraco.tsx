@@ -281,6 +281,7 @@ interface PoliciaEnVivo {
   z: number
   yaw: number
   indicePunto: number
+  sentidoPatrulla: 1 | -1
   estado: EstadoPolicia
   objetivoX: number
   objetivoZ: number
@@ -946,6 +947,42 @@ function ManoPrimeraPersona({
           </group>
         ))}
       </group>
+
+      {/* Cuchillo táctico 3D en mano derecha (hoja de acero cepillado y empuñadura ergonómica) */}
+      {!esIzq && (
+        <group position={[0.002, -0.004, -0.158]} rotation={[-0.92, 0.16, -0.14]}>
+          {/* Pomo inferior metálico */}
+          <mesh position={[0, -0.068, 0]}>
+            <cylinderGeometry args={[0.011, 0.013, 0.014, 14]} />
+            <meshStandardMaterial color="#9CA3AF" metalness={0.88} roughness={0.22} />
+          </mesh>
+          {/* Empuñadura ergonómica oscura */}
+          <mesh position={[0, -0.012, 0]}>
+            <cylinderGeometry args={[0.0105, 0.0115, 0.1, 14]} />
+            <meshStandardMaterial color="#141417" roughness={0.85} metalness={0.08} />
+          </mesh>
+          {/* Anillo dorado sutil */}
+          <mesh position={[0, 0.036, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.011, 0.0018, 8, 18]} />
+            <meshStandardMaterial color="#D8C7B4" metalness={0.9} roughness={0.2} />
+          </mesh>
+          {/* Guarda protectora metálica */}
+          <mesh position={[0, 0.044, 0]}>
+            <boxGeometry args={[0.014, 0.008, 0.042]} />
+            <meshStandardMaterial color="#CBD5E1" metalness={0.92} roughness={0.18} />
+          </mesh>
+          {/* Hoja de acero cepillado */}
+          <mesh position={[0, 0.12, 0.002]} scale={[0.38, 1, 1]}>
+            <boxGeometry args={[0.012, 0.145, 0.026]} />
+            <meshStandardMaterial color="#E2E8F0" metalness={0.95} roughness={0.16} />
+          </mesh>
+          {/* Punta afilada de la hoja */}
+          <mesh position={[0, 0.214, 0.002]} scale={[0.38, 1, 0.9]}>
+            <coneGeometry args={[0.014, 0.046, 4]} />
+            <meshStandardMaterial color="#F1F5F9" metalness={0.96} roughness={0.14} />
+          </mesh>
+        </group>
+      )}
     </group>
   )
 }
@@ -1061,17 +1098,21 @@ function MundoAtraco({
 
   const crearEstadoInicialPolicias = (): PoliciaEnVivo[] =>
     RUTAS_POLICIA.map((r) => {
-      const [x0, z0] = r.puntos[0]
-      const [x1, z1] = r.puntos[1]
+      const idxInicio = Math.floor(Math.random() * r.puntos.length)
+      const sentido: 1 | -1 = Math.random() < 0.5 ? 1 : -1
+      const idxSig = (idxInicio + sentido + r.puntos.length) % r.puntos.length
+      const [x0, z0] = r.puntos[idxInicio]
+      const [x1, z1] = r.puntos[idxSig]
       return {
         x: x0,
         z: z0,
         yaw: Math.atan2(x1 - x0, z1 - z0),
-        indicePunto: 1,
+        indicePunto: idxSig,
+        sentidoPatrulla: sentido,
         estado: 'patrulla',
         objetivoX: x1,
         objetivoZ: z1,
-        pausaRestante: 0,
+        pausaRestante: Math.random() * 0.6,
         alertaTimer: 0,
         noqueoRestante: 0,
         fasePaso: Math.random() * Math.PI * 2,
@@ -1359,9 +1400,9 @@ function MundoAtraco({
     camera.position.set(sim.x + rgtX * bobX, sim.camY + bobY, sim.z + rgtZ * bobX)
     camera.rotation.set(sim.pitch - impactoSeno * 0.04, sim.yaw, impactoSeno * 0.035)
 
-    // 4. Detección de interacción cercana (Prenda, Sabotaje o Golpe por la Espalda)
+    // 4. Detección de interacción cercana (Prenda, Sabotaje o Golpe con Bate por la Espalda)
     let policiaEspaldaIdx: number | null = null
-    let minEspaldaDist = 2.4
+    let minEspaldaDist = 3.4
     for (let i = 0; i < sim.policias.length; i++) {
       const p = sim.policias[i]
       if (p.estado === 'noqueado') continue
@@ -1372,10 +1413,27 @@ function MundoAtraco({
         const dirPolX = Math.sin(p.yaw)
         const dirPolZ = Math.cos(p.yaw)
         const dotPosicion = (dx * dirPolX + dz * dirPolZ) / dist
-        // Detrás de los hombros del policía (-1 = espalda exacta, < -0.18 = arco trasero válido)
-        if (dotPosicion < -0.18) {
+        // Detrás o costado trasero del oficial (alcance cómodo con el bate, sin pegarse)
+        if (dotPosicion < -0.05) {
           minEspaldaDist = dist
           policiaEspaldaIdx = i
+        }
+      }
+    }
+
+    let mejorPrenda: PuestoBotin | null = null
+    let mejorPuntaje = Infinity
+    for (const puesto of PUESTOS_BOTIN) {
+      if (botinSetRef.current.has(puesto.id)) continue
+      const dx = puesto.x - sim.x
+      const dz = puesto.z - sim.z
+      const d = Math.hypot(dx, dz)
+      if (d < RADIO_ROBO) {
+        const dot = d > 0.01 ? (dx * fwdX + dz * fwdZ) / d : 1
+        const puntaje = d - dot * 0.65
+        if (puntaje < mejorPuntaje) {
+          mejorPuntaje = puntaje
+          mejorPrenda = puesto
         }
       }
     }
@@ -1401,23 +1459,12 @@ function MundoAtraco({
           }
         }
         policiaEspaldaIdx = null
-      }
-    }
-
-    let mejorPrenda: PuestoBotin | null = null
-    let mejorPuntaje = Infinity
-    for (const puesto of PUESTOS_BOTIN) {
-      if (botinSetRef.current.has(puesto.id)) continue
-      const dx = puesto.x - sim.x
-      const dz = puesto.z - sim.z
-      const d = Math.hypot(dx, dz)
-      if (d < RADIO_ROBO) {
-        const dot = d > 0.01 ? (dx * fwdX + dz * fwdZ) / d : 1
-        const puntaje = d - dot * 0.65
-        if (puntaje < mejorPuntaje) {
-          mejorPuntaje = puntaje
-          mejorPrenda = puesto
-        }
+      } else if (mejorPrenda) {
+        botinSetRef.current.add(mejorPrenda.id)
+        sim.tiempoAccion = 0
+        sim.claveAccion = null
+        alCompletarRobo(mejorPrenda.prenda)
+        mejorPrenda = null
       }
     }
 
@@ -1511,8 +1558,10 @@ function MundoAtraco({
         manoIzqRef.current.position.y = -0.19 + vaivenMano + alcance * 0.055 + inclAgachado
       }
       if (manoDerRef.current) {
-        manoDerRef.current.position.z = -0.265 - alcance * 0.16 - impactoSeno * 0.24
-        manoDerRef.current.position.y = -0.18 - vaivenMano + alcance * 0.065 + inclAgachado + impactoSeno * 0.055
+        manoDerRef.current.position.z = -0.265 - alcance * 0.16 - impactoSeno * 0.28
+        manoDerRef.current.position.y = -0.18 - vaivenMano + alcance * 0.065 + inclAgachado + impactoSeno * 0.06
+        manoDerRef.current.rotation.x = 0.34 - impactoSeno * 1.25
+        manoDerRef.current.rotation.y = -0.28 + impactoSeno * 0.6
       }
       const flexDedos = -0.38 - alcance * 0.65 - impactoSeno * 0.85
       if (dedosIzqRef.current) dedosIzqRef.current.rotation.x = flexDedos
@@ -1612,15 +1661,30 @@ function MundoAtraco({
               const wdz = wz - p.z
               const wdist = Math.hypot(wdx, wdz)
               if (wdist < 0.25) {
-                p.indicePunto = (p.indicePunto + 1) % ruta.puntos.length
-                p.pausaRestante = 0.25 + ((idRonda + p.indicePunto + i) % 4) * 0.28
+                const azar = Math.random()
+                if (azar < 0.32) {
+                  // Cambio imprevisto de sentido para evitar patrones fijos
+                  p.sentidoPatrulla = p.sentidoPatrulla === 1 ? -1 : 1
+                  p.indicePunto = (p.indicePunto + p.sentidoPatrulla + ruta.puntos.length) % ruta.puntos.length
+                } else if (azar < 0.56) {
+                  // Salto a otro punto aleatorio de su ruta
+                  p.indicePunto = (p.indicePunto + 2) % ruta.puntos.length
+                } else {
+                  p.indicePunto = (p.indicePunto + p.sentidoPatrulla + ruta.puntos.length) % ruta.puntos.length
+                }
+                p.pausaRestante = 0.2 + Math.random() * 1.15
               } else {
                 const yawObj = Math.atan2(wdx, wdz)
                 p.yaw = girarHaciaYaw(p.yaw, yawObj, 5.2, dt)
-                const velPatrulla = ruta.velocidadPatrulla * factorIntensidad
+                const velPatrulla = ruta.velocidadPatrulla * factorIntensidad * (0.92 + Math.sin(sim.transcurrido * 0.7 + i) * 0.14)
                 p.x += (wdx / wdist) * velPatrulla * dt
                 p.z += (wdz / wdist) * velPatrulla * dt
                 p.fasePaso += dt * velPatrulla * 3.1
+                // Mirada rápida hacia atrás ocasional para que no sea predecible
+                if (Math.random() < dt * 0.12) {
+                  p.pausaRestante = 0.45 + Math.random() * 0.55
+                  p.yaw += (Math.random() < 0.5 ? 1 : -1) * (Math.PI * 0.55)
+                }
               }
             }
           }

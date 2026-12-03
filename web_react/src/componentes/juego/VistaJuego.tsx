@@ -79,8 +79,14 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const [destelloAlarma, setDestelloAlarma] = useState(false)
   const [punteroBloqueado, setPunteroBloqueado] = useState(false)
   const [silenciado, setSilenciado] = useState(false)
+  const [bonoDesbloqueado, setBonoDesbloqueado] = useState<{
+    codigo: string
+    porcentaje: number
+  } | null>(null)
+  const [bonoCopiado, setBonoCopiado] = useState(false)
 
   const botinSetRef = useRef<Set<string>>(new Set())
+  const golpesPoliciaRef = useRef(0)
   const listaRobadaRef = useRef<PrendaCatalogo[]>([])
   const anilloProgresoRef = useRef<SVGCircleElement | null>(null)
   const perillaJoyRef = useRef<HTMLDivElement | null>(null)
@@ -230,6 +236,20 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       arrastreVistaRef.current.activo = false
     }
 
+    const alPresionarRatonGlobal = (e: MouseEvent) => {
+      if (e.button !== 0) return
+      const destino = e.target as HTMLElement | null
+      if (
+        !document.pointerLockElement &&
+        destino?.closest('button, a, input, [role="button"], [aria-label="Joystick de movimiento"]')
+      ) {
+        return
+      }
+      if (document.pointerLockElement) {
+        entradaRef.current.disparoGolpe += 1
+      }
+    }
+
     const alCambiarBloqueo = () => {
       setPunteroBloqueado(Boolean(document.pointerLockElement))
     }
@@ -242,6 +262,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     window.addEventListener('keydown', alPresionar)
     window.addEventListener('keyup', alSoltar)
     window.addEventListener('mousemove', alMoverRaton)
+    window.addEventListener('mousedown', alPresionarRatonGlobal)
     window.addEventListener('mouseup', alSoltarRaton)
     window.addEventListener('blur', alPerderFoco)
     document.addEventListener('pointerlockchange', alCambiarBloqueo)
@@ -254,6 +275,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       window.removeEventListener('keydown', alPresionar)
       window.removeEventListener('keyup', alSoltar)
       window.removeEventListener('mousemove', alMoverRaton)
+      window.removeEventListener('mousedown', alPresionarRatonGlobal)
       window.removeEventListener('mouseup', alSoltarRaton)
       window.removeEventListener('blur', alPerderFoco)
       document.removeEventListener('pointerlockchange', alCambiarBloqueo)
@@ -353,6 +375,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   }, [silenciado])
 
   const alGolpearPolicia = useCallback(() => {
+    golpesPoliciaRef.current += 1
     reproducirGolpeSigilo(silenciado)
   }, [silenciado])
 
@@ -381,6 +404,18 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       if (motivo === 'escapado') {
         reproducirAcordeEscape(silenciado)
         const finalCOP = listaRobadaRef.current.reduce((suma, item) => suma + item.precio, 0)
+        const esMaestro = listaRobadaRef.current.length >= 3 || golpesPoliciaRef.current > 0
+        const bono = {
+          codigo: esMaestro ? 'NORTH25' : 'NORTH20',
+          porcentaje: esMaestro ? 25 : 20,
+        }
+        setBonoDesbloqueado(bono)
+        try {
+          localStorage.setItem('north-bono-descuento', JSON.stringify(bono))
+          window.dispatchEvent(new Event('north:bono-actualizado'))
+        } catch {
+          // Ignorar errores de almacenamiento
+        }
         if (finalCOP > recordCOP) {
           setRecordCOP(finalCOP)
           setNuevoRecord(true)
@@ -399,9 +434,12 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const reiniciarRonda = useCallback(() => {
     botinSetRef.current = new Set()
     listaRobadaRef.current = []
+    golpesPoliciaRef.current = 0
     reiniciarEntradas()
     setListaRobada([])
     setCercano(null)
+    setBonoDesbloqueado(null)
+    setBonoCopiado(false)
     setSabotajeRestante(0)
     setEnfriamientoSabotaje(0)
     setSospechaPct(0)
@@ -449,6 +487,9 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         className="fixed inset-0 z-0"
         onMouseDown={(e) => {
           if (estadoRonda !== 'jugando') return
+          if (e.button === 0 && !document.pointerLockElement) {
+            entradaRef.current.disparoGolpe += 1
+          }
           arrastreVistaRef.current = { activo: true, ultX: e.clientX, ultY: e.clientY }
         }}
         onWheel={(e) => {
@@ -843,8 +884,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   ? 'Apagón activo: escapa por SALIDA al fondo o puerta frontal'
                   : 'Puerta frontal sellada · Cruza las cámaras y escapa por SALIDA al fondo'
                 : punteroBloqueado
-                  ? 'WASD mover · [SHIFT] Correr · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'
-                  : 'Arrastra 360° · WASD · [SHIFT] Correr · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'}
+                  ? 'WASD mover · [Clic Izq / F] Golpe · [SHIFT] Correr · [C] Agacharse · [E] Robar'
+                  : 'Arrastra 360° · [Clic Izq / F] Golpe · WASD · [SHIFT] Correr · [C] Agacharse · [E] Robar'}
             </div>
           )}
         </div>
@@ -885,7 +926,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                 perillaJoyRef.current.style.transform = 'translate3d(0px, 0px, 0px)'
               }
             }}
-            className="fixed bottom-4 left-4 sm:bottom-6 sm:left-8 z-20 w-22 h-22 sm:w-24 sm:h-24 rounded-full glass-dark border border-white/20 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+            className="fixed bottom-3 left-3 sm:bottom-6 sm:left-8 z-20 w-20 h-20 sm:w-24 sm:h-24 rounded-full glass-dark border border-white/20 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
           >
             <div
               ref={perillaJoyRef}
@@ -893,25 +934,25 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             />
           </div>
 
-          <div className="fixed bottom-4 right-4 sm:bottom-6 sm:right-8 z-20 flex flex-wrap items-center justify-end gap-1.5 sm:gap-2 max-w-[70vw]">
+          <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-8 z-20 grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-1.5 sm:gap-2 w-[196px] sm:w-auto sm:max-w-[70vw]">
             <button
               type="button"
               onClick={activarGiro180}
               title="Girar vista 180° hacia atrás [V]"
-              className="glass-dark px-3 py-2 sm:py-2.5 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase text-zinc-200 hover:border-white/40 cursor-pointer"
+              className="glass-dark min-h-[38px] px-2.5 sm:px-3 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.1em] uppercase text-zinc-200 hover:border-white/40 cursor-pointer"
             >
               ↶ 180°
             </button>
             <button
               type="button"
               onClick={alternarAgachado}
-              className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase transition-all cursor-pointer ${
+              className={`min-h-[38px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.1em] uppercase transition-all cursor-pointer ${
                 agachado
                   ? 'bg-emerald-400/25 border border-emerald-300/65 text-emerald-100'
                   : 'glass-dark text-zinc-200 hover:border-white/40'
               }`}
             >
-              {agachado ? 'Agachado [C]' : 'Agacharse [C]'}
+              {agachado ? 'Agachado' : 'Agacharse'}
             </button>
             <button
               type="button"
@@ -924,20 +965,20 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               onPointerLeave={() => {
                 entradaRef.current.correr = false
               }}
-              className="glass-dark px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full text-[10px] font-mono tracking-[0.12em] uppercase text-zinc-200 active:bg-white/20 touch-none cursor-pointer"
+              className="glass-dark min-h-[38px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.1em] uppercase text-zinc-200 active:bg-white/25 touch-none cursor-pointer"
             >
               Correr
             </button>
             <button
               type="button"
               onClick={activarGolpe}
-              className={`px-3 sm:px-3.5 py-2 sm:py-2.5 rounded-full text-[10px] font-mono font-semibold tracking-[0.12em] uppercase transition-all cursor-pointer ${
+              className={`min-h-[38px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono font-semibold tracking-[0.1em] uppercase transition-all cursor-pointer ${
                 cercano?.tipo === 'policia'
                   ? 'bg-amber-400 text-[#1A1714] shadow-[0_0_20px_rgba(251,191,36,0.55)]'
                   : 'glass-dark text-zinc-300 hover:border-white/40'
               }`}
             >
-              Golpear [F]
+              Cuchillo [Clic]
             </button>
             <button
               type="button"
@@ -950,13 +991,13 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               onPointerLeave={() => {
                 entradaRef.current.interactuar = false
               }}
-              className={`px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full text-[10px] font-mono font-semibold tracking-[0.12em] uppercase transition-all touch-none cursor-pointer ${
+              className={`col-span-2 sm:col-span-1 min-h-[40px] px-4 py-2 rounded-xl sm:rounded-full text-[10.5px] font-mono font-semibold tracking-[0.14em] uppercase transition-all touch-none cursor-pointer ${
                 cercano && cercano.tipo !== 'policia'
                   ? 'bg-[#D8C7B4] text-[#1A1714] shadow-[0_0_20px_rgba(216,199,180,0.4)]'
-                  : 'glass-dark text-zinc-400'
+                  : 'glass-dark text-zinc-300'
               }`}
             >
-              Robar [E]
+              Robar / Sabotear [E]
             </button>
           </div>
         </>
@@ -1039,6 +1080,33 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                 </p>
               </div>
             </div>
+
+            {estadoRonda === 'escapado' && bonoDesbloqueado && (
+              <div className="mt-4 rounded-2xl border border-[#D8C7B4]/45 bg-[#D8C7B4]/12 p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-[9.5px] font-mono uppercase tracking-[0.2em] text-[#D8C7B4]">
+                    Bono Desbloqueado · {bonoDesbloqueado.porcentaje}% OFF
+                  </p>
+                  <p className="mt-0.5 text-sm font-mono font-bold tracking-[0.14em] text-white">
+                    {bonoDesbloqueado.codigo}
+                  </p>
+                  <p className="text-[11px] text-zinc-300 mt-0.5">
+                    Aplicado automáticamente a tu carrito NORTH.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(bonoDesbloqueado.codigo).catch(() => {})
+                    setBonoCopiado(true)
+                    setTimeout(() => setBonoCopiado(false), 1800)
+                  }}
+                  className="px-3.5 py-2 rounded-full bg-[#D8C7B4] text-[#1A1714] text-[10px] font-mono font-semibold uppercase tracking-[0.14em] hover:bg-[#C5AF97] flex-shrink-0 cursor-pointer"
+                >
+                  {bonoCopiado ? '✓ Copiado' : 'Copiar'}
+                </button>
+              </div>
+            )}
 
             <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
               <button

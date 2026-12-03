@@ -67,7 +67,9 @@ function BloquePrendaEditorial({
   const [agregada, setAgregada] = useState(false)
   const [revelada, setRevelada] = useState(false)
   const articuloRef = useRef<HTMLElement>(null)
+  const tarjeta3DRef = useRef<HTMLDivElement>(null)
   const paralajeRef = useRef<HTMLDivElement>(null)
+  const textoParalajeRef = useRef<HTMLDivElement>(null)
 
   const esPar = indice % 2 === 0
 
@@ -81,7 +83,7 @@ function BloquePrendaEditorial({
           if (entrada.isIntersecting) setRevelada(true)
         }
       },
-      { threshold: 0.08 },
+      { threshold: 0.06 },
     )
     observador.observe(el)
 
@@ -89,17 +91,34 @@ function BloquePrendaEditorial({
     const sincronizarMovimientoScroll = () => {
       rafId = 0
       const caja = paralajeRef.current
+      const tarjeta3D = tarjeta3DRef.current
+      const bloqueTexto = textoParalajeRef.current
       if (!caja || window.innerHeight <= 0) return
-      const rect = caja.getBoundingClientRect()
+      const rect = (tarjeta3D ?? caja).getBoundingClientRect()
       const centro = rect.top + rect.height * 0.5
       const norm = Math.max(
         -1,
         Math.min(1, (window.innerHeight * 0.5 - centro) / (window.innerHeight * 0.72)),
       )
-      const desplazamientoY = (norm * -36).toFixed(2)
-      const inclinacion = (norm * (esPar ? -1.5 : 1.5)).toFixed(2)
-      const zoom = (0.95 + (1 - Math.abs(norm)) * 0.12).toFixed(4)
-      caja.style.transform = `translate3d(0, ${desplazamientoY}px, 0) rotate(${inclinacion}deg) scale(${zoom})`
+      const cercania = 1 - Math.abs(norm)
+
+      // Estilo Shopify Winter: inclinación 3D en perspectiva + paralaje opuesto entre imagen y texto
+      if (tarjeta3D) {
+        const tiltX = (norm * 7.5).toFixed(2)
+        const tiltY = (norm * (esPar ? -5.5 : 5.5)).toFixed(2)
+        const escalaCard = (0.93 + cercania * 0.07).toFixed(4)
+        tarjeta3D.style.transform = `perspective(1200px) rotateX(${tiltX}deg) rotateY(${tiltY}deg) scale(${escalaCard})`
+      }
+
+      const desplazamientoY = (norm * -38).toFixed(2)
+      const zoom = (0.95 + cercania * 0.12).toFixed(4)
+      caja.style.transform = `translate3d(0, ${desplazamientoY}px, 0) scale(${zoom})`
+
+      if (bloqueTexto) {
+        const textoY = (norm * 24).toFixed(2)
+        bloqueTexto.style.transform = `translate3d(0, ${textoY}px, 0)`
+        bloqueTexto.style.opacity = (0.45 + cercania * 0.55).toFixed(3)
+      }
     }
 
     const alHacerScroll = () => {
@@ -144,7 +163,10 @@ function BloquePrendaEditorial({
         }`}
       >
         <div className="lg:col-span-6">
-          <div className="group overflow-hidden rounded-2xl border border-[#B2A28E]/60 hover:border-[#C7B9A6]/85 shadow-[0_24px_60px_rgba(0,0,0,0.45)] hover:shadow-[0_28px_72px_rgba(0,0,0,0.58)] transition-all duration-500">
+          <div
+            ref={tarjeta3DRef}
+            className="group overflow-hidden rounded-2xl border border-[#B2A28E]/60 hover:border-[#C7B9A6]/85 shadow-[0_24px_60px_rgba(0,0,0,0.45)] hover:shadow-[0_28px_72px_rgba(0,0,0,0.58)] will-change-transform transition-[border-color,box-shadow] duration-500"
+          >
             <div
               onClick={alInspeccionar}
               style={{
@@ -203,7 +225,7 @@ function BloquePrendaEditorial({
           </div>
         </div>
 
-        <div className="lg:col-span-6 space-y-5 select-none">
+        <div ref={textoParalajeRef} className="lg:col-span-6 space-y-5 select-none will-change-transform">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
               <span

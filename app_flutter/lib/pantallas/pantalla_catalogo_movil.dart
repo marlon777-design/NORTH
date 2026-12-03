@@ -297,13 +297,20 @@ class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil>
       animation: _animaciones,
       builder: (ctx, child) {
         final norm = _calcularNormViewport(ctx);
-        final escalaTarjeta = 0.955 + (1.0 - norm.abs()) * 0.045;
-        final desplazamientoEntrada = norm * 6.0;
-        return Transform.translate(
-          offset: Offset(0, desplazamientoEntrada),
-          child: Transform.scale(
-            scale: escalaTarjeta,
-            child: child,
+        final escalaTarjeta = 0.94 + (1.0 - norm.abs()) * 0.06;
+        final desplazamientoEntrada = norm * 8.0;
+        final matriz3D = Matrix4.identity()
+          ..setEntry(3, 2, 0.0012)
+          ..rotateX(norm * 0.085);
+        return Transform(
+          alignment: Alignment.center,
+          transform: matriz3D,
+          child: Transform.translate(
+            offset: Offset(0, desplazamientoEntrada),
+            child: Transform.scale(
+              scale: escalaTarjeta,
+              child: child,
+            ),
           ),
         );
       },

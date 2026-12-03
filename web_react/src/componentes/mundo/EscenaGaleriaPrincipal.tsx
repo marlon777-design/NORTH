@@ -560,40 +560,42 @@ function PrendaInteractivaGaleria({
     const activaResaltada = desbloqueada && resaltada
     const activaAlguna = desbloqueada && algunaResaltada
 
-    const giroInterno = posicionBase[0] === 0 ? 0 : posicionBase[0] < 0 ? 0.38 : -0.38
+    const giroInterno = posicionBase[0] === 0 ? 0 : posicionBase[0] < 0 ? 0.65 : -0.65
     const objX = posicionBase[0] + (activaResaltada ? giroInterno : 0)
     const objY =
       posicionBase[1] +
-      (activaResaltada ? 0.16 : 0) +
+      (activaResaltada ? 0.2 : 0) +
       Math.sin(t * 1.1 + posicionBase[2] * 0.3) * 0.035
-    const escalaObj = activaResaltada ? 1.12 : activaAlguna ? 0.94 : 1.0
+    const objZ = posicionBase[2] + (activaResaltada ? 0.95 : 0)
+    const escalaObj = activaResaltada ? 1.24 : activaAlguna ? 0.92 : 1.0
     const rotObjY = activaResaltada
-      ? rotacionBaseY * 0.35 + Math.sin(t * 0.8) * 0.12
+      ? rotacionBaseY * 0.2 + Math.sin(t * 0.9) * 0.14
       : rotacionBaseY
 
-    grupoRef.current.position.x = THREE.MathUtils.damp(grupoRef.current.position.x, objX, 6, dt)
-    grupoRef.current.position.y = THREE.MathUtils.damp(grupoRef.current.position.y, objY, 6, dt)
+    grupoRef.current.position.x = THREE.MathUtils.damp(grupoRef.current.position.x, objX, 6.5, dt)
+    grupoRef.current.position.y = THREE.MathUtils.damp(grupoRef.current.position.y, objY, 6.5, dt)
+    grupoRef.current.position.z = THREE.MathUtils.damp(grupoRef.current.position.z, objZ, 6.5, dt)
     grupoRef.current.rotation.y = THREE.MathUtils.damp(grupoRef.current.rotation.y, rotObjY, 5.5, dt)
-    const esc = THREE.MathUtils.damp(grupoRef.current.scale.x, escalaObj, 6, dt)
+    const esc = THREE.MathUtils.damp(grupoRef.current.scale.x, escalaObj, 6.5, dt)
     grupoRef.current.scale.setScalar(esc)
 
     if (barraLuzRef.current) {
       const mat = barraLuzRef.current.material as THREE.MeshStandardMaterial
       mat.emissiveIntensity = THREE.MathUtils.damp(
         mat.emissiveIntensity,
-        activaResaltada ? 2.3 : 1.6,
+        activaResaltada ? 2.6 : 1.6,
         6,
         dt,
       )
     }
     if (rebotePisoRef.current) {
       const mat = rebotePisoRef.current.material as THREE.MeshBasicMaterial
-      mat.opacity = THREE.MathUtils.damp(mat.opacity, activaResaltada ? 0.42 : 0.24, 6, dt)
+      mat.opacity = THREE.MathUtils.damp(mat.opacity, activaResaltada ? 0.48 : 0.24, 6, dt)
     }
     if (luzReboteRef.current) {
       luzReboteRef.current.intensity = THREE.MathUtils.damp(
         luzReboteRef.current.intensity,
-        activaResaltada ? 4.2 : 2.6,
+        activaResaltada ? 5.2 : 2.6,
         6,
         dt,
       )
@@ -601,7 +603,7 @@ function PrendaInteractivaGaleria({
     if (focoAscendenteRef.current) {
       focoAscendenteRef.current.intensity = THREE.MathUtils.damp(
         focoAscendenteRef.current.intensity,
-        activaResaltada ? 34 : 23,
+        activaResaltada ? 44 : 23,
         6,
         dt,
       )

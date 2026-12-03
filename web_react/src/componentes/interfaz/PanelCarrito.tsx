@@ -4,8 +4,27 @@
  * cálculo de envío gratuito por umbral en pesos colombianos y confirmación de pedido.
  */
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { formatearCOP, type ItemCarrito } from '../../datos/catalogoNorth'
+
+interface BonoDescuento {
+  codigo: string
+  porcentaje: number
+}
+
+function leerBonoGuardado(): BonoDescuento | null {
+  try {
+    const raw = localStorage.getItem('north-bono-descuento')
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    if (parsed && typeof parsed.codigo === 'string' && typeof parsed.porcentaje === 'number') {
+      return parsed
+    }
+  } catch {
+    // Ignorar errores de lectura
+  }
+  return null
+}
 
 interface PropiedadesPanelCarrito {
   abierto: boolean
@@ -28,11 +47,38 @@ export default function PanelCarrito({
   alIrCatalogo,
 }: PropiedadesPanelCarrito) {
   const [pedidoConfirmado, setPedidoConfirmado] = useState(false)
+  const [bonoActivo, setBonoActivo] = useState<BonoDescuento | null>(leerBonoGuardado)
+  const [codigoEntrada, setCodigoEntrada] = useState('')
+
+  useEffect(() => {
+    const sincronizar = () => setBonoActivo(leerBonoGuardado())
+    window.addEventListener('north:bono-actualizado', sincronizar)
+    return () => window.removeEventListener('north:bono-actualizado', sincronizar)
+  }, [])
+
+  const aplicarCodigo = () => {
+    const limpio = codigoEntrada.trim().toUpperCase()
+    const bono =
+      limpio === 'NORTH25'
+        ? { codigo: 'NORTH25', porcentaje: 25 }
+        : limpio === 'NORTH20'
+          ? { codigo: 'NORTH20', porcentaje: 20 }
+          : null
+    if (!bono) return
+    setBonoActivo(bono)
+    setCodigoEntrada('')
+    try {
+      localStorage.setItem('north-bono-descuento', JSON.stringify(bono))
+    } catch {
+      // Ignorar
+    }
+  }
 
   const cantidadTotal = elementos.reduce((s, i) => s + i.cantidad, 0)
   const subtotal = elementos.reduce((s, i) => s + i.precio * i.cantidad, 0)
+  const descuento = bonoActivo ? Math.round(subtotal * (bonoActivo.porcentaje / 100)) : 0
   const envio = subtotal === 0 ? 0 : subtotal >= 350000 ? 0 : 18000
-  const total = subtotal + envio
+  const total = Math.max(0, subtotal - descuento) + envio
 
   const manejarCompra = () => {
     setPedidoConfirmado(true)
@@ -115,7 +161,7 @@ export default function PanelCarrito({
                 key={item.clave}
                 className="rounded-xl border border-white/12 bg-white/[0.04] p-3 flex items-center gap-3.5"
               >
-                <div className="w-16 h-20 rounded-lg bg-[#8E7D6C] flex-shrink-0 overflow-hidden p-1">
+                <div className="w-16 h-20 rounded-lg bg-[#B7A793] flex-shrink-0 overflow-hidden p-1">
                   <img
                     src={item.miniatura}
                     alt={item.nombre}
@@ -178,11 +224,56 @@ export default function PanelCarrito({
 
         {elementos.length > 0 && (
           <div className="p-6 border-t border-white/10 bg-black/25 space-y-3">
+            {bonoActivo ? (
+              <div className="flex items-center justify-between rounded-xl border border-[#D8C7B4]/35 bg-[#D8C7B4]/10 px-3 py-2 text-[10.5px] font-mono">
+                <span className="text-[#D8C7B4] uppercase tracking-[0.14em]">
+                  Bono {bonoActivo.codigo} ({bonoActivo.porcentaje}% OFF)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBonoActivo(null)
+                    try {
+                      localStorage.removeItem('north-bono-descuento')
+                    } catch {
+                      // Ignorar
+                    }
+                  }}
+                  className="text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  Quitar
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={codigoEntrada}
+                  onChange={(e) => setCodigoEntrada(e.target.value)}
+                  placeholder="Código de bono (ej. NORTH20)"
+                  className="flex-1 rounded-full bg-white/8 border border-white/15 px-3.5 py-1.5 text-[11px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#D8C7B4]"
+                />
+                <button
+                  type="button"
+                  onClick={aplicarCodigo}
+                  className="glass-dark px-3.5 py-1.5 rounded-full text-[10px] font-mono uppercase tracking-[0.12em] text-[#D8C7B4] hover:border-[#D8C7B4]/60 cursor-pointer"
+                >
+                  Aplicar
+                </button>
+              </div>
+            )}
+
             <div className="space-y-1.5 text-xs">
               <div className="flex items-center justify-between text-zinc-400">
                 <span>Subtotal ({cantidadTotal})</span>
                 <span className="font-mono text-zinc-200">{formatearCOP(subtotal)}</span>
               </div>
+              {descuento > 0 && (
+                <div className="flex items-center justify-between text-[#D8C7B4]">
+                  <span>Descuento bono</span>
+                  <span className="font-mono">−{formatearCOP(descuento)}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between text-zinc-400">
                 <span>Envío estimado</span>
                 <span className="font-mono text-zinc-200">
