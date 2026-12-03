@@ -31,6 +31,9 @@ export default function BarraNavegacion({
     { modo: 'juego', etiqueta: 'Juego', alHacerClic: alIrJuego },
   ]
 
+  const esFlutterEmbebido =
+    typeof window !== 'undefined' && window.location.search.includes('app=flutter')
+
   return (
     <header className="fixed top-0 inset-x-0 z-40 pointer-events-none select-none">
       <div className="mx-auto flex items-center justify-between gap-1.5 sm:gap-2 px-3 sm:px-8 md:px-12 py-3 sm:py-5">
@@ -51,7 +54,10 @@ export default function BarraNavegacion({
         >
           {elementos.map((item) => {
             const activo = modoVista === item.modo
-            return (
+            const esFlutterEmbebido =
+    typeof window !== 'undefined' && window.location.search.includes('app=flutter')
+
+  return (
               <button
                 key={item.modo}
                 type="button"
@@ -69,36 +75,56 @@ export default function BarraNavegacion({
           })}
         </nav>
 
-        <button
-          onClick={alAbrirCarrito}
-          aria-label="Abrir carrito de compras"
-          className="pointer-events-auto glass-dark rounded-full px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2 text-white/90 hover:border-white/35 hover:text-white transition-all cursor-pointer flex-shrink-0"
-        >
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.65"
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+          {!esFlutterEmbebido && (
+            <a
+              href="/downloads/NORTH-Android.apk"
+              download="NORTH-Android.apk"
+              title="Descargar e instalar App Android (APK)"
+              className="pointer-events-auto glass-dark rounded-full px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-1.5 text-[#D8C7B4] hover:border-[#D8C7B4]/60 hover:text-white transition-all cursor-pointer"
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+                <path d="M12 3v12m0 0l-4-4m4 4l4-4" />
+                <path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+              </svg>
+              <span className="text-[9px] sm:text-[10px] font-mono tracking-[0.12em] uppercase">
+                <span className="sm:hidden">APK</span>
+                <span className="hidden sm:inline">Instalar APK</span>
+              </span>
+            </a>
+          )}
+
+          <button
+            onClick={alAbrirCarrito}
+            aria-label="Abrir carrito de compras"
+            className="pointer-events-auto glass-dark rounded-full px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center gap-1.5 sm:gap-2 text-white/90 hover:border-white/35 hover:text-white transition-all cursor-pointer flex-shrink-0"
           >
-            <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
-            <line x1="3" y1="6" x2="21" y2="6" />
-            <path d="M16 10a4 4 0 01-8 0" />
-          </svg>
-          <span className="hidden md:inline text-[10px] tracking-[0.16em] uppercase">
-            Carrito
-          </span>
-          <span
-            className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono flex items-center justify-center transition-all ${
-              cantidadCarrito > 0
-                ? 'bg-[#D8C7B4] text-[#1A1714] font-semibold'
-                : 'bg-white/15 text-white/75'
-            }`}
-          >
-            {cantidadCarrito}
-          </span>
-        </button>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.65"
+            >
+              <path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 01-8 0" />
+            </svg>
+            <span className="hidden md:inline text-[10px] tracking-[0.16em] uppercase">
+              Carrito
+            </span>
+            <span
+              className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-mono flex items-center justify-center transition-all ${
+                cantidadCarrito > 0
+                  ? 'bg-[#D8C7B4] text-[#1A1714] font-semibold'
+                  : 'bg-white/15 text-white/75'
+              }`}
+            >
+              {cantidadCarrito}
+            </span>
+          </button>
+        </div>
       </div>
     </header>
   )

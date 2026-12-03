@@ -64,6 +64,8 @@ export interface InstantaneaRadar {
   sospecha: number
   agachado: boolean
   exterior: boolean
+  corriendo?: boolean
+  contactoPct?: number
   camaras: { x: number; z: number; r: number }[]
   laseres: { z: number; minX: number; maxX: number }[]
   policias: { x: number; z: number; yaw: number; estado: EstadoPolicia }[]
@@ -83,6 +85,7 @@ export interface EstadoEntradaAtraco {
   interactuar: boolean
   disparoGiro180: number
   disparoGolpe: number
+  disparoSenuelo?: number
   impulsoRueda: number
   joyX: number
   joyY: number
@@ -115,7 +118,7 @@ interface PropiedadesEscenaAtraco {
   alGolpearPolicia: () => void
   alActualizarSabotaje: (restante: number, enfriamiento: number) => void
   alActualizarTiempo: (segundosRestantes: number) => void
-  alActualizarSigilo: (sospecha: number, agachado: boolean, exterior: boolean) => void
+  alActualizarSigilo: (sospecha: number, agachado: boolean, exterior: boolean, contactoPct?: number) => void
   alTerminarRonda: (motivo: MotivoFinRonda) => void
 }
 
@@ -331,6 +334,50 @@ function crearTexturaLetrero(
 }
 
 /** Normaliza un ángulo al rango [-PI, PI] para rotaciones suaves de IA. */
+function crearTexturaMarmolPiso(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 512
+  const ctx = c.getContext('2d')
+  if (!ctx) return null
+  ctx.fillStyle = '#0D0E14'
+  ctx.fillRect(0, 0, 512, 512)
+  // Vetas sutiles de mármol oscuro y junturas de losas
+  ctx.strokeStyle = 'rgba(216, 199, 180, 0.08)'
+  ctx.lineWidth = 2
+  for (let i = 0; i <= 512; i += 128) {
+    ctx.beginPath()
+    ctx.moveTo(i, 0)
+    ctx.lineTo(i, 512)
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(0, i)
+    ctx.lineTo(512, i)
+    ctx.stroke()
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)'
+  ctx.lineWidth = 1.4
+  for (let v = 0; v < 14; v++) {
+    ctx.beginPath()
+    let x = (v * 73) % 512
+    let y = (v * 41) % 512
+    ctx.moveTo(x, y)
+    for (let s = 0; s < 5; s++) {
+      x += ((v + s) % 2 === 0 ? 45 : -30)
+      y += 52
+      ctx.lineTo(x, y)
+    }
+    ctx.stroke()
+  }
+  const tex = new THREE.CanvasTexture(c)
+  tex.wrapS = THREE.RepeatWrapping
+  tex.wrapT = THREE.RepeatWrapping
+  tex.repeat.set(8, 22)
+  tex.needsUpdate = true
+  return tex
+}
+
 function normalizarAngulo(a: number): number {
   let r = (a + Math.PI) % (Math.PI * 2)
   if (r < 0) r += Math.PI * 2
@@ -644,6 +691,7 @@ function OficialPoliciaActor({
   hazLinternaRef,
   texturaPolicia,
   sabotajeActivo,
+  esJefe = false,
 }: {
   grupoRef: (el: THREE.Group | null) => void
   piernaIzqRef: (el: THREE.Group | null) => void
@@ -655,6 +703,7 @@ function OficialPoliciaActor({
   hazLinternaRef: (el: THREE.Group | null) => void
   texturaPolicia: THREE.CanvasTexture | null
   sabotajeActivo: boolean
+  esJefe?: boolean
 }) {
   return (
     <group ref={grupoRef} position={[0, 0, -5]}>
@@ -676,7 +725,12 @@ function OficialPoliciaActor({
         </mesh>
         <mesh position={[0, 0.09, 0]}>
           <cylinderGeometry args={[0.196, 0.196, 0.032, 20]} />
-          <meshStandardMaterial color="#93C5FD" emissive="#3B82F6" emissiveIntensity={0.45} metalness={0.7} />
+          <meshStandardMaterial
+            color={esJefe ? '#FCD34D' : '#93C5FD'}
+            emissive={esJefe ? '#F59E0B' : '#3B82F6'}
+            emissiveIntensity={esJefe ? 0.85 : 0.45}
+            metalness={0.7}
+          />
         </mesh>
         {texturaPolicia && (
           <mesh position={[0, 0.06, -0.198]} rotation={[0, Math.PI, 0]}>
@@ -1148,6 +1202,7 @@ function MundoAtraco({
     ultimoDisparo180: 0,
     giroResidual: 0,
     ultimoDisparoGolpe: 0,
+    ultimoDisparoSenuelo: 0,
     golpeAnimTimer: 0,
     contactoPoliciaTimer: 0,
     transcurrido: 0,
@@ -1181,6 +1236,7 @@ function MundoAtraco({
       ultimoDisparo180: entradaRef.current.disparoGiro180,
       giroResidual: 0,
       ultimoDisparoGolpe: entradaRef.current.disparoGolpe,
+      ultimoDisparoSenuelo: entradaRef.current.disparoSenuelo ?? 0,
       golpeAnimTimer: 0,
       contactoPoliciaTimer: 0,
       transcurrido: 0,
@@ -1242,14 +1298,16 @@ function MundoAtraco({
       ),
     [],
   )
+  const texturaMarmol = useMemo(() => crearTexturaMarmolPiso(), [])
 
   useEffect(() => {
     return () => {
       texturaSalida?.dispose()
       texturaLetreroNorth?.dispose()
       texturaPolicia?.dispose()
+      texturaMarmol?.dispose()
     }
-  }, [texturaSalida, texturaLetreroNorth, texturaPolicia])
+  }, [texturaSalida, texturaLetreroNorth, texturaPolicia, texturaMarmol])
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.033)
@@ -1452,6 +1510,30 @@ function MundoAtraco({
           mejorPuntaje = puntaje
           mejorPrenda = puesto
         }
+      }
+    }
+
+    if ((ent.disparoSenuelo ?? 0) !== sim.ultimoDisparoSenuelo) {
+      sim.ultimoDisparoSenuelo = ent.disparoSenuelo ?? 0
+      // Lanza un señuelo sonoro 4.5m al frente para distraer al oficial más cercano
+      const senX = THREE.MathUtils.clamp(sim.x + fwdX * 4.5, -LIMITE_X_ARENA + 0.8, LIMITE_X_ARENA - 0.8)
+      const senZ = THREE.MathUtils.clamp(sim.z + fwdZ * 4.5, LIMITE_Z_FONDO + 1.0, FACHADA_Z - 1.0)
+      let masCercano: PoliciaEnVivo | null = null
+      let minDist = Infinity
+      for (const pol of sim.policias) {
+        if (pol.estado === 'noqueado') continue
+        const d = Math.hypot(pol.x - senX, pol.z - senZ)
+        if (d < minDist) {
+          minDist = d
+          masCercano = pol
+        }
+      }
+      if (masCercano && minDist < 18) {
+        masCercano.estado = 'alerta'
+        masCercano.objetivoX = senX
+        masCercano.objetivoZ = senZ
+        masCercano.alertaTimer = 4.5
+        masCercano.pausaRestante = 0
       }
     }
 
@@ -1789,15 +1871,17 @@ function MundoAtraco({
     }
 
     const sospPct = Math.round(sim.sospecha * 100)
+    const contactoPct = Math.min(100, Math.round((sim.contactoPoliciaTimer / 1.65) * 100))
     if (
       Math.abs(sospPct - sim.ultimaSospechaReportada) >= 2 ||
       sim.agachado !== sim.ultimoAgachadoReportado ||
-      estaFuera !== sim.ultimoExteriorReportado
+      estaFuera !== sim.ultimoExteriorReportado ||
+      contactoPct > 0
     ) {
       sim.ultimaSospechaReportada = sospPct
       sim.ultimoAgachadoReportado = sim.agachado
       sim.ultimoExteriorReportado = estaFuera
-      alActualizarSigilo(sospPct, sim.agachado, estaFuera)
+      alActualizarSigilo(sospPct, sim.agachado, estaFuera, contactoPct)
     }
 
     // 6. Cámaras con trayectorias Lissajous asimétricas, láseres multiarmónicos y rotor acelerado
@@ -1866,6 +1950,8 @@ function MundoAtraco({
       sospecha: sim.sospecha,
       agachado: sim.agachado,
       exterior: estaFuera,
+      corriendo: ruidoCorriendo,
+      contactoPct: Math.min(100, Math.round((sim.contactoPoliciaTimer / 1.65) * 100)),
       camaras: posCamaras,
       laseres: posLaseres,
       policias: estadosRadarPolicia,
@@ -1945,15 +2031,20 @@ function MundoAtraco({
         color="#E2E8F0"
       />
 
-      {/* Piso arquitectónico satinado extendido para el pasillo largo */}
+      {/* Piso arquitectónico de mármol oscuro vetado + pasillo central NORTH */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -10.5]}>
         <planeGeometry args={[24, 68]} />
         <meshStandardMaterial
-          color="#0F1016"
+          map={texturaMarmol ?? undefined}
+          color={texturaMarmol ? '#FFFFFF' : '#0F1016'}
           roughness={0.22}
-          metalness={0.78}
-          envMapIntensity={1.25}
+          metalness={0.72}
+          envMapIntensity={1.2}
         />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, -14.5]}>
+        <planeGeometry args={[3.4, 51]} />
+        <meshStandardMaterial color="#141318" roughness={0.84} metalness={0.08} />
       </mesh>
       {[-3.45, 3.45].map((rx) => (
         <mesh key={`guia-${rx}`} rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.008, -8.5]}>
@@ -2332,6 +2423,7 @@ function MundoAtraco({
         <OficialPoliciaActor
           key={`policia-${i}`}
           sabotajeActivo={sabotajeActivo}
+          esJefe={i === 2}
           texturaPolicia={texturaPolicia}
           grupoRef={(el) => {
             policiaGrupoRefs.current[i] = el

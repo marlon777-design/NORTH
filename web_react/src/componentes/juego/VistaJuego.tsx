@@ -86,6 +86,9 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const [sabotajeRestante, setSabotajeRestante] = useState(0)
   const [enfriamientoSabotaje, setEnfriamientoSabotaje] = useState(0)
   const [sospechaPct, setSospechaPct] = useState(0)
+  const [contactoPct, setContactoPct] = useState(0)
+  const [destelloGolpe, setDestelloGolpe] = useState(false)
+  const [enfriamientoSenuelo, setEnfriamientoSenuelo] = useState(0)
   const [agachado, setAgachado] = useState(false)
   const [exterior, setExterior] = useState(true)
   const [recordCOP, setRecordCOP] = useState<number>(leerRecordCOP)
@@ -93,6 +96,17 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const [destelloAlarma, setDestelloAlarma] = useState(false)
   const [punteroBloqueado, setPunteroBloqueado] = useState(false)
   const [silenciado, setSilenciado] = useState(false)
+  const silenciadoRef = useRef(false)
+  useEffect(() => {
+    silenciadoRef.current = silenciado
+  }, [silenciado])
+  useEffect(() => {
+    if (enfriamientoSenuelo <= 0) return
+    const timer = window.setInterval(() => {
+      setEnfriamientoSenuelo((prev) => (prev > 1 ? prev - 1 : 0))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [enfriamientoSenuelo])
   const [bonoDesbloqueado, setBonoDesbloqueado] = useState<{
     codigo: string
     porcentaje: number
@@ -105,8 +119,11 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const anilloProgresoRef = useRef<SVGCircleElement | null>(null)
   const perillaJoyRef = useRef<HTMLDivElement | null>(null)
   const alarmaTimerRef = useRef<number | null>(null)
+  const golpeTimerRef = useRef<number | null>(null)
+  const ultimoSenueloMsRef = useRef(0)
 
   const radarJugadorRef = useRef<SVGGElement | null>(null)
+  const radarRuidoRef = useRef<SVGCircleElement | null>(null)
   const radarCamarasRef = useRef<(SVGCircleElement | null)[]>([])
   const radarLaseresRef = useRef<(SVGLineElement | null)[]>([])
   const radarPoliciasRef = useRef<(SVGGElement | null)[]>([])
@@ -149,6 +166,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     interactuar: false,
     disparoGiro180: 0,
     disparoGolpe: 0,
+    disparoSenuelo: 0,
     impulsoRueda: 0,
     joyX: 0,
     joyY: 0,
@@ -166,6 +184,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const reiniciarEntradas = useCallback(() => {
     const giroActual = entradaRef.current.disparoGiro180
     const golpeActual = entradaRef.current.disparoGolpe
+    const senueloActual = entradaRef.current.disparoSenuelo ?? 0
     entradaRef.current = {
       adelante: false,
       atras: false,
@@ -178,6 +197,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       interactuar: false,
       disparoGiro180: giroActual,
       disparoGolpe: golpeActual,
+      disparoSenuelo: senueloActual,
       impulsoRueda: 0,
       joyX: 0,
       joyY: 0,
@@ -230,6 +250,14 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         entradaRef.current.disparoGiro180 += 1
       } else if (k === 'f' && !e.repeat) {
         entradaRef.current.disparoGolpe += 1
+      } else if (k === 'g' && !e.repeat) {
+        const ahora = performance.now()
+        if (ahora - ultimoSenueloMsRef.current >= 8000) {
+          ultimoSenueloMsRef.current = ahora
+          entradaRef.current.disparoSenuelo = (entradaRef.current.disparoSenuelo ?? 0) + 1
+          setEnfriamientoSenuelo(8)
+          reproducirPulsoSabotaje(silenciadoRef.current)
+        }
       }
       fijarTecla(e.code, e.key, true)
       entradaRef.current.correr = e.shiftKey || e.code === 'ShiftLeft' || e.code === 'ShiftRight'
@@ -289,6 +317,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
 
     return () => {
       if (alarmaTimerRef.current) window.clearTimeout(alarmaTimerRef.current)
+      if (golpeTimerRef.current) window.clearTimeout(golpeTimerRef.current)
       reiniciarEntradas()
       liberarBloqueoPuntero()
       document.body.style.cursor = 'auto'
@@ -314,6 +343,15 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         const pz = mapearRadarZ(snap.pz).toFixed(1)
         const deg = ((-snap.yaw * 180) / Math.PI).toFixed(1)
         radarJugadorRef.current.setAttribute('transform', `translate(${px} ${pz}) rotate(${deg})`)
+      }
+      if (radarRuidoRef.current) {
+        if (snap.corriendo) {
+          const pulso = 6.2 + Math.sin(performance.now() * 0.018) * 1.8
+          radarRuidoRef.current.setAttribute('r', pulso.toFixed(1))
+          radarRuidoRef.current.setAttribute('opacity', '0.78')
+        } else {
+          radarRuidoRef.current.setAttribute('opacity', '0')
+        }
       }
       snap.camaras.forEach((c, idx) => {
         const el = radarCamarasRef.current[idx]
@@ -397,6 +435,9 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const alGolpearPolicia = useCallback(() => {
     golpesPoliciaRef.current += 1
     reproducirGolpeSigilo(silenciado)
+    setDestelloGolpe(true)
+    if (golpeTimerRef.current) window.clearTimeout(golpeTimerRef.current)
+    golpeTimerRef.current = window.setTimeout(() => setDestelloGolpe(false), 240)
   }, [silenciado])
 
   const alActualizarSabotaje = useCallback((rest: number, enf: number) => {
@@ -404,11 +445,15 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     setEnfriamientoSabotaje(enf)
   }, [])
 
-  const alActualizarSigilo = useCallback((sosp: number, agach: boolean, ext: boolean) => {
-    setSospechaPct(sosp)
-    setAgachado(agach)
-    setExterior(ext)
-  }, [])
+  const alActualizarSigilo = useCallback(
+    (sosp: number, agach: boolean, ext: boolean, contacto = 0) => {
+      setSospechaPct(sosp)
+      setAgachado(agach)
+      setExterior(ext)
+      setContactoPct(contacto)
+    },
+    [],
+  )
 
   const alTerminarRonda = useCallback(
     (motivo: MotivoFinRonda) => {
@@ -468,6 +513,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     setSabotajeRestante(0)
     setEnfriamientoSabotaje(0)
     setSospechaPct(0)
+    setContactoPct(0)
+    setDestelloGolpe(false)
+    setEnfriamientoSenuelo(0)
+    ultimoSenueloMsRef.current = 0
     setAgachado(false)
     setExterior(true)
     setSegundosRestantes(90)
@@ -488,6 +537,15 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
 
   const activarGolpe = useCallback(() => {
     entradaRef.current.disparoGolpe += 1
+  }, [])
+
+  const activarSenuelo = useCallback(() => {
+    const ahora = performance.now()
+    if (ahora - ultimoSenueloMsRef.current < 8000) return
+    ultimoSenueloMsRef.current = ahora
+    entradaRef.current.disparoSenuelo = (entradaRef.current.disparoSenuelo ?? 0) + 1
+    setEnfriamientoSenuelo(8)
+    reproducirPulsoSabotaje(silenciadoRef.current)
   }, [])
 
   const actualizarJoystick = (clienteX: number, clienteY: number) => {
@@ -576,13 +634,24 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         >
           <div
             className={`rounded-full transition-all duration-150 ${
-              cercano?.tipo === 'policia'
-                ? 'w-4 h-4 border-2 border-amber-400 bg-amber-400/25 shadow-[0_0_12px_rgba(251,191,36,0.75)]'
-                : cercano
-                  ? 'w-3.5 h-3.5 border-2 border-[#D8C7B4] bg-[#D8C7B4]/25 shadow-[0_0_12px_rgba(216,199,180,0.65)]'
-                  : 'w-1.5 h-1.5 bg-white/75 shadow-[0_0_6px_rgba(0,0,0,0.9)]'
+              destelloGolpe
+                ? 'w-5 h-5 border-2 border-amber-300 bg-amber-300/35 shadow-[0_0_16px_rgba(251,191,36,0.95)] scale-110'
+                : cercano?.tipo === 'policia'
+                  ? 'w-4 h-4 border-2 border-amber-400 bg-amber-400/25 shadow-[0_0_12px_rgba(251,191,36,0.75)]'
+                  : cercano
+                    ? 'w-3.5 h-3.5 border-2 border-[#D8C7B4] bg-[#D8C7B4]/25 shadow-[0_0_12px_rgba(216,199,180,0.65)]'
+                    : 'w-1.5 h-1.5 bg-white/75 shadow-[0_0_6px_rgba(0,0,0,0.9)]'
             }`}
           />
+          {destelloGolpe && (
+            <div
+              aria-hidden="true"
+              className="absolute w-7 h-7 pointer-events-none flex items-center justify-center"
+            >
+              <span className="absolute w-5 h-0.5 rotate-45 bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.95)]" />
+              <span className="absolute w-5 h-0.5 -rotate-45 bg-amber-300 shadow-[0_0_10px_rgba(251,191,36,0.95)]" />
+            </div>
+          )}
         </div>
       )}
 
@@ -596,10 +665,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       )}
 
       {/* HUD superior bajo la barra de navegación */}
-      <div className="pointer-events-none fixed top-20 sm:top-24 inset-x-0 z-20 px-3 sm:px-8">
-        <div className="mx-auto max-w-6xl flex flex-wrap items-start justify-between gap-2.5">
+      <div className="pointer-events-none fixed top-[68px] sm:top-24 inset-x-0 z-20 px-2.5 sm:px-8">
+        <div className="mx-auto max-w-6xl flex flex-wrap items-start justify-between gap-2 sm:gap-2.5">
           {/* Contador de botín */}
-          <div className="glass-dark rounded-2xl px-4 py-2 flex items-center gap-3">
+          <div className="glass-dark rounded-2xl px-3 sm:px-4 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-3">
             <div>
               <p className="text-[9px] font-mono tracking-[0.2em] uppercase text-zinc-400">
                 Botín Robado
@@ -628,7 +697,19 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               ⏱ {segundosRestantes}s
             </div>
 
-            {sospechaPct > 4 ? (
+            {contactoPct > 0 ? (
+              <div className="glass-dark rounded-full px-3.5 py-1 border border-red-500/80 flex items-center gap-2 shadow-[0_0_18px_rgba(239,68,68,0.45)]">
+                <span className="text-[10px] font-mono tracking-[0.14em] uppercase text-red-300 font-semibold animate-pulse">
+                  ⚠ ¡Escapa del oficial!
+                </span>
+                <div className="w-16 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-amber-400 to-red-600 transition-all duration-75"
+                    style={{ width: `${contactoPct}%` }}
+                  />
+                </div>
+              </div>
+            ) : sospechaPct > 4 ? (
               <div className="glass-dark rounded-full px-3.5 py-1 border border-red-400/70 flex items-center gap-2">
                 <span className="text-[10px] font-mono tracking-[0.14em] uppercase text-red-300 font-semibold animate-pulse">
                   ⚠ Policía viéndote — Escóndete [C]
@@ -836,6 +917,17 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   </g>
                 ))}
                 <g ref={radarJugadorRef} transform="translate(45 117)">
+                  <circle
+                    ref={radarRuidoRef}
+                    cx="0"
+                    cy="0"
+                    r="6"
+                    fill="none"
+                    stroke="rgba(216,199,180,0.85)"
+                    strokeWidth="0.9"
+                    strokeDasharray="2 1.5"
+                    opacity="0"
+                  />
                   <polygon points="0,-5 3.6,3.6 0,1.6 -3.6,3.6" fill="#FFFFFF" />
                 </g>
               </svg>
@@ -973,25 +1065,25 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             />
           </div>
 
-          <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-8 z-20 grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-1.5 sm:gap-2 w-[196px] sm:w-auto sm:max-w-[70vw]">
+          <div className="fixed bottom-3 right-3 sm:bottom-6 sm:right-8 z-20 grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-end gap-1.5 sm:gap-2 w-[184px] sm:w-auto sm:max-w-[72vw]">
             <button
               type="button"
               onClick={activarGiro180}
               title="Girar vista 180° hacia atrás [V]"
-              className="glass-dark min-h-[38px] px-2.5 sm:px-3 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.1em] uppercase text-zinc-200 hover:border-white/40 cursor-pointer"
+              className="glass-dark min-h-[36px] px-2 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase text-zinc-200 hover:border-white/40 cursor-pointer"
             >
               ↶ 180°
             </button>
             <button
               type="button"
               onClick={alternarAgachado}
-              className={`min-h-[38px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.1em] uppercase transition-all cursor-pointer ${
+              className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all cursor-pointer ${
                 agachado
                   ? 'bg-emerald-400/25 border border-emerald-300/65 text-emerald-100'
                   : 'glass-dark text-zinc-200 hover:border-white/40'
               }`}
             >
-              {agachado ? 'Agachado' : 'Agacharse'}
+              {agachado ? 'Agachado' : 'Agachar'}
             </button>
             <button
               type="button"
@@ -1004,20 +1096,33 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               onPointerLeave={() => {
                 entradaRef.current.correr = false
               }}
-              className="glass-dark min-h-[38px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.1em] uppercase text-zinc-200 active:bg-white/25 touch-none cursor-pointer"
+              className="glass-dark min-h-[36px] px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase text-zinc-200 active:bg-white/25 touch-none cursor-pointer"
             >
               Correr
             </button>
             <button
               type="button"
+              onClick={activarSenuelo}
+              disabled={enfriamientoSenuelo > 0}
+              title="Atraer al policía más cercano [G]"
+              className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all ${
+                enfriamientoSenuelo > 0
+                  ? 'glass-dark opacity-50 text-zinc-400 cursor-not-allowed'
+                  : 'glass-dark text-cyan-200 border-cyan-400/35 hover:border-cyan-300/65 cursor-pointer'
+              }`}
+            >
+              {enfriamientoSenuelo > 0 ? `Señuelo ${enfriamientoSenuelo}s` : 'Señuelo [G]'}
+            </button>
+            <button
+              type="button"
               onClick={activarGolpe}
-              className={`min-h-[38px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono font-semibold tracking-[0.1em] uppercase transition-all cursor-pointer ${
+              className={`min-h-[36px] px-2 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all cursor-pointer ${
                 cercano?.tipo === 'policia'
                   ? 'bg-amber-400 text-[#1A1714] shadow-[0_0_20px_rgba(251,191,36,0.55)]'
                   : 'glass-dark text-zinc-300 hover:border-white/40'
               }`}
             >
-              Cuchillo [Clic]
+              Cuchillo
             </button>
             <button
               type="button"
@@ -1030,13 +1135,14 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               onPointerLeave={() => {
                 entradaRef.current.interactuar = false
               }}
-              className={`col-span-2 sm:col-span-1 min-h-[40px] px-4 py-2 rounded-xl sm:rounded-full text-[10.5px] font-mono font-semibold tracking-[0.14em] uppercase transition-all touch-none cursor-pointer ${
+              className={`min-h-[36px] px-2 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-full text-[9.5px] sm:text-[10.5px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.14em] uppercase transition-all touch-none cursor-pointer ${
                 cercano && cercano.tipo !== 'policia'
                   ? 'bg-[#D8C7B4] text-[#1A1714] shadow-[0_0_20px_rgba(216,199,180,0.4)]'
                   : 'glass-dark text-zinc-300'
               }`}
             >
-              Robar / Sabotear [E]
+              <span className="sm:hidden">Robar [E]</span>
+              <span className="hidden sm:inline">Robar / Sabotear [E]</span>
             </button>
           </div>
         </>
