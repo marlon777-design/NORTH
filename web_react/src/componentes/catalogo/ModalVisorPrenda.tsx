@@ -179,7 +179,7 @@ export default function ModalVisorPrenda({
       className="fixed inset-0 z-50 select-none"
       style={{
         background:
-          'radial-gradient(ellipse 76% 70% at 50% 45%, #DED4C6 0%, #CFC2B0 58%, #BCA995 100%)',
+          'radial-gradient(ellipse 76% 70% at 50% 45%, #C7B9A6 0%, #B7A793 58%, #A3927D 100%)',
       }}
     >
       <div className="absolute inset-0 cursor-grab active:cursor-grabbing">

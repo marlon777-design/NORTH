@@ -96,9 +96,9 @@ function BloquePrendaEditorial({
         -1,
         Math.min(1, (window.innerHeight * 0.5 - centro) / (window.innerHeight * 0.72)),
       )
-      const desplazamientoY = (norm * -32).toFixed(2)
-      const inclinacion = (norm * (esPar ? -1.4 : 1.4)).toFixed(2)
-      const zoom = (0.96 + (1 - Math.abs(norm)) * 0.1).toFixed(4)
+      const desplazamientoY = (norm * -36).toFixed(2)
+      const inclinacion = (norm * (esPar ? -1.5 : 1.5)).toFixed(2)
+      const zoom = (0.95 + (1 - Math.abs(norm)) * 0.12).toFixed(4)
       caja.style.transform = `translate3d(0, ${desplazamientoY}px, 0) rotate(${inclinacion}deg) scale(${zoom})`
     }
 
@@ -144,24 +144,16 @@ function BloquePrendaEditorial({
         }`}
       >
         <div className="lg:col-span-6">
-          <div className="group overflow-hidden rounded-2xl border border-[#C6B6A2]/60 hover:border-[#DED0BE] shadow-[0_24px_60px_rgba(0,0,0,0.45)] hover:shadow-[0_28px_72px_rgba(0,0,0,0.58)] transition-all duration-500">
+          <div className="group overflow-hidden rounded-2xl border border-[#B2A28E]/60 hover:border-[#C7B9A6]/85 shadow-[0_24px_60px_rgba(0,0,0,0.45)] hover:shadow-[0_28px_72px_rgba(0,0,0,0.58)] transition-all duration-500">
             <div
               onClick={alInspeccionar}
               style={{
                 background:
-                  'radial-gradient(ellipse 74% 68% at 50% 46%, #DED4C6 0%, #D1C4B2 58%, #C0B19E 100%)',
+                  'radial-gradient(ellipse 74% 68% at 50% 46%, #C7B9A6 0%, #B7A793 58%, #A3927D 100%)',
               }}
               className="relative aspect-[4/5] w-full cursor-pointer overflow-hidden"
             >
-              <div
-                aria-hidden="true"
-                style={{
-                  background:
-                    'radial-gradient(circle 220px at 50% 44%, rgba(255,250,244,0.16), transparent 72%)',
-                }}
-                className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-              />
-              <div className="pointer-events-none absolute inset-x-10 bottom-5 h-5 rounded-full bg-[#1A1714]/15 blur-md transition-transform duration-500 group-hover:scale-90 group-hover:opacity-85" />
+              <div className="pointer-events-none absolute inset-x-10 bottom-5 h-5 rounded-full bg-[#1A1714]/18 blur-md transition-transform duration-500 group-hover:scale-90 group-hover:opacity-85" />
 
               <div
                 ref={paralajeRef}

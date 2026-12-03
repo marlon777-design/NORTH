@@ -206,9 +206,13 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         entradaRef.current.disparoGolpe += 1
       }
       fijarTecla(e.code, e.key, true)
+      entradaRef.current.correr = e.shiftKey || e.code === 'ShiftLeft' || e.code === 'ShiftRight'
     }
 
-    const alSoltar = (e: KeyboardEvent) => fijarTecla(e.code, e.key, false)
+    const alSoltar = (e: KeyboardEvent) => {
+      fijarTecla(e.code, e.key, false)
+      entradaRef.current.correr = e.shiftKey
+    }
 
     const alMoverRaton = (e: MouseEvent) => {
       if (document.pointerLockElement) {
@@ -839,8 +843,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   ? 'Apagón activo: escapa por SALIDA al fondo o puerta frontal'
                   : 'Puerta frontal sellada · Cruza las cámaras y escapa por SALIDA al fondo'
                 : punteroBloqueado
-                  ? 'WASD / Rueda mover · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'
-                  : 'Arrastra 360° · WASD / Rueda · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'}
+                  ? 'WASD mover · [SHIFT] Correr · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'
+                  : 'Arrastra 360° · WASD · [SHIFT] Correr · [C] Agacharse · [V] 180° · [F] Golpear · [E] Robar'}
             </div>
           )}
         </div>

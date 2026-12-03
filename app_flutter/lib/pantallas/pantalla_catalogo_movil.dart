@@ -334,7 +334,7 @@ class _TarjetaPrendaMovilState extends State<_TarjetaPrendaMovil>
                         gradient: RadialGradient(
                           center: Alignment(0, -0.08),
                           radius: 0.92,
-                          colors: [Color(0xFFDED4C6), Color(0xFFD1C4B2), Color(0xFFC0B19E)],
+                          colors: [Color(0xFFC7B9A6), Color(0xFFB7A793), Color(0xFFA3927D)],
                         ),
                       ),
                     ),

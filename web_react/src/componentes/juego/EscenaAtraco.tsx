@@ -768,8 +768,9 @@ function OficialPoliciaActor({
             <group ref={hazLinternaRef}>
               {!sabotajeActivo && (
                 <>
-                  <mesh position={[0, 2.5, 0]}>
-                    <coneGeometry args={[1.65, 5.0, 20, 1, true]} />
+                  {/* Cono de linterna: nace estrecho en el lente (0.05) y se abre hacia el frente (1.75) */}
+                  <mesh position={[0, 2.75, 0]}>
+                    <cylinderGeometry args={[1.75, 0.05, 5.2, 22, 1, true]} />
                     <meshBasicMaterial
                       color="#E0F2FE"
                       transparent
@@ -779,16 +780,25 @@ function OficialPoliciaActor({
                       blending={THREE.AdditiveBlending}
                     />
                   </mesh>
-                  <mesh position={[0, 3.0, 0.52]} rotation={[Math.PI / 2, 0, 0]} scale={[1.25, 1.55, 1]}>
+                  {/* Proyección luminosa en el suelo delante del oficial */}
+                  <mesh position={[0, 4.35, 0.48]} rotation={[Math.PI / 2, 0, 0]} scale={[1.35, 1.65, 1]}>
                     <circleGeometry args={[1.2, 18]} />
                     <meshBasicMaterial
                       color="#E0F2FE"
                       transparent
-                      opacity={0.14}
+                      opacity={0.16}
                       depthWrite={false}
                       blending={THREE.AdditiveBlending}
                     />
                   </mesh>
+                  {/* Luz real proyectada al frente sobre el piso/muebles, nunca hacia el oficial */}
+                  <pointLight
+                    position={[0, 3.6, 0.3]}
+                    color="#BAE6FD"
+                    intensity={3.0}
+                    distance={5.5}
+                    decay={1.8}
+                  />
                 </>
               )}
             </group>
@@ -1258,7 +1268,19 @@ function MundoAtraco({
       mz /= mag
     }
 
-    const velocidad = sim.agachado ? 3.25 : ent.correr ? 7.6 : 5.15
+    if (ent.correr && mag > 0.1) {
+      sim.agachado = false
+      ent.agacharse = false
+    }
+    const corriendo = !sim.agachado && ent.correr && mag > 0.1
+    const velocidad = sim.agachado ? 3.25 : corriendo ? 8.8 : 5.15
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const fovObjetivo = corriendo ? 80 : sim.agachado ? 71 : 74
+      if (Math.abs(camera.fov - fovObjetivo) > 0.05) {
+        camera.fov = THREE.MathUtils.damp(camera.fov, fovObjetivo, 8, dt)
+        camera.updateProjectionMatrix()
+      }
+    }
     let sigX = THREE.MathUtils.clamp(sim.x + mx * velocidad * dt, -LIMITE_X_ARENA, LIMITE_X_ARENA)
     let sigZ = THREE.MathUtils.clamp(sim.z + mz * velocidad * dt, LIMITE_Z_FONDO, LIMITE_Z_CALLE)
 
@@ -1854,12 +1876,45 @@ function MundoAtraco({
       {[-5.6, -2.5, 2.5, 5.6].map((bx) => (
         <group key={`bolardo-${bx}`} position={[bx, 0, 16.5]}>
           <mesh position={[0, 0.42, 0]}>
-            <cylinderGeometry args={[0.09, 0.11, 0.84, 14]} />
+            <cylinderGeometry args={[0.09, 0.11, 0.84, 16]} />
             <meshStandardMaterial color="#1E2028" metalness={0.85} roughness={0.25} />
           </mesh>
           <mesh position={[0, 0.8, 0]}>
-            <cylinderGeometry args={[0.092, 0.092, 0.05, 14]} />
+            <cylinderGeometry args={[0.092, 0.092, 0.05, 16]} />
             <meshStandardMaterial color="#D8C7B4" emissive="#D8C7B4" emissiveIntensity={1.2} />
+          </mesh>
+        </group>
+      ))}
+      {/* Farolas urbanas escultóricas y jardineras esféricas en la acera */}
+      {[-7.8, 7.8].map((fx) => (
+        <group key={`farola-${fx}`} position={[fx, 0, 16.4]}>
+          <mesh position={[0, 0.16, 0]}>
+            <cylinderGeometry args={[0.16, 0.22, 0.32, 16]} />
+            <meshStandardMaterial color="#181A22" metalness={0.78} roughness={0.28} />
+          </mesh>
+          <mesh position={[0, 2.15, 0]}>
+            <cylinderGeometry args={[0.055, 0.085, 3.9, 16]} />
+            <meshStandardMaterial color="#1C1E26" metalness={0.85} roughness={0.24} />
+          </mesh>
+          <mesh position={[0, 4.18, 0]}>
+            <sphereGeometry args={[0.24, 20, 20]} />
+            <meshStandardMaterial color="#FFF7E6" emissive="#FDE68A" emissiveIntensity={1.7} roughness={0.18} />
+          </mesh>
+        </group>
+      ))}
+      {[-4.2, 4.2].map((jx) => (
+        <group key={`jardinera-${jx}`} position={[jx, 0, 11.4]}>
+          <mesh position={[0, 0.28, 0]}>
+            <cylinderGeometry args={[0.42, 0.32, 0.56, 20]} />
+            <meshStandardMaterial color="#181A22" roughness={0.4} metalness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.56, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.41, 0.022, 10, 24]} />
+            <meshStandardMaterial color="#D8C7B4" metalness={0.85} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 0.86, 0]}>
+            <sphereGeometry args={[0.38, 18, 16]} />
+            <meshStandardMaterial color="#1C2E24" roughness={0.72} metalness={0.05} />
           </mesh>
         </group>
       ))}
@@ -1993,25 +2048,80 @@ function MundoAtraco({
         </group>
       ))}
 
-      {/* Mostradores y monolitos sólidos para ocultarse de la policía */}
-      {CUBIERTAS_SIGILO.map((blk, idx) => (
-        <group key={`cubierta-${idx}`} position={[blk.x, 0, blk.z]}>
-          <mesh position={[0, blk.alto * 0.5, 0]}>
-            <boxGeometry args={[blk.ancho, blk.alto, blk.fondo]} />
-            <meshStandardMaterial
-              color={blk.cubreDePie ? '#151720' : '#1B1E28'}
-              roughness={0.32}
-              metalness={0.55}
-            />
-          </mesh>
-          <mesh position={[0, blk.alto + 0.02, 0]}>
-            <boxGeometry args={[blk.ancho + 0.08, 0.04, blk.fondo + 0.08]} />
-            <meshStandardMaterial color="#D8C7B4" metalness={0.85} roughness={0.24} />
-          </mesh>
-        </group>
-      ))}
+      {/* Islas de exhibición redondeadas, vitrinas y percheros boutique para sigilo */}
+      {CUBIERTAS_SIGILO.map((blk, idx) => {
+        const esHorizontal = blk.ancho >= blk.fondo
+        const largo = Math.max(blk.ancho, blk.fondo)
+        const grosor = Math.min(blk.ancho, blk.fondo)
+        const radioExtremo = grosor * 0.5
+        const cuerpoRecto = Math.max(0.2, largo - grosor)
+        const rotY = esHorizontal ? 0 : Math.PI / 2
 
-      {/* Muros laterales y traseros de la boutique */}
+        return (
+          <group key={`cubierta-${idx}`} position={[blk.x, 0, blk.z]} rotation={[0, rotY, 0]}>
+            {/* Cuerpo ovalado (estadio): núcleo + extremos cilíndricos suaves */}
+            <mesh position={[0, blk.alto * 0.5, 0]}>
+              <boxGeometry args={[cuerpoRecto, blk.alto, grosor]} />
+              <meshStandardMaterial
+                color={blk.cubreDePie ? '#151720' : '#1B1E28'}
+                roughness={0.34}
+                metalness={0.52}
+              />
+            </mesh>
+            {[-cuerpoRecto * 0.5, cuerpoRecto * 0.5].map((cx, ci) => (
+              <mesh key={`ext-${ci}`} position={[cx, blk.alto * 0.5, 0]}>
+                <cylinderGeometry args={[radioExtremo, radioExtremo, blk.alto, 20]} />
+                <meshStandardMaterial
+                  color={blk.cubreDePie ? '#151720' : '#1B1E28'}
+                  roughness={0.34}
+                  metalness={0.52}
+                />
+              </mesh>
+            ))}
+            {/* Zócalo metálico inferior y moldura superior cálida */}
+            <mesh position={[0, blk.alto + 0.02, 0]}>
+              <boxGeometry args={[cuerpoRecto, 0.04, grosor + 0.06]} />
+              <meshStandardMaterial color="#D8C7B4" metalness={0.85} roughness={0.24} />
+            </mesh>
+            {[-cuerpoRecto * 0.5, cuerpoRecto * 0.5].map((cx, ci) => (
+              <mesh key={`tapa-${ci}`} position={[cx, blk.alto + 0.02, 0]}>
+                <cylinderGeometry args={[radioExtremo + 0.03, radioExtremo + 0.03, 0.04, 20]} />
+                <meshStandardMaterial color="#D8C7B4" metalness={0.85} roughness={0.24} />
+              </mesh>
+            ))}
+            {blk.cubreDePie ? (
+              /* Tótem boutique alto: barra vertical iluminada + aro escultórico superior */
+              <>
+                <mesh position={[0, blk.alto + 0.34, 0]} rotation={[0, 0, Math.PI / 2]}>
+                  <cylinderGeometry args={[0.022, 0.022, cuerpoRecto * 0.86, 12]} />
+                  <meshStandardMaterial color="#E5E7EB" metalness={0.92} roughness={0.16} />
+                </mesh>
+                {[-cuerpoRecto * 0.38, cuerpoRecto * 0.38].map((px, pi) => (
+                  <mesh key={`poste-${pi}`} position={[px, blk.alto + 0.18, 0]}>
+                    <cylinderGeometry args={[0.02, 0.024, 0.34, 12]} />
+                    <meshStandardMaterial color="#D8C7B4" metalness={0.88} roughness={0.2} />
+                  </mesh>
+                ))}
+              </>
+            ) : (
+              /* Mostrador bajo: cúpula de vidrio + busto exhibidor cilíndrico */
+              <mesh position={[0, blk.alto + 0.22, 0]}>
+                <cylinderGeometry args={[radioExtremo * 0.72, radioExtremo * 0.72, 0.38, 20]} />
+                <meshStandardMaterial
+                  color="#DBEAFE"
+                  transparent
+                  opacity={0.22}
+                  roughness={0.1}
+                  metalness={0.25}
+                  depthWrite={false}
+                />
+              </mesh>
+            )}
+          </group>
+        )
+      })}
+
+      {/* Muros laterales con pilastras cilíndricas y apliques cálidos de galería */}
       <mesh position={[-10.6, 2.7, -8.5]}>
         <boxGeometry args={[0.6, 5.5, 40]} />
         <meshStandardMaterial color="#101118" roughness={0.55} metalness={0.4} />
@@ -2020,6 +2130,22 @@ function MundoAtraco({
         <boxGeometry args={[0.6, 5.5, 40]} />
         <meshStandardMaterial color="#101118" roughness={0.55} metalness={0.4} />
       </mesh>
+      {[-23, -16, -9, -2, 5].map((wz) => (
+        <group key={`apliques-${wz}`}>
+          {[-10.22, 10.22].map((wx, wi) => (
+            <group key={`ap-${wi}`} position={[wx, 0, wz]}>
+              <mesh position={[0, 2.7, 0]}>
+                <cylinderGeometry args={[0.14, 0.16, 5.4, 16]} />
+                <meshStandardMaterial color="#171923" metalness={0.62} roughness={0.34} />
+              </mesh>
+              <mesh position={[wx < 0 ? 0.12 : -0.12, 2.45, 0]}>
+                <sphereGeometry args={[0.085, 14, 14]} />
+                <meshStandardMaterial color="#FFF7E6" emissive="#D8C7B4" emissiveIntensity={1.5} />
+              </mesh>
+            </group>
+          ))}
+        </group>
+      ))}
       <mesh position={[-6.4, 2.7, -29.0]}>
         <boxGeometry args={[8.4, 5.5, 0.6]} />
         <meshStandardMaterial color="#0F1016" roughness={0.6} metalness={0.35} />
