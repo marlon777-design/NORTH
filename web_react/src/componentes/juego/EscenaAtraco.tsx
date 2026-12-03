@@ -867,9 +867,9 @@ function ManoPrimeraPersona({
       position={[esIzq ? -0.19 : 0.18, esIzq ? -0.19 : -0.18, esIzq ? -0.275 : -0.265]}
       rotation={[esIzq ? 0.28 : 0.34, esIzq ? 0.34 : -0.28, esIzq ? -0.26 : 0.16]}
     >
-      {/* Manga sastre oscura en lana mate */}
-      <mesh position={[0, 0, 0.042]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.026, 0.038, 0.24, 18]} />
+      {/* Manga sastre oscura extendida hasta el hombro para que nunca se corte al golpear */}
+      <mesh position={[0, 0, 0.18]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.026, 0.044, 0.52, 18]} />
         <meshStandardMaterial color="#14161E" roughness={0.74} metalness={0.08} />
       </mesh>
       {/* Puño blanco sutil sobresaliendo de la chaqueta */}
