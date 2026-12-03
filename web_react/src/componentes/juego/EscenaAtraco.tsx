@@ -270,7 +270,7 @@ export const FACHADA_Z = 11.0
 export const SEMIANCHO_PUERTA = 1.85
 
 export const LIMITE_X_ARENA = 9.75
-const LIMITE_Z_FONDO = -55.8
+const LIMITE_Z_FONDO = -60.5
 export const LIMITE_Z_CALLE = 20.6
 const RADIO_JUGADOR = 0.4
 const RADIO_ROBO = 2.6
@@ -695,47 +695,16 @@ function ExhibidorPrendaBotin({
     return clon
   }, [gltf.scene, puesto.estilo])
 
-  useFrame((estado, rawDt) => {
-    const dt = Math.min(rawDt, 0.033)
-    const t = estado.clock.elapsedTime
-    if (modeloRef.current) {
-      const escalaObj = recolectada ? 0.001 : esObjetivo ? 1.1 : 1.0
-      const esc = THREE.MathUtils.damp(modeloRef.current.scale.x, escalaObj, 8, dt)
-      modeloRef.current.scale.setScalar(esc)
-      modeloRef.current.visible = esc > 0.02
-      modeloRef.current.position.y = 1.5 + Math.sin(t * 1.4 + puesto.z * 0.4) * 0.035
-      modeloRef.current.rotation.y = puesto.rotY + Math.sin(t * 0.65 + puesto.x) * 0.14
-    }
-    if (barraMatRef.current) {
-      barraMatRef.current.emissive.set(recolectada ? '#1C1E26' : esObjetivo ? '#D8C7B4' : '#F4F7FB')
-      barraMatRef.current.emissiveIntensity = THREE.MathUtils.damp(
-        barraMatRef.current.emissiveIntensity,
-        recolectada ? 0.08 : esObjetivo ? 2.6 : 1.6,
-        8,
-        dt,
-      )
-    }
-    if (haloPisoRef.current) {
-      haloPisoRef.current.color.set(esObjetivo ? '#D8C7B4' : '#CBD5E1')
-      haloPisoRef.current.opacity = THREE.MathUtils.damp(
-        haloPisoRef.current.opacity,
-        recolectada ? 0.02 : esObjetivo ? 0.24 : 0.12,
-        8,
-        dt,
-      )
-    }
-  })
-
   return (
     <group position={[puesto.x, 0, puesto.z]}>
-      {/* Halo proyectado de bajo costo en piso (reemplaza pointLight por prenda para 60 FPS) */}
+      {/* Halo proyectado de bajo costo en piso (sin useFrame por prenda para máximo FPS) */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.012, 0]}>
-        <circleGeometry args={[1.35, 20]} />
+        <circleGeometry args={[1.35, 16]} />
         <meshBasicMaterial
           ref={haloPisoRef}
-          color="#CBD5E1"
+          color={esObjetivo ? '#D8C7B4' : '#CBD5E1'}
           transparent
-          opacity={0.12}
+          opacity={recolectada ? 0.02 : esObjetivo ? 0.24 : 0.12}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
@@ -1950,6 +1919,8 @@ function MundoAtraco({
       !cercaSabotaje &&
       (sim.escondido || Boolean(probadorCercano))
 
+    const cercaCarroFrente = Math.hypot(sim.x, sim.z - 19.7) < 3.4
+    const cercaCarroAtras = Math.hypot(sim.x, sim.z - -58.8) < 3.4
     const cercaSalida =
       policiaEspaldaIdx === null &&
       !mejorPrenda &&
@@ -1958,8 +1929,7 @@ function MundoAtraco({
       !cercaSabotaje &&
       !cercaProbador &&
       (botinSetRef.current.size > 0 || sim.tiempoRestante <= 20) &&
-      sim.z <= -53.2 &&
-      Math.abs(sim.x) <= 2.4
+      (cercaCarroFrente || cercaCarroAtras)
 
     const sigClave =
       policiaEspaldaIdx !== null
@@ -2014,13 +1984,13 @@ function MundoAtraco({
     const clicNuevo = (ent.interactuar || accionClic) && !sim.ultimoClicAccion
     sim.ultimoClicAccion = ent.interactuar || accionClic
 
-    // Vestidor y panel de sensores requieren mantener [E]; robar y salida son de un solo clic
-    if ((cercaProbador || cercaSabotaje) && policiaEspaldaIdx === null && ent.interactuar) {
+    // Vestidor, panel de sensores y escape junto al carro requieren mantener [E]; robar es de un solo clic
+    if ((cercaProbador || cercaSabotaje || cercaSalida) && policiaEspaldaIdx === null && ent.interactuar) {
       if (sim.claveAccion !== sigClave) {
         sim.claveAccion = sigClave
         sim.tiempoAccion = 0
       }
-      const requerido = cercaSabotaje ? TIEMPO_SABOTAJE_SEG : 0.45
+      const requerido = cercaSabotaje ? TIEMPO_SABOTAJE_SEG : cercaSalida ? 0.35 : 0.45
       sim.tiempoAccion = Math.min(requerido, sim.tiempoAccion + dt)
       const pct = sim.tiempoAccion / requerido
       if (anilloProgresoRef.current) {
@@ -2031,7 +2001,12 @@ function MundoAtraco({
         sim.tiempoAccion = 0
         sim.ultimaClaveCercana = null
         if (anilloProgresoRef.current) anilloProgresoRef.current.style.strokeDashoffset = '113.1'
-        if (cercaProbador) {
+        if (cercaSalida) {
+          alCambiarCercano(null)
+          sim.terminado = true
+          alTerminarRonda('escapado')
+          return
+        } else if (cercaProbador) {
           if (!sim.escondido && probadorCercano) {
             sim.posAntesProbador = { x: sim.x, z: sim.z, yaw: sim.yaw }
             sim.x = probadorCercano.x
@@ -2059,7 +2034,7 @@ function MundoAtraco({
         }
       }
     } else if (
-      (mejorPrenda || mejorCuadro || cercaDinero || cercaSalida) &&
+      (mejorPrenda || mejorCuadro || cercaDinero) &&
       policiaEspaldaIdx === null &&
       clicNuevo
     ) {
@@ -2069,11 +2044,7 @@ function MundoAtraco({
       sim.ultimaClaveCercana = null
       if (anilloProgresoRef.current) anilloProgresoRef.current.style.strokeDashoffset = '113.1'
       alCambiarCercano(null)
-        if (cercaSalida) {
-          sim.terminado = true
-          alTerminarRonda('escapado')
-          return
-        } else if (cercaDinero) {
+      if (cercaDinero) {
           botinSetRef.current.add('caja-dinero')
           alRobarExtra?.({ id: 'caja-dinero', nombre: 'Efectivo Bóveda NORTH', precio: POSICION_DINERO.precio })
           if (sim.sabotajeTimer <= 0) {
@@ -2595,16 +2566,13 @@ function MundoAtraco({
       }
     })
 
-    // 7. Escape: solo al cruzar hasta la calle exterior (z >= 18.2) o confirmar [E] en SALIDA
-    if (botinSetRef.current.size > 0 && sim.z >= 18.2) {
-      sim.terminado = true
-      alTerminarRonda('escapado')
-    }
+    // 7. Escape únicamente manteniendo [E] junto al auto de huida (sin salida automática)
   })
 
   return (
     <>
-      <Environment resolution={64} frames={1} environmentIntensity={0.26}>
+      {!esMovil && (
+        <Environment resolution={32} frames={1} environmentIntensity={0.26}>
         <Lightformer
           form="rect"
           intensity={1.5}
@@ -2638,21 +2606,24 @@ function MundoAtraco({
           scale={[38, 4, 1]}
         />
       </Environment>
+      )}
 
-      <ambientLight intensity={0.15} color="#CBD5E1" />
-      <hemisphereLight args={['#94A3B8', '#090A0F', 0.16]} />
+      <ambientLight intensity={esMovil ? 0.34 : 0.15} color="#CBD5E1" />
+      <hemisphereLight args={['#94A3B8', '#090A0F', esMovil ? 0.36 : 0.16]} />
       <directionalLight position={[6, 12, 14]} intensity={0.28} color="#DBEAFE" />
       <directionalLight position={[-6, 9, -12]} intensity={0.18} color="#FDE68A" />
 
-      <Sparkles
-        count={esMovil ? 10 : 32}
-        scale={[19, 4.6, 46]}
-        position={[0, 2.4, -6]}
-        size={1.2}
-        speed={0.14}
-        opacity={0.32}
-        color="#E2E8F0"
-      />
+      {!esMovil && (
+        <Sparkles
+          count={18}
+          scale={[19, 4.6, 46]}
+          position={[0, 2.4, -6]}
+          size={1.2}
+          speed={0.14}
+          opacity={0.32}
+          color="#E2E8F0"
+        />
+      )}
 
       {/* Luces de patrulla exterior al activarse la huida */}
       <pointLight ref={luzPatrullaExtRef} position={[0, 2.4, 14.5]} color="#3B82F6" intensity={0} distance={18} />
@@ -2696,7 +2667,7 @@ function MundoAtraco({
       {listoParaEscapar &&
         [
           { pos: [0, 0, 19.7] as [number, number, number], rot: Math.PI / 2 },
-          { pos: [0, 0, -59.6] as [number, number, number], rot: Math.PI / 2 },
+          { pos: [0, 0, -58.8] as [number, number, number], rot: Math.PI / 2 },
         ].map((veh, vIdx) => (
           <group key={`auto-huida-${vIdx}`} position={veh.pos} rotation={[0, veh.rot, 0]}>
             <mesh position={[0, 0.48, 0]}>
@@ -3483,11 +3454,12 @@ export default function EscenaAtraco(props: PropiedadesEscenaAtraco) {
 
   return (
     <Canvas
-      dpr={esMovilWebView ? 1 : [1, 1.35]}
-      camera={{ position: [APARICION_EXTERIOR.x, 1.64, APARICION_EXTERIOR.z], fov: 64, near: 0.06, far: 85 }}
+      dpr={esMovilWebView ? 0.78 : [1, 1.15]}
+      camera={{ position: [APARICION_EXTERIOR.x, 1.64, APARICION_EXTERIOR.z], fov: 64, near: 0.06, far: 66 }}
       gl={{
         antialias: !esMovilWebView,
         powerPreference: 'high-performance',
+        precision: esMovilWebView ? 'mediump' : 'highp',
         toneMapping: THREE.ACESFilmicToneMapping,
         toneMappingExposure: 1.12,
       }}

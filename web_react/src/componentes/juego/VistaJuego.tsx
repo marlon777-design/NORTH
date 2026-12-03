@@ -1222,7 +1222,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   }`}
                 >
                   {cercano.tipo === 'salida'
-                    ? 'Clic Izq para escapar por SALIDA'
+                    ? 'Mantén [E] junto al auto para escapar'
                     : cercano.tipo === 'probador'
                       ? cercano.escondido
                         ? 'Mantén [E] para salir del vestidor'
