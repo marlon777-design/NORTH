@@ -139,3 +139,71 @@ export function reproducirAcordeEscape(silenciado: boolean): void {
     // Ignorar errores de audio
   }
 }
+
+/** Reproduce un pulso grave electrónico cuya intensidad depende del nivel de tensión. */
+export function reproducirPulsoTension(
+  nivel: 'sigilo' | 'alerta' | 'urgente',
+  silenciado: boolean,
+): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const filtro = ctx.createBiquadFilter()
+    const ganancia = ctx.createGain()
+
+    osc.type = nivel === 'urgente' ? 'sawtooth' : 'triangle'
+    const frecBase = nivel === 'urgente' ? 73.42 : nivel === 'alerta' ? 61.74 : 55.0
+    osc.frequency.setValueAtTime(frecBase, ahora)
+    osc.frequency.exponentialRampToValueAtTime(frecBase * 0.82, ahora + 0.18)
+
+    filtro.type = 'lowpass'
+    filtro.frequency.setValueAtTime(nivel === 'urgente' ? 360 : nivel === 'alerta' ? 240 : 170, ahora)
+
+    const vol = nivel === 'urgente' ? 0.055 : nivel === 'alerta' ? 0.04 : 0.025
+    ganancia.gain.setValueAtTime(vol, ahora)
+    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.22)
+
+    osc.connect(filtro)
+    filtro.connect(ganancia)
+    ganancia.connect(ctx.destination)
+    osc.start(ahora)
+    osc.stop(ahora + 0.23)
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce el sonido de dispersión de la bomba de humo táctica. */
+export function reproducirHumo(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const duracion = 0.5
+    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duracion), ctx.sampleRate)
+    const datos = buffer.getChannelData(0)
+    for (let i = 0; i < datos.length; i++) {
+      datos[i] = (Math.random() * 2 - 1) * (1 - i / datos.length)
+    }
+    const fuente = ctx.createBufferSource()
+    fuente.buffer = buffer
+    const filtro = ctx.createBiquadFilter()
+    filtro.type = 'bandpass'
+    filtro.frequency.setValueAtTime(900, ahora)
+    filtro.frequency.exponentialRampToValueAtTime(260, ahora + duracion)
+    const ganancia = ctx.createGain()
+    ganancia.gain.setValueAtTime(0.11, ahora)
+    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + duracion)
+    fuente.connect(filtro)
+    filtro.connect(ganancia)
+    ganancia.connect(ctx.destination)
+    fuente.start(ahora)
+    fuente.stop(ahora + duracion)
+  } catch {
+    // Ignorar errores de audio
+  }
+}

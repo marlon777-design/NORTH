@@ -36,6 +36,43 @@ export interface PuestoBotin {
   z: number
   rotY: number
   estilo: EstiloExhibidor
+  esVip?: boolean
+}
+
+/** Modos de dificultad seleccionables para la ronda. */
+export type DificultadAtraco = 'normal' | 'maxima' | 'contrarreloj'
+
+export const CONFIG_DIFICULTADES: Record<
+  DificultadAtraco,
+  {
+    etiqueta: string
+    tiempoSeg: number
+    factorPatrulla: number
+    multiplicadorBotin: number
+    descripcion: string
+  }
+> = {
+  normal: {
+    etiqueta: 'Normal',
+    tiempoSeg: 90,
+    factorPatrulla: 1.0,
+    multiplicadorBotin: 1.0,
+    descripcion: '90s · Patrulla estándar',
+  },
+  maxima: {
+    etiqueta: 'Seguridad Máxima',
+    tiempoSeg: 85,
+    factorPatrulla: 1.32,
+    multiplicadorBotin: 1.35,
+    descripcion: '85s · Guardias +32% · Botín ×1.35',
+  },
+  contrarreloj: {
+    etiqueta: 'Contrarreloj',
+    tiempoSeg: 60,
+    factorPatrulla: 1.18,
+    multiplicadorBotin: 1.5,
+    descripcion: '60s · Ritmo rápido · Botín ×1.5',
+  },
 }
 
 /** Bloque arquitectónico sólido que sirve como cobertura visual ante la policía. */
@@ -86,6 +123,7 @@ export interface EstadoEntradaAtraco {
   disparoGiro180: number
   disparoGolpe: number
   disparoSenuelo?: number
+  disparoHumo?: number
   impulsoRueda: number
   joyX: number
   joyY: number
@@ -112,9 +150,11 @@ interface PropiedadesEscenaAtraco {
   sabotajeRestante: number
   enfriamientoSabotaje: number
   sensibilidad?: number
+  dificultad?: DificultadAtraco
   alCambiarCercano: (cercano: InteraccionCercana) => void
   alCompletarRobo: (prenda: PrendaCatalogo) => void
   alActivarSabotaje: () => void
+  alActivarHumo?: () => void
   alGolpearPolicia: () => void
   alActualizarSabotaje: (restante: number, enfriamiento: number) => void
   alActualizarTiempo: (segundosRestantes: number) => void
@@ -163,6 +203,7 @@ export const PUESTOS_BOTIN: PuestoBotin[] = ESPECIFICACION_BOTIN.map((s) => ({
   z: s.z,
   rotY: s.rotY,
   estilo: s.estilo,
+  esVip: s.idx === 15,
 }))
 
 /** Pilares cilíndricos estructurales que bloquean la visión policial. */
@@ -328,6 +369,33 @@ function crearTexturaLetrero(
   ctx.fillStyle = color
   ctx.fillText(texto, 256, 66)
   const tex = new THREE.CanvasTexture(lienzo)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.needsUpdate = true
+  return tex
+}
+
+/** Genera la textura circular con signo ? o ! para el estado de alerta policial. */
+function crearTexturaIndicador(simbolo: '?' | '!', color: string): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 128
+  const ctx = c.getContext('2d')
+  if (!ctx) return null
+  ctx.clearRect(0, 0, 128, 128)
+  ctx.beginPath()
+  ctx.arc(64, 64, 52, 0, Math.PI * 2)
+  ctx.fillStyle = 'rgba(10, 11, 16, 0.85)'
+  ctx.fill()
+  ctx.lineWidth = 6
+  ctx.strokeStyle = color
+  ctx.stroke()
+  ctx.font = 'bold 72px ui-monospace, monospace'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillStyle = color
+  ctx.fillText(simbolo, 64, 68)
+  const tex = new THREE.CanvasTexture(c)
   tex.colorSpace = THREE.SRGBColorSpace
   tex.needsUpdate = true
   return tex
@@ -611,6 +679,35 @@ function ExhibidorPrendaBotin({
         <cylinderGeometry args={[0.52, 0.56, 0.14, 20]} />
         <meshStandardMaterial color="#181922" roughness={0.3} metalness={0.62} />
       </mesh>
+      {/* Haz focal cálido sobre exhibidores clave y vitrina VIP */}
+      {!recolectada && (puesto.esVip || esObjetivo) && (
+        <mesh position={[0, 2.55, 0]}>
+          <coneGeometry args={[1.05, 3.8, 18, 1, true]} />
+          <meshBasicMaterial
+            color={puesto.esVip ? '#FDE68A' : '#D8C7B4'}
+            transparent
+            opacity={puesto.esVip ? 0.085 : 0.055}
+            side={THREE.DoubleSide}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </mesh>
+      )}
+      {puesto.esVip && !recolectada && (
+        <>
+          <pointLight position={[0, 2.75, 0]} color="#FDE68A" intensity={2.2} distance={5.6} decay={2} />
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.32, 0]}>
+            <torusGeometry args={[0.56, 0.024, 12, 28]} />
+            <meshStandardMaterial
+              color="#FCD34D"
+              emissive="#F59E0B"
+              emissiveIntensity={1.25}
+              metalness={0.92}
+              roughness={0.18}
+            />
+          </mesh>
+        </>
+      )}
 
       {puesto.estilo === 'pedestal' && (
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.315, 0]}>
@@ -689,6 +786,7 @@ function OficialPoliciaActor({
   cabezaRef,
   balizaHombroRef,
   hazLinternaRef,
+  indicadorRef,
   texturaPolicia,
   sabotajeActivo,
   esJefe = false,
@@ -701,12 +799,17 @@ function OficialPoliciaActor({
   cabezaRef: (el: THREE.Group | null) => void
   balizaHombroRef: (el: THREE.MeshStandardMaterial | null) => void
   hazLinternaRef: (el: THREE.Group | null) => void
+  indicadorRef: (el: THREE.Sprite | null) => void
   texturaPolicia: THREE.CanvasTexture | null
   sabotajeActivo: boolean
   esJefe?: boolean
 }) {
   return (
     <group ref={grupoRef} position={[0, 0, -5]}>
+      {/* Indicador flotante ? / ! de estado de alerta o persecución */}
+      <sprite ref={indicadorRef} position={[0, 2.34, 0]} scale={[0.42, 0.42, 1]} visible={false}>
+        <spriteMaterial transparent depthWrite={false} />
+      </sprite>
       {/* Sombra de contacto bajo los pies */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.015, 0]}>
         <circleGeometry args={[0.45, 24]} />
@@ -1129,9 +1232,11 @@ function MundoAtraco({
   sabotajeRestante,
   enfriamientoSabotaje,
   sensibilidad = 1.0,
+  dificultad = 'normal',
   alCambiarCercano,
   alCompletarRobo,
   alActivarSabotaje,
+  alActivarHumo,
   alGolpearPolicia,
   alActualizarSabotaje,
   alActualizarTiempo,
@@ -1163,6 +1268,9 @@ function MundoAtraco({
   const policiaCabezaRefs = useRef<(THREE.Group | null)[]>([])
   const policiaBalizaRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([])
   const policiaLinternaRefs = useRef<(THREE.Group | null)[]>([])
+  const policiaIndicadorRefs = useRef<(THREE.Sprite | null)[]>([])
+  const humoGrupoRef = useRef<THREE.Group | null>(null)
+  const dificultadCfg = CONFIG_DIFICULTADES[dificultad] ?? CONFIG_DIFICULTADES.normal
 
   const crearEstadoInicialPolicias = (): PoliciaEnVivo[] =>
     RUTAS_POLICIA.map((r) => {
@@ -1203,11 +1311,16 @@ function MundoAtraco({
     giroResidual: 0,
     ultimoDisparoGolpe: 0,
     ultimoDisparoSenuelo: 0,
+    ultimoDisparoHumo: 0,
+    humoTimer: 0,
+    humoX: 0,
+    humoZ: 0,
+    capturando: null as { x: number; z: number; timer: number } | null,
     golpeAnimTimer: 0,
     contactoPoliciaTimer: 0,
     transcurrido: 0,
-    tiempoRestante: DURACION_RONDA_SEG,
-    ultimoSegundoReportado: DURACION_RONDA_SEG,
+    tiempoRestante: dificultadCfg.tiempoSeg,
+    ultimoSegundoReportado: dificultadCfg.tiempoSeg,
     sabotajeTimer: 0,
     sabotajeEnfriamiento: 0,
     ultimoSabotajeReportado: 0,
@@ -1237,11 +1350,16 @@ function MundoAtraco({
       giroResidual: 0,
       ultimoDisparoGolpe: entradaRef.current.disparoGolpe,
       ultimoDisparoSenuelo: entradaRef.current.disparoSenuelo ?? 0,
+      ultimoDisparoHumo: entradaRef.current.disparoHumo ?? 0,
+      humoTimer: 0,
+      humoX: 0,
+      humoZ: 0,
+      capturando: null,
       golpeAnimTimer: 0,
       contactoPoliciaTimer: 0,
       transcurrido: 0,
-      tiempoRestante: DURACION_RONDA_SEG,
-      ultimoSegundoReportado: DURACION_RONDA_SEG,
+      tiempoRestante: dificultadCfg.tiempoSeg,
+      ultimoSegundoReportado: dificultadCfg.tiempoSeg,
       sabotajeTimer: 0,
       sabotajeEnfriamiento: 0,
       ultimoSabotajeReportado: 0,
@@ -1259,7 +1377,10 @@ function MundoAtraco({
     if (anilloProgresoRef.current) {
       anilloProgresoRef.current.style.strokeDashoffset = '113.1'
     }
-  }, [idRonda, camera, anilloProgresoRef, entradaRef])
+    if (humoGrupoRef.current) {
+      humoGrupoRef.current.visible = false
+    }
+  }, [idRonda, camera, anilloProgresoRef, entradaRef, dificultadCfg.tiempoSeg])
 
   useEffect(() => {
     scene.background = new THREE.Color('#07080B')
@@ -1299,6 +1420,8 @@ function MundoAtraco({
     [],
   )
   const texturaMarmol = useMemo(() => crearTexturaMarmolPiso(), [])
+  const texturaAlerta = useMemo(() => crearTexturaIndicador('?', '#F59E0B'), [])
+  const texturaPersecucion = useMemo(() => crearTexturaIndicador('!', '#EF4444'), [])
 
   useEffect(() => {
     return () => {
@@ -1306,13 +1429,29 @@ function MundoAtraco({
       texturaLetreroNorth?.dispose()
       texturaPolicia?.dispose()
       texturaMarmol?.dispose()
+      texturaAlerta?.dispose()
+      texturaPersecucion?.dispose()
     }
-  }, [texturaSalida, texturaLetreroNorth, texturaPolicia, texturaMarmol])
+  }, [texturaSalida, texturaLetreroNorth, texturaPolicia, texturaMarmol, texturaAlerta, texturaPersecucion])
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.033)
     const sim = simRef.current
     if (!jugando || sim.terminado) return
+
+    // Transición cinemática breve al ser capturado por un oficial (0.65s)
+    if (sim.capturando) {
+      sim.capturando.timer += dt
+      const yawHaciaPolicia = Math.atan2(sim.x - sim.capturando.x, sim.z - sim.capturando.z)
+      sim.yaw = girarHaciaYaw(sim.yaw, yawHaciaPolicia, 9.5, dt)
+      sim.pitch = THREE.MathUtils.damp(sim.pitch, -0.05, 8, dt)
+      camera.rotation.set(sim.pitch, sim.yaw, 0.045 * Math.sin(sim.capturando.timer * 14))
+      if (sim.capturando.timer >= 0.65) {
+        sim.terminado = true
+        alTerminarRonda('policia')
+      }
+      return
+    }
 
     sim.transcurrido += dt
     sim.tiempoRestante = Math.max(0, sim.tiempoRestante - dt)
@@ -1330,6 +1469,28 @@ function MundoAtraco({
     if (sim.sabotajeTimer > 0) sim.sabotajeTimer = Math.max(0, sim.sabotajeTimer - dt)
     if (sim.sabotajeEnfriamiento > 0) {
       sim.sabotajeEnfriamiento = Math.max(0, sim.sabotajeEnfriamiento - dt)
+    }
+    if ((entradaRef.current.disparoHumo ?? 0) !== sim.ultimoDisparoHumo) {
+      sim.ultimoDisparoHumo = entradaRef.current.disparoHumo ?? 0
+      sim.humoTimer = 4.6
+      sim.humoX = sim.x
+      sim.humoZ = sim.z
+      alActivarHumo?.()
+    }
+    if (sim.humoTimer > 0) {
+      sim.humoTimer = Math.max(0, sim.humoTimer - dt)
+    }
+    if (humoGrupoRef.current) {
+      if (sim.humoTimer > 0) {
+        humoGrupoRef.current.visible = true
+        humoGrupoRef.current.position.set(sim.humoX, 0, sim.humoZ)
+        const progresoHumo = 1 - sim.humoTimer / 4.6
+        const escalaHumo = 0.72 + Math.sin(Math.min(1, progresoHumo * 3) * (Math.PI / 2)) * 0.55
+        humoGrupoRef.current.scale.setScalar(escalaHumo)
+        humoGrupoRef.current.rotation.y += dt * 0.45
+      } else {
+        humoGrupoRef.current.visible = false
+      }
     }
     const sabTecho = Math.ceil(sim.sabotajeTimer)
     const enfTecho = Math.ceil(sim.sabotajeEnfriamiento)
@@ -1606,7 +1767,11 @@ function MundoAtraco({
         sim.claveAccion = sigClave
         sim.tiempoAccion = 0
       }
-      const requerido = cercaSabotaje ? TIEMPO_SABOTAJE_SEG : TIEMPO_ROBO_SEG
+      const requerido = cercaSabotaje
+        ? TIEMPO_SABOTAJE_SEG
+        : mejorPrenda?.esVip
+          ? 1.65
+          : TIEMPO_ROBO_SEG
       sim.tiempoAccion = Math.min(requerido, sim.tiempoAccion + dt)
       const pct = sim.tiempoAccion / requerido
       if (anilloProgresoRef.current) {
@@ -1650,19 +1815,26 @@ function MundoAtraco({
       manosRef.current.position.copy(camera.position)
       manosRef.current.rotation.copy(camera.rotation)
       const alcance = sim.tiempoAccion > 0 ? Math.min(1, sim.tiempoAccion / 0.32) : 0
+      const esHackSabotaje = sim.tiempoAccion > 0 && sim.claveAccion === 'sabotaje'
+      const pulsoAccion = sim.tiempoAccion > 0 ? Math.sin(sim.transcurrido * 14) * 0.032 : 0
       const vaivenMano = Math.sin(sim.fasePaso * 2) * 0.008
       const inclAgachado = sim.agachado ? 0.016 : 0
       if (manoIzqRef.current) {
-        manoIzqRef.current.position.z = -0.275 - alcance * 0.14
-        manoIzqRef.current.position.y = -0.19 + vaivenMano + alcance * 0.055 + inclAgachado
+        manoIzqRef.current.position.z = -0.275 - alcance * (esHackSabotaje ? 0.19 : 0.14)
+        manoIzqRef.current.position.y =
+          -0.19 + vaivenMano + alcance * (esHackSabotaje ? 0.09 : 0.055) + inclAgachado + pulsoAccion
+        manoIzqRef.current.rotation.x = 0.28 + (esHackSabotaje ? -0.35 + pulsoAccion * 3.5 : alcance * -0.18)
       }
       if (manoDerRef.current) {
-        manoDerRef.current.position.z = -0.265 - alcance * 0.16 - impactoSeno * 0.28
-        manoDerRef.current.position.y = -0.18 - vaivenMano + alcance * 0.065 + inclAgachado + impactoSeno * 0.06
-        manoDerRef.current.rotation.x = 0.34 - impactoSeno * 1.25
+        manoDerRef.current.position.z =
+          -0.265 - alcance * (esHackSabotaje ? 0.04 : 0.16) - impactoSeno * 0.28
+        manoDerRef.current.position.y =
+          -0.18 - vaivenMano + alcance * (esHackSabotaje ? 0.02 : 0.065) + inclAgachado + impactoSeno * 0.06
+        manoDerRef.current.rotation.x = 0.34 - impactoSeno * 1.25 - (esHackSabotaje ? 0 : alcance * 0.22)
         manoDerRef.current.rotation.y = -0.28 + impactoSeno * 0.6
       }
-      const flexDedos = -0.38 - alcance * 0.65 - impactoSeno * 0.85
+      const agarre = sim.tiempoAccion > 0 && !esHackSabotaje ? Math.sin(sim.transcurrido * 10) * 0.22 : 0
+      const flexDedos = -0.38 - alcance * 0.65 - impactoSeno * 0.85 + agarre
       if (dedosIzqRef.current) dedosIzqRef.current.rotation.x = flexDedos
       if (dedosDerRef.current) dedosDerRef.current.rotation.x = flexDedos
     }
@@ -1672,7 +1844,10 @@ function MundoAtraco({
     const sensoresActivos = sim.sabotajeTimer <= 0 && !estaFuera && sim.transcurrido > 0.8
     const ruidoCorriendo = !sim.agachado && ent.correr && mag > 0.45
     const ruidoRapidoCerca = !sim.agachado && mag > 0.55
-    const factorIntensidad = 1 + Math.min(0.28, botinSetRef.current.size * 0.07 + (sim.z < -12 ? 0.14 : 0))
+    const factorIntensidad =
+      (1 + Math.min(0.28, botinSetRef.current.size * 0.07 + (sim.z < -12 ? 0.14 : 0))) *
+      dificultadCfg.factorPatrulla
+    const dentroHumo = sim.humoTimer > 0 && Math.hypot(sim.x - sim.humoX, sim.z - sim.humoZ) < 3.6
     const semillaRonda = idRonda * 1.37
 
     const estadosRadarPolicia: { x: number; z: number; yaw: number; estado: EstadoPolicia }[] = []
@@ -1701,6 +1876,7 @@ function MundoAtraco({
 
         const loVe =
           sensoresActivos &&
+          !dentroHumo &&
           dist < ruta.rangoVision &&
           dot > ruta.cosMedioAngulo &&
           !hayCoberturaEntre(p.x, p.z, sim.x, sim.z, sim.agachado)
@@ -1710,7 +1886,7 @@ function MundoAtraco({
           sensoresActivos &&
           ((ruidoCorriendo && dist < 5.8) || (ruidoRapidoCerca && dist < 2.15))
 
-        if (sensoresActivos && dist < 0.82) {
+        if (sensoresActivos && !dentroHumo && dist < 0.82) {
           // Gracia breve (~1.65s) al rozar o pegarse a un policía para poder escapar o esconderse
           sim.contactoPoliciaTimer += dt
           avistadoEsteFrame = true
@@ -1720,8 +1896,7 @@ function MundoAtraco({
           p.alertaTimer = 4.2
           maxSubidaSospecha = Math.max(maxSubidaSospecha, 1.45)
           if (sim.contactoPoliciaTimer >= 1.65) {
-            sim.terminado = true
-            alTerminarRonda('policia')
+            sim.capturando = { x: p.x, z: p.z, timer: 0 }
             return
           }
         }
@@ -1857,13 +2032,37 @@ function MundoAtraco({
           balizaMat.emissiveIntensity = 1.1
         }
       }
+
+      const indicador = policiaIndicadorRefs.current[i]
+      if (indicador) {
+        if (p.estado === 'alerta' && texturaAlerta) {
+          indicador.visible = true
+          indicador.material.map = texturaAlerta
+          indicador.position.y = 2.34 + Math.sin(sim.transcurrido * 6 + i) * 0.05
+        } else if (p.estado === 'persecucion' && texturaPersecucion) {
+          indicador.visible = true
+          indicador.material.map = texturaPersecucion
+          indicador.position.y = 2.38 + Math.sin(sim.transcurrido * 10 + i) * 0.06
+        } else {
+          indicador.visible = false
+        }
+      }
     }
 
     if (avistadoEsteFrame) {
       sim.sospecha = Math.min(1, sim.sospecha + maxSubidaSospecha * dt)
       if (sim.sospecha >= 1) {
-        sim.terminado = true
-        alTerminarRonda('policia')
+        let captor = sim.policias[0]
+        let minD = Infinity
+        for (const p of sim.policias) {
+          if (p.estado === 'noqueado') continue
+          const d = Math.hypot(p.x - sim.x, p.z - sim.z)
+          if (d < minD) {
+            minD = d
+            captor = p
+          }
+        }
+        sim.capturando = { x: captor.x, z: captor.z, timer: 0 }
         return
       }
     } else {
@@ -2449,8 +2648,33 @@ function MundoAtraco({
           hazLinternaRef={(el) => {
             policiaLinternaRefs.current[i] = el
           }}
+          indicadorRef={(el) => {
+            policiaIndicadorRefs.current[i] = el
+          }}
         />
       ))}
+
+      {/* Nube de humo táctica [H] para ocultar la línea de visión */}
+      <group ref={humoGrupoRef} visible={false}>
+        {[
+          [0, 1.0, 0, 1.55],
+          [-0.95, 1.15, 0.55, 1.25],
+          [0.95, 1.1, -0.5, 1.3],
+          [0.3, 1.35, 0.9, 1.15],
+          [-0.45, 0.95, -0.85, 1.2],
+        ].map(([hx, hy, hz, hr], idx) => (
+          <mesh key={`humo-${idx}`} position={[hx, hy, hz]}>
+            <sphereGeometry args={[hr, 14, 12]} />
+            <meshStandardMaterial
+              color="#CBD5E1"
+              transparent
+              opacity={0.42}
+              roughness={1}
+              depthWrite={false}
+            />
+          </mesh>
+        ))}
+      </group>
 
       {/* 3 cámaras domo de seguridad */}
       {BARRIDOS_CAMARA.map((sp, i) => (
