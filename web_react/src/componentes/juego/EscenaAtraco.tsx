@@ -124,6 +124,7 @@ export interface EstadoEntradaAtraco {
   disparoGolpe: number
   disparoSenuelo?: number
   disparoHumo?: number
+  linternaActiva?: boolean
   impulsoRueda: number
   joyX: number
   joyY: number
@@ -157,6 +158,8 @@ interface PropiedadesEscenaAtraco {
   alActivarSabotaje: () => void
   alActivarHumo?: () => void
   alGolpearPolicia: () => void
+  alPaso?: (corriendo: boolean) => void
+  alAbrirPuerta?: () => void
   alActualizarSabotaje: (restante: number, enfriamiento: number) => void
   alActualizarTiempo: (segundosRestantes: number) => void
   alActualizarSigilo: (sospecha: number, agachado: boolean, exterior: boolean, contactoPct?: number) => void
@@ -1239,13 +1242,17 @@ function MundoAtraco({
   alActivarSabotaje,
   alActivarHumo,
   alGolpearPolicia,
+  alPaso,
+  alAbrirPuerta,
   alActualizarSabotaje,
   alActualizarTiempo,
   alActualizarSigilo,
   alTerminarRonda,
 }: PropiedadesEscenaAtraco) {
   const { camera, scene } = useThree()
-  const niebla = useMemo(() => new THREE.FogExp2('#07080B', 0.0155), [])
+  const niebla = useMemo(() => new THREE.FogExp2('#050608', 0.022), [])
+  const linternaTarget = useMemo(() => new THREE.Object3D(), [])
+  const linternaJugadorRef = useRef<THREE.SpotLight | null>(null)
 
   const manosRef = useRef<THREE.Group | null>(null)
   const manoIzqRef = useRef<THREE.Group | null>(null)
@@ -1330,6 +1337,8 @@ function MundoAtraco({
     tiempoAccion: 0,
     ultimaClaveCercana: null as string | null,
     fasePaso: 0,
+    ultimoPasoIdx: 0,
+    puertaAbiertaSonada: false,
     policias: crearEstadoInicialPolicias(),
     terminado: false,
   })
@@ -1369,6 +1378,8 @@ function MundoAtraco({
       tiempoAccion: 0,
       ultimaClaveCercana: null,
       fasePaso: 0,
+      ultimoPasoIdx: 0,
+      puertaAbiertaSonada: false,
       policias: crearEstadoInicialPolicias(),
       terminado: false,
     }
@@ -1578,6 +1589,12 @@ function MundoAtraco({
     }
 
     const deseaAbrirPuerta = !cierrePuertas && Math.abs(sigZ - FACHADA_Z) < 4.2 && Math.abs(sigX) < 3.4 ? 1 : 0
+    if (deseaAbrirPuerta === 1 && !sim.puertaAbiertaSonada) {
+      sim.puertaAbiertaSonada = true
+      alAbrirPuerta?.()
+    } else if (deseaAbrirPuerta === 0 && sim.aperturaPuerta < 0.05) {
+      sim.puertaAbiertaSonada = false
+    }
     sim.aperturaPuerta = THREE.MathUtils.damp(sim.aperturaPuerta, deseaAbrirPuerta, 7, dt)
     if (puertaIzqRef.current) puertaIzqRef.current.position.x = -0.96 - sim.aperturaPuerta * 1.45
     if (puertaDerRef.current) puertaDerRef.current.position.x = 0.96 + sim.aperturaPuerta * 1.45
@@ -1622,6 +1639,22 @@ function MundoAtraco({
     sim.z = THREE.MathUtils.clamp(sigZ, LIMITE_Z_FONDO, LIMITE_Z_CALLE)
     if (mag > 0.08) {
       sim.fasePaso += dt * (sim.agachado ? 7.0 : ent.correr ? 14 : 9.5)
+      const pasoIdx = Math.floor(sim.fasePaso / Math.PI)
+      if (pasoIdx !== sim.ultimoPasoIdx) {
+        sim.ultimoPasoIdx = pasoIdx
+        if (!sim.agachado && mag > 0.25) alPaso?.(ent.correr)
+      }
+    }
+
+    if (linternaJugadorRef.current) {
+      const encendida = Boolean(ent.linternaActiva)
+      linternaJugadorRef.current.intensity = encendida ? 14.0 : 0
+      if (encendida) {
+        linternaJugadorRef.current.position.copy(camera.position)
+        const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation)
+        linternaTarget.position.copy(camera.position).addScaledVector(dir, 8)
+        linternaTarget.updateMatrixWorld()
+      }
     }
 
     // 3. Animación de golpe por la espalda [F] y manos de primera persona
@@ -1893,10 +1926,11 @@ function MundoAtraco({
         const dirZ = Math.cos(p.yaw)
         const dot = dist > 0.01 ? (dx * dirX + dz * dirZ) / dist : 1
 
+        const rangoEfectivoVision = ruta.rangoVision * (ent.linternaActiva ? 1.38 : 1.0)
         const loVe =
           sensoresActivos &&
           !dentroHumo &&
-          dist < ruta.rangoVision &&
+          dist < rangoEfectivoVision &&
           dot > ruta.cosMedioAngulo &&
           !hayCoberturaEntre(p.x, p.z, sim.x, sim.z, sim.agachado)
 
@@ -2196,10 +2230,10 @@ function MundoAtraco({
 
   return (
     <>
-      <Environment resolution={64} frames={1} environmentIntensity={0.9}>
+      <Environment resolution={64} frames={1} environmentIntensity={0.26}>
         <Lightformer
           form="rect"
-          intensity={2.6}
+          intensity={1.5}
           color="#F8FAFC"
           position={[0, 8, -4]}
           rotation={[Math.PI / 2, 0, 0]}
@@ -2207,7 +2241,7 @@ function MundoAtraco({
         />
         <Lightformer
           form="ring"
-          intensity={1.6}
+          intensity={1.1}
           color="#D8C7B4"
           position={[0, 5, -16]}
           rotation={[Math.PI / 2, 0, 0]}
@@ -2215,7 +2249,7 @@ function MundoAtraco({
         />
         <Lightformer
           form="rect"
-          intensity={1.2}
+          intensity={0.75}
           color="#9DB4D8"
           position={[-12, 3, -6]}
           rotation={[0, Math.PI / 2, 0]}
@@ -2223,7 +2257,7 @@ function MundoAtraco({
         />
         <Lightformer
           form="rect"
-          intensity={1.2}
+          intensity={0.75}
           color="#D8C7B4"
           position={[12, 3, -6]}
           rotation={[0, -Math.PI / 2, 0]}
@@ -2231,10 +2265,23 @@ function MundoAtraco({
         />
       </Environment>
 
-      <ambientLight intensity={0.48} color="#E6ECF5" />
-      <hemisphereLight args={['#E2E8F0', '#12131A', 0.48]} />
-      <directionalLight position={[6, 12, 14]} intensity={0.75} color="#DBEAFE" />
-      <directionalLight position={[-6, 9, -12]} intensity={0.48} color="#FDE68A" />
+      <ambientLight intensity={0.15} color="#CBD5E1" />
+      <hemisphereLight args={['#94A3B8', '#090A0F', 0.16]} />
+      <directionalLight position={[6, 12, 14]} intensity={0.28} color="#DBEAFE" />
+      <directionalLight position={[-6, 9, -12]} intensity={0.18} color="#FDE68A" />
+
+      {/* Linterna táctica del jugador [L] */}
+      <primitive object={linternaTarget} />
+      <spotLight
+        ref={linternaJugadorRef}
+        target={linternaTarget}
+        color="#FFF8EA"
+        intensity={0}
+        distance={22}
+        angle={0.44}
+        penumbra={0.55}
+        decay={1.4}
+      />
 
       <Sparkles
         count={42}
@@ -2281,6 +2328,48 @@ function MundoAtraco({
         <planeGeometry args={[28, 7.0]} />
         <meshStandardMaterial color="#07080C" roughness={0.48} metalness={0.35} />
       </mesh>
+      {/* Auto oscuro de huida esperando en la calle con luces bajas */}
+      <group position={[0, 0, 19.7]} rotation={[0, Math.PI / 2, 0]}>
+        {/* Carrocería baja y cabina estilizada */}
+        <mesh position={[0, 0.48, 0]}>
+          <boxGeometry args={[1.9, 0.56, 4.35]} />
+          <meshStandardMaterial color="#0B0D12" metalness={0.86} roughness={0.2} />
+        </mesh>
+        <mesh position={[0, 0.92, -0.22]}>
+          <boxGeometry args={[1.64, 0.46, 2.25]} />
+          <meshStandardMaterial color="#0E1118" metalness={0.85} roughness={0.22} />
+        </mesh>
+        {/* Parabrisas y cristales polarizados */}
+        <mesh position={[0, 0.92, -0.22]}>
+          <boxGeometry args={[1.68, 0.34, 2.02]} />
+          <meshStandardMaterial color="#05070B" metalness={0.95} roughness={0.12} />
+        </mesh>
+        {/* Faros delanteros cálidos y luces traseras rojas */}
+        {[-0.64, 0.64].map((lx) => (
+          <group key={`faro-${lx}`}>
+            <mesh position={[lx, 0.52, 2.18]}>
+              <boxGeometry args={[0.34, 0.12, 0.04]} />
+              <meshStandardMaterial color="#FFFBEB" emissive="#FDE68A" emissiveIntensity={2.8} />
+            </mesh>
+            <mesh position={[lx, 0.54, -2.18]}>
+              <boxGeometry args={[0.36, 0.11, 0.04]} />
+              <meshStandardMaterial color="#FCA5A5" emissive="#EF4444" emissiveIntensity={2.6} />
+            </mesh>
+          </group>
+        ))}
+        {/* Cuatro ruedas con rines metálicos */}
+        {[
+          [-0.92, 1.32],
+          [0.92, 1.32],
+          [-0.92, -1.32],
+          [0.92, -1.32],
+        ].map(([wx, wz], idx) => (
+          <mesh key={`rueda-${idx}`} position={[wx, 0.3, wz]} rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[0.3, 0.3, 0.22, 18]} />
+            <meshStandardMaterial color="#18181B" roughness={0.65} metalness={0.45} />
+          </mesh>
+        ))}
+      </group>
       {[-5.6, -2.5, 2.5, 5.6].map((bx) => (
         <group key={`bolardo-${bx}`} position={[bx, 0, 16.5]}>
           <mesh position={[0, 0.42, 0]}>

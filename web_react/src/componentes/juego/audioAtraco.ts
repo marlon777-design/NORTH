@@ -207,3 +207,71 @@ export function reproducirHumo(silenciado: boolean): void {
     // Ignorar errores de audio
   }
 }
+
+/** Reproduce una pisada seca sutil sobre el piso de mármol. */
+export function reproducirPasoMarmol(corriendo: boolean, silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const ganancia = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(corriendo ? 135 : 98, ahora)
+    osc.frequency.exponentialRampToValueAtTime(38, ahora + 0.06)
+    ganancia.gain.setValueAtTime(corriendo ? 0.038 : 0.018, ahora)
+    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.065)
+    osc.connect(ganancia)
+    ganancia.connect(ctx.destination)
+    osc.start(ahora)
+    osc.stop(ahora + 0.07)
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce el deslizamiento suave de las puertas automáticas de vidrio. */
+export function reproducirPuertaVidrio(silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const ganancia = ctx.createGain()
+    osc.type = 'sine'
+    osc.frequency.setValueAtTime(190, ahora)
+    osc.frequency.linearRampToValueAtTime(270, ahora + 0.22)
+    ganancia.gain.setValueAtTime(0.025, ahora)
+    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.25)
+    osc.connect(ganancia)
+    ganancia.connect(ctx.destination)
+    osc.start(ahora)
+    osc.stop(ahora + 0.26)
+  } catch {
+    // Ignorar errores de audio
+  }
+}
+
+/** Reproduce el clic táctil de la linterna táctica [L]. */
+export function reproducirClickLinterna(encendida: boolean, silenciado: boolean): void {
+  if (silenciado) return
+  try {
+    const ctx = obtenerContexto()
+    if (!ctx) return
+    const ahora = ctx.currentTime
+    const osc = ctx.createOscillator()
+    const ganancia = ctx.createGain()
+    osc.type = 'square'
+    osc.frequency.setValueAtTime(encendida ? 1100 : 760, ahora)
+    ganancia.gain.setValueAtTime(0.03, ahora)
+    ganancia.gain.exponentialRampToValueAtTime(0.001, ahora + 0.04)
+    osc.connect(ganancia)
+    ganancia.connect(ctx.destination)
+    osc.start(ahora)
+    osc.stop(ahora + 0.045)
+  } catch {
+    // Ignorar errores de audio
+  }
+}

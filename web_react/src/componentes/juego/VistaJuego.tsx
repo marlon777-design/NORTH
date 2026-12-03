@@ -25,8 +25,11 @@ import EscenaAtraco, {
 } from './EscenaAtraco'
 import {
   reproducirAcordeEscape,
+  reproducirClickLinterna,
   reproducirGolpeSigilo,
   reproducirHumo,
+  reproducirPasoMarmol,
+  reproducirPuertaVidrio,
   reproducirPulsoSabotaje,
   reproducirPulsoTension,
   reproducirSirenaAlarma,
@@ -96,6 +99,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const [segundosRestantes, setSegundosRestantes] = useState(90)
   const [humoDisponible, setHumoDisponible] = useState(true)
   const [humoActivoSeg, setHumoActivoSeg] = useState(0)
+  const [linternaActiva, setLinternaActiva] = useState(false)
   const [joyCorriendo, setJoyCorriendo] = useState(false)
   const [listaRobada, setListaRobada] = useState<PrendaCatalogo[]>([])
   const [cercano, setCercano] = useState<InteraccionCercana>(null)
@@ -207,6 +211,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     disparoGolpe: 0,
     disparoSenuelo: 0,
     disparoHumo: 0,
+    linternaActiva: false,
     impulsoRueda: 0,
     joyX: 0,
     joyY: 0,
@@ -240,6 +245,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       disparoGolpe: golpeActual,
       disparoSenuelo: senueloActual,
       disparoHumo: humoActual,
+      linternaActiva: entradaRef.current.linternaActiva ?? false,
       impulsoRueda: 0,
       joyX: 0,
       joyY: 0,
@@ -308,6 +314,11 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           entradaRef.current.disparoHumo = (entradaRef.current.disparoHumo ?? 0) + 1
           reproducirHumo(silenciadoRef.current)
         }
+      } else if (k === 'l' && !e.repeat) {
+        const nuevoEstado = !entradaRef.current.linternaActiva
+        entradaRef.current.linternaActiva = nuevoEstado
+        setLinternaActiva(nuevoEstado)
+        reproducirClickLinterna(nuevoEstado, silenciadoRef.current)
       }
       fijarTecla(e.code, e.key, true)
       entradaRef.current.correr = e.shiftKey || e.code === 'ShiftLeft' || e.code === 'ShiftRight'
@@ -490,6 +501,17 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     golpeTimerRef.current = window.setTimeout(() => setDestelloGolpe(false), 240)
   }, [silenciado])
 
+  const alPaso = useCallback(
+    (corriendo: boolean) => {
+      reproducirPasoMarmol(corriendo, silenciado)
+    },
+    [silenciado],
+  )
+
+  const alAbrirPuerta = useCallback(() => {
+    reproducirPuertaVidrio(silenciado)
+  }, [silenciado])
+
   const alActualizarSabotaje = useCallback((rest: number, enf: number) => {
     setSabotajeRestante(rest)
     setEnfriamientoSabotaje(enf)
@@ -565,8 +587,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       humoDisponibleRef.current = true
       setHumoDisponible(true)
       setHumoActivoSeg(0)
+      setLinternaActiva(false)
       setJoyCorriendo(false)
       reiniciarEntradas()
+      entradaRef.current.linternaActiva = false
       setListaRobada([])
       setCercano(null)
       setBonoDesbloqueado(null)
@@ -619,6 +643,13 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     setHumoActivoSeg(5)
     entradaRef.current.disparoHumo = (entradaRef.current.disparoHumo ?? 0) + 1
     reproducirHumo(silenciadoRef.current)
+  }, [])
+
+  const alternarLinterna = useCallback(() => {
+    const nuevoEstado = !entradaRef.current.linternaActiva
+    entradaRef.current.linternaActiva = nuevoEstado
+    setLinternaActiva(nuevoEstado)
+    reproducirClickLinterna(nuevoEstado, silenciadoRef.current)
   }, [])
 
   const actualizarJoystick = (clienteX: number, clienteY: number) => {
@@ -698,6 +729,8 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           alCompletarRobo={alCompletarRobo}
           alActivarSabotaje={alActivarSabotaje}
           alGolpearPolicia={alGolpearPolicia}
+          alPaso={alPaso}
+          alAbrirPuerta={alAbrirPuerta}
           alActualizarSabotaje={alActualizarSabotaje}
           alActualizarTiempo={setSegundosRestantes}
           alActualizarSigilo={alActualizarSigilo}
@@ -824,11 +857,30 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                 ☁ Humo táctico · {humoActivoSeg}s
               </div>
             )}
+            {linternaActiva && (
+              <div className="rounded-full bg-amber-400/18 border border-amber-300/50 px-3 py-0.5 text-[10px] font-mono tracking-[0.14em] uppercase text-amber-200">
+                🔦 Linterna activa · Más visible
+              </div>
+            )}
           </div>
 
-          {/* Derecha: Récord, audio y mini-radar SVG */}
+          {/* Derecha: Récord, linterna, audio y mini-radar SVG */}
           <div className="flex flex-col items-end gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={alternarLinterna}
+                title="Encender o apagar linterna táctica [L]"
+                aria-label={linternaActiva ? 'Apagar linterna' : 'Encender linterna'}
+                className={`pointer-events-auto px-2.5 sm:px-3 h-9 rounded-full flex items-center gap-1 text-[10px] font-mono uppercase tracking-[0.12em] cursor-pointer transition-colors ${
+                  linternaActiva
+                    ? 'bg-amber-400/25 border border-amber-300/65 text-amber-100'
+                    : 'glass-dark text-zinc-300 hover:text-white'
+                }`}
+              >
+                <span>🔦</span>
+                <span className="hidden sm:inline">[L]</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -931,16 +983,46 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                     opacity="0.7"
                   />
                 ))}
+                {listaRobada.length > 0 && (
+                  <line
+                    x1="45"
+                    y1="10"
+                    x2="45"
+                    y2="82"
+                    stroke="#34D399"
+                    strokeWidth="1.2"
+                    strokeDasharray="2.5 2"
+                    opacity="0.72"
+                  />
+                )}
                 {PUESTOS_BOTIN.map((puesto) =>
                   idsRecolectados.includes(puesto.id) ? null : (
-                    <circle
-                      key={`r-${puesto.id}`}
-                      cx={mapearRadarX(puesto.x).toFixed(1)}
-                      cy={mapearRadarZ(puesto.z).toFixed(1)}
-                      r="1.9"
-                      fill="#D8C7B4"
-                      opacity="0.85"
-                    />
+                    <g key={`r-${puesto.id}`}>
+                      {puesto.esVip && (
+                        <circle
+                          cx={mapearRadarX(puesto.x).toFixed(1)}
+                          cy={mapearRadarZ(puesto.z).toFixed(1)}
+                          r="4.4"
+                          fill="none"
+                          stroke="#FCD34D"
+                          strokeWidth="0.9"
+                          opacity="0.85"
+                        />
+                      )}
+                      <circle
+                        cx={mapearRadarX(puesto.x).toFixed(1)}
+                        cy={mapearRadarZ(puesto.z).toFixed(1)}
+                        r={puesto.esVip ? '2.8' : puesto.prenda.precio >= 250_000 ? '2.3' : '1.7'}
+                        fill={
+                          puesto.esVip
+                            ? '#FCD34D'
+                            : puesto.prenda.precio >= 250_000
+                              ? '#F5E6D3'
+                              : '#B8A898'
+                        }
+                        opacity={puesto.esVip ? '1' : '0.85'}
+                      />
+                    </g>
                   ),
                 )}
                 <circle
