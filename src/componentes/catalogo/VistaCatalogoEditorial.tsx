@@ -139,12 +139,12 @@ function BloquePrendaEditorial({
         }`}
       >
         <div className="lg:col-span-6">
-          <div className="group overflow-hidden rounded-2xl border border-[#B39B82]/50 hover:border-[#D8C7B4]/90 shadow-[0_24px_60px_rgba(0,0,0,0.48)] hover:shadow-[0_28px_72px_rgba(197,175,151,0.18)] transition-all duration-500">
+          <div className="group overflow-hidden rounded-2xl border border-[#8A7765]/55 hover:border-[#BFA992]/85 shadow-[0_24px_60px_rgba(0,0,0,0.58)] hover:shadow-[0_28px_72px_rgba(0,0,0,0.68)] transition-all duration-500">
             <div
               onClick={alInspeccionar}
               style={{
                 background:
-                  'radial-gradient(ellipse 75% 70% at 50% 44%, #DFD0BE 0%, #D8C7B4 55%, #C9B49C 100%)',
+                  'radial-gradient(ellipse 74% 68% at 50% 46%, #9B8A79 0%, #6A5B4C 62%, #3A3028 100%)',
               }}
               className="relative aspect-[4/5] w-full cursor-pointer overflow-hidden"
             >
@@ -152,11 +152,11 @@ function BloquePrendaEditorial({
                 aria-hidden="true"
                 style={{
                   background:
-                    'radial-gradient(circle 240px at 50% 44%, rgba(255,255,255,0.28), transparent 72%)',
+                    'radial-gradient(circle 220px at 50% 44%, rgba(255,246,235,0.10), transparent 72%)',
                 }}
                 className="pointer-events-none absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-500"
               />
-              <div className="pointer-events-none absolute inset-x-10 bottom-5 h-5 rounded-full bg-[#1A1714]/15 blur-md transition-transform duration-500 group-hover:scale-90 group-hover:opacity-80" />
+              <div className="pointer-events-none absolute inset-x-10 bottom-5 h-5 rounded-full bg-[#120E0B]/30 blur-md transition-transform duration-500 group-hover:scale-90 group-hover:opacity-85" />
 
               <div
                 ref={paralajeRef}
@@ -171,10 +171,11 @@ function BloquePrendaEditorial({
                     alt={prenda.nombre}
                     loading="lazy"
                     style={{
+                      filter: 'contrast(1.09) saturate(1.06) brightness(0.97) drop-shadow(0 16px 26px rgba(16,12,9,0.38))',
                       WebkitMaskImage:
-                        'radial-gradient(closest-side at 50% 48%, #000 54%, transparent 92%)',
+                        'radial-gradient(closest-side at 50% 48%, #000 66%, transparent 97%)',
                       maskImage:
-                        'radial-gradient(closest-side at 50% 48%, #000 54%, transparent 92%)',
+                        'radial-gradient(closest-side at 50% 48%, #000 66%, transparent 97%)',
                     }}
                     className="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.035]"
                   />

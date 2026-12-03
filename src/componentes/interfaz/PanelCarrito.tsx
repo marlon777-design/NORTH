@@ -115,7 +115,7 @@ export default function PanelCarrito({
                 key={item.clave}
                 className="rounded-xl border border-white/12 bg-white/[0.04] p-3 flex items-center gap-3.5"
               >
-                <div className="w-16 h-20 rounded-lg bg-[#D8C7B4] flex-shrink-0 overflow-hidden p-1">
+                <div className="w-16 h-20 rounded-lg bg-[#8E7D6C] flex-shrink-0 overflow-hidden p-1">
                   <img
                     src={item.miniatura}
                     alt={item.nombre}
