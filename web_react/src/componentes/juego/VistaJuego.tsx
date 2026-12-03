@@ -11,10 +11,12 @@ import { formatearCOP, type PrendaCatalogo } from '../../datos/catalogoNorth'
 import EscenaAtraco, {
   APARICION_EXTERIOR,
   CONFIG_DIFICULTADES,
+  CUADROS_ARTE,
   CUBIERTAS_SIGILO,
   FACHADA_Z,
   LIMITE_X_ARENA,
   PILARES_COBERTURA,
+  POSICION_DINERO,
   POSICION_SABOTAJE,
   PROBADORES_SIGILO,
   PUESTOS_BOTIN,
@@ -31,7 +33,6 @@ import {
   reproducirClickCerradura,
   reproducirEstaticaRadio,
   reproducirGolpeSigilo,
-  reproducirHumo,
   reproducirLatidoCorazon,
   reproducirPasoMarmol,
   reproducirPuertaVidrio,
@@ -43,10 +44,18 @@ import {
 
 const ID_PRENDA_VIP = PUESTOS_BOTIN.find((p) => p.esVip)?.id ?? null
 
-function calcularBotinTotalCOP(lista: PrendaCatalogo[], dificultad: DificultadAtraco): number {
+function calcularBotinTotalCOP(
+  lista: PrendaCatalogo[],
+  extras: { id: string; nombre: string; precio: number }[],
+  dificultad: DificultadAtraco,
+): number {
   const multDif = CONFIG_DIFICULTADES[dificultad].multiplicadorBotin
-  const base = lista.reduce((suma, item) => suma + (item.id === ID_PRENDA_VIP ? item.precio * 2 : item.precio), 0)
-  return Math.round(base * multDif)
+  const basePrendas = lista.reduce(
+    (suma, item) => suma + (item.id === ID_PRENDA_VIP ? item.precio * 2 : item.precio),
+    0,
+  )
+  const baseExtras = extras.reduce((suma, ex) => suma + ex.precio, 0)
+  return Math.round((basePrendas + baseExtras) * multDif)
 }
 
 export const CLAVE_RECORD_ATRACO = 'north_heist_record_cop'
@@ -90,8 +99,8 @@ function liberarBloqueoPuntero() {
   }
 }
 
-const RADAR_Z_MIN = -40.8
-const RADAR_Z_SPAN = 61.8
+const RADAR_Z_MIN = -56.8
+const RADAR_Z_SPAN = 77.8
 const mapearRadarX = (wx: number) => 45 + (wx / (LIMITE_X_ARENA + 0.7)) * 39
 const mapearRadarZ = (wz: number) => 7 + ((wz - RADAR_Z_MIN) / RADAR_Z_SPAN) * 118
 
@@ -103,19 +112,17 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const [escondidoProbador, setEscondidoProbador] = useState(false)
   const [sensibilidad, setSensibilidad] = useState<number>(leerSensibilidad)
   const [dificultad, setDificultad] = useState<DificultadAtraco>('normal')
-  const [segundosRestantes, setSegundosRestantes] = useState(90)
-  const [humoDisponible, setHumoDisponible] = useState(true)
-  const [humoActivoSeg, setHumoActivoSeg] = useState(0)
+  const [segundosRestantes, setSegundosRestantes] = useState(80)
   const [policiaCerca, setPoliciaCerca] = useState(false)
   const [joyCorriendo, setJoyCorriendo] = useState(false)
   const [listaRobada, setListaRobada] = useState<PrendaCatalogo[]>([])
+  const [extrasRobados, setExtrasRobados] = useState<{ id: string; nombre: string; precio: number }[]>([])
   const [cercano, setCercano] = useState<InteraccionCercana>(null)
   const [sabotajeRestante, setSabotajeRestante] = useState(0)
   const [enfriamientoSabotaje, setEnfriamientoSabotaje] = useState(0)
   const [sospechaPct, setSospechaPct] = useState(0)
   const [contactoPct, setContactoPct] = useState(0)
   const [destelloGolpe, setDestelloGolpe] = useState(false)
-  const [enfriamientoSenuelo, setEnfriamientoSenuelo] = useState(0)
   const [agachado, setAgachado] = useState(false)
   const [exterior, setExterior] = useState(true)
   const [recordCOP, setRecordCOP] = useState<number>(leerRecordCOP)
@@ -127,13 +134,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   useEffect(() => {
     silenciadoRef.current = silenciado
   }, [silenciado])
-  useEffect(() => {
-    if (enfriamientoSenuelo <= 0) return
-    const timer = window.setInterval(() => {
-      setEnfriamientoSenuelo((prev) => (prev > 1 ? prev - 1 : 0))
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [enfriamientoSenuelo])
   const [bonoDesbloqueado, setBonoDesbloqueado] = useState<{
     codigo: string
     porcentaje: number
@@ -143,24 +143,16 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   const botinSetRef = useRef<Set<string>>(new Set())
   const golpesPoliciaRef = useRef(0)
   const listaRobadaRef = useRef<PrendaCatalogo[]>([])
+  const extrasRobadosRef = useRef<{ id: string; nombre: string; precio: number }[]>([])
   const anilloProgresoRef = useRef<SVGCircleElement | null>(null)
   const perillaJoyRef = useRef<HTMLDivElement | null>(null)
   const alarmaTimerRef = useRef<number | null>(null)
   const golpeTimerRef = useRef<number | null>(null)
-  const ultimoSenueloMsRef = useRef(0)
   const maxSospechaRef = useRef(0)
-  const humoDisponibleRef = useRef(true)
   const dificultadRef = useRef<DificultadAtraco>('normal')
   useEffect(() => {
     dificultadRef.current = dificultad
   }, [dificultad])
-  useEffect(() => {
-    if (humoActivoSeg <= 0) return
-    const timer = window.setInterval(() => {
-      setHumoActivoSeg((prev) => (prev > 1 ? prev - 1 : 0))
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [humoActivoSeg])
   useEffect(() => {
     if (estadoRonda !== 'jugando' || pausado || silenciado) return
     const nivel: 'sigilo' | 'alerta' | 'urgente' =
@@ -223,11 +215,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     girarDerecha: false,
     correr: false,
     agacharse: false,
+    saltar: false,
     interactuar: false,
     disparoGiro180: 0,
     disparoGolpe: 0,
-    disparoSenuelo: 0,
-    disparoHumo: 0,
     impulsoRueda: 0,
     joyX: 0,
     joyY: 0,
@@ -235,18 +226,19 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     deltaVistaY: 0,
   })
 
-  const idsRecolectados = useMemo(() => listaRobada.map((g) => g.id), [listaRobada])
+  const idsRecolectados = useMemo(
+    () => [...listaRobada.map((g) => g.id), ...extrasRobados.map((e) => e.id)],
+    [listaRobada, extrasRobados],
+  )
   const botinActualCOP = useMemo(
-    () => calcularBotinTotalCOP(listaRobada, dificultad),
-    [listaRobada, dificultad],
+    () => calcularBotinTotalCOP(listaRobada, extrasRobados, dificultad),
+    [listaRobada, extrasRobados, dificultad],
   )
   const idObjetivo = cercano?.tipo === 'prenda' ? cercano.prenda.id : null
 
   const reiniciarEntradas = useCallback(() => {
     const giroActual = entradaRef.current.disparoGiro180
     const golpeActual = entradaRef.current.disparoGolpe
-    const senueloActual = entradaRef.current.disparoSenuelo ?? 0
-    const humoActual = entradaRef.current.disparoHumo ?? 0
     entradaRef.current = {
       adelante: false,
       atras: false,
@@ -256,11 +248,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       girarDerecha: false,
       correr: false,
       agacharse: false,
+      saltar: false,
       interactuar: false,
       disparoGiro180: giroActual,
       disparoGolpe: golpeActual,
-      disparoSenuelo: senueloActual,
-      disparoHumo: humoActual,
       impulsoRueda: 0,
       joyX: 0,
       joyY: 0,
@@ -286,8 +277,15 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       else if (k === 'd') entradaRef.current.derecha = abajo
       else if (codigo === 'ArrowLeft' || k === 'q') entradaRef.current.girarIzquierda = abajo
       else if (codigo === 'ArrowRight') entradaRef.current.girarDerecha = abajo
-      else if (codigo === 'ShiftLeft' || codigo === 'ShiftRight') entradaRef.current.correr = abajo
-      else if (k === 'e') entradaRef.current.interactuar = abajo
+      else if (codigo === 'Space') entradaRef.current.saltar = abajo
+      else if (
+        codigo === 'ShiftLeft' ||
+        codigo === 'ShiftRight' ||
+        codigo === 'ControlLeft' ||
+        codigo === 'ControlRight'
+      ) {
+        entradaRef.current.correr = abajo
+      } else if (k === 'e') entradaRef.current.interactuar = abajo
     }
 
     const alPresionar = (e: KeyboardEvent) => {
@@ -307,36 +305,26 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         setPausado((prev) => !prev)
         return
       }
-      if ((k === 'c' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) {
+      if (k === 'c' && !e.repeat) {
         entradaRef.current.agacharse = !entradaRef.current.agacharse
       } else if ((k === 'v' || k === 'b') && !e.repeat) {
         entradaRef.current.disparoGiro180 += 1
       } else if (k === 'f' && !e.repeat) {
         entradaRef.current.disparoGolpe += 1
-      } else if (k === 'g' && !e.repeat) {
-        const ahora = performance.now()
-        if (ahora - ultimoSenueloMsRef.current >= 8000) {
-          ultimoSenueloMsRef.current = ahora
-          entradaRef.current.disparoSenuelo = (entradaRef.current.disparoSenuelo ?? 0) + 1
-          setEnfriamientoSenuelo(8)
-          reproducirPulsoSabotaje(silenciadoRef.current)
-        }
-      } else if (k === 'h' && !e.repeat) {
-        if (humoDisponibleRef.current) {
-          humoDisponibleRef.current = false
-          setHumoDisponible(false)
-          setHumoActivoSeg(5)
-          entradaRef.current.disparoHumo = (entradaRef.current.disparoHumo ?? 0) + 1
-          reproducirHumo(silenciadoRef.current)
-        }
       }
       fijarTecla(e.code, e.key, true)
-      entradaRef.current.correr = e.shiftKey || e.code === 'ShiftLeft' || e.code === 'ShiftRight'
+      entradaRef.current.correr =
+        e.shiftKey ||
+        e.ctrlKey ||
+        e.code === 'ShiftLeft' ||
+        e.code === 'ShiftRight' ||
+        e.code === 'ControlLeft' ||
+        e.code === 'ControlRight'
     }
 
     const alSoltar = (e: KeyboardEvent) => {
       fijarTecla(e.code, e.key, false)
-      entradaRef.current.correr = e.shiftKey
+      entradaRef.current.correr = e.shiftKey || e.ctrlKey
     }
 
     const alMoverRaton = (e: MouseEvent) => {
@@ -500,6 +488,20 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     [silenciado],
   )
 
+  const alRobarExtra = useCallback(
+    (item: { id: string; nombre: string; precio: number }) => {
+      reproducirSonidoRobo(silenciado)
+      reproducirCierreMochila(silenciado)
+      setExtrasRobados((prev) => {
+        if (prev.some((e) => e.id === item.id)) return prev
+        const siguiente = [...prev, item]
+        extrasRobadosRef.current = siguiente
+        return siguiente
+      })
+    },
+    [silenciado],
+  )
+
   const alActivarSabotaje = useCallback(() => {
     reproducirPulsoSabotaje(silenciado)
   }, [silenciado])
@@ -564,8 +566,12 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       }
       if (motivo === 'escapado') {
         reproducirAcordeEscape(silenciado)
-        const finalCOP = calcularBotinTotalCOP(listaRobadaRef.current, dificultadRef.current)
-        const cantRobada = listaRobadaRef.current.length
+        const finalCOP = calcularBotinTotalCOP(
+          listaRobadaRef.current,
+          extrasRobadosRef.current,
+          dificultadRef.current,
+        )
+        const cantRobada = listaRobadaRef.current.length + extrasRobadosRef.current.length
         if (cantRobada >= MIN_PRENDAS_BONO) {
           const bono = {
             codigo: cantRobada >= 8 ? 'NORTH15' : 'NORTH10',
@@ -605,17 +611,16 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       }
       botinSetRef.current = new Set()
       listaRobadaRef.current = []
+      extrasRobadosRef.current = []
       golpesPoliciaRef.current = 0
       maxSospechaRef.current = 0
-      humoDisponibleRef.current = true
-      setHumoDisponible(true)
-      setHumoActivoSeg(0)
       setPoliciaCerca(false)
       setEscondidoProbador(false)
       setBriefingAbierto(false)
       setJoyCorriendo(false)
       reiniciarEntradas()
       setListaRobada([])
+      setExtrasRobados([])
       setCercano(null)
       setBonoDesbloqueado(null)
       setBonoCopiado(false)
@@ -625,8 +630,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
       setSospechaPct(0)
       setContactoPct(0)
       setDestelloGolpe(false)
-      setEnfriamientoSenuelo(0)
-      ultimoSenueloMsRef.current = 0
       setAgachado(false)
       setExterior(true)
       setSegundosRestantes(CONFIG_DIFICULTADES[difObjetivo].tiempoSeg)
@@ -649,24 +652,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
 
   const activarGolpe = useCallback(() => {
     entradaRef.current.disparoGolpe += 1
-  }, [])
-
-  const activarSenuelo = useCallback(() => {
-    const ahora = performance.now()
-    if (ahora - ultimoSenueloMsRef.current < 8000) return
-    ultimoSenueloMsRef.current = ahora
-    entradaRef.current.disparoSenuelo = (entradaRef.current.disparoSenuelo ?? 0) + 1
-    setEnfriamientoSenuelo(8)
-    reproducirPulsoSabotaje(silenciadoRef.current)
-  }, [])
-
-  const activarHumo = useCallback(() => {
-    if (!humoDisponibleRef.current) return
-    humoDisponibleRef.current = false
-    setHumoDisponible(false)
-    setHumoActivoSeg(5)
-    entradaRef.current.disparoHumo = (entradaRef.current.disparoHumo ?? 0) + 1
-    reproducirHumo(silenciadoRef.current)
   }, [])
 
   const actualizarJoystick = (clienteX: number, clienteY: number) => {
@@ -744,6 +729,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
           dificultad={dificultad}
           alCambiarCercano={setCercano}
           alCompletarRobo={alCompletarRobo}
+          alRobarExtra={alRobarExtra}
           alActivarSabotaje={alActivarSabotaje}
           alGolpearPolicia={alGolpearPolicia}
           alPaso={alPaso}
@@ -872,11 +858,6 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             {sabotajeRestante > 0 && (
               <div className="rounded-full bg-cyan-500/20 border border-cyan-300/60 px-3 py-0.5 text-[10px] font-mono tracking-[0.16em] uppercase text-cyan-200">
                 Sensores bloqueados · {sabotajeRestante}s
-              </div>
-            )}
-            {humoActivoSeg > 0 && (
-              <div className="rounded-full bg-slate-300/20 border border-slate-200/60 px-3 py-0.5 text-[10px] font-mono tracking-[0.16em] uppercase text-slate-100">
-                Humo · {humoActivoSeg}s
               </div>
             )}
             {escondidoProbador && (
@@ -1050,6 +1031,26 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                     opacity="0.78"
                   />
                 ))}
+                {CUADROS_ARTE.map((c) =>
+                  idsRecolectados.includes(c.id) ? null : (
+                    <rect
+                      key={`rcu-${c.id}`}
+                      x={(mapearRadarX(c.x) - 1.3).toFixed(1)}
+                      y={(mapearRadarZ(c.z) - 1.3).toFixed(1)}
+                      width="2.6"
+                      height="2.6"
+                      fill="#FCD34D"
+                    />
+                  ),
+                )}
+                {!idsRecolectados.includes('caja-dinero') && (
+                  <circle
+                    cx={mapearRadarX(POSICION_DINERO.x).toFixed(1)}
+                    cy={mapearRadarZ(POSICION_DINERO.z).toFixed(1)}
+                    r="2.8"
+                    fill="#22C55E"
+                  />
+                )}
                 {[0, 1, 2, 3].map((i) => (
                   <line
                     key={`rl-${i}`}
@@ -1171,7 +1172,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                   r="18"
                   fill="none"
                   stroke={
-                    cercano.tipo === 'salida' || cercano.tipo === 'probador'
+                    cercano.tipo === 'salida' || cercano.tipo === 'probador' || cercano.tipo === 'dinero'
                       ? '#34D399'
                       : cercano.tipo === 'sabotaje'
                         ? '#22D3EE'
@@ -1186,7 +1187,7 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               <div className="text-left">
                 <p
                   className={`text-[11px] font-mono tracking-[0.14em] uppercase font-semibold ${
-                    cercano.tipo === 'salida' || cercano.tipo === 'probador'
+                    cercano.tipo === 'salida' || cercano.tipo === 'probador' || cercano.tipo === 'dinero'
                       ? 'text-emerald-300'
                       : cercano.tipo === 'sabotaje'
                         ? 'text-cyan-300'
@@ -1199,32 +1200,40 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
                       ? cercano.escondido
                         ? 'Pulsa [E] para salir del vestidor'
                         : 'Pulsa [E] para esconderte en vestidor'
-                      : cercano.tipo === 'sabotaje'
-                        ? 'Mantén [E] para apagar sensores (7s)'
-                        : cercano.esVip
-                          ? `Mantén [E] para forzar vitrina VIP — ${formatearCOP(cercano.prenda.precio * 2)}`
-                          : `Mantén [E] para robar — ${formatearCOP(cercano.prenda.precio)}`}
+                      : cercano.tipo === 'dinero'
+                        ? `Mantén [E] para robar efectivo — ${formatearCOP(cercano.precio)}`
+                        : cercano.tipo === 'cuadro'
+                          ? `Mantén [E] para robar cuadro — ${formatearCOP(cercano.precio)}`
+                          : cercano.tipo === 'sabotaje'
+                            ? 'Mantén [E] para apagar sensores (7s)'
+                            : cercano.esVip
+                              ? `Mantén [E] para forzar vitrina VIP — ${formatearCOP(cercano.prenda.precio * 2)}`
+                              : `Mantén [E] para robar — ${formatearCOP(cercano.prenda.precio)}`}
                 </p>
                 <p className="text-xs text-zinc-200">
                   {cercano.tipo === 'salida'
                     ? cercano.etiqueta
                     : cercano.tipo === 'probador'
                       ? 'Vestidor oscuro · Fuera de vista'
-                      : cercano.tipo === 'sabotaje'
-                        ? 'Terminal de Seguridad NORTH'
-                        : cercano.prenda.nombre}
+                      : cercano.tipo === 'dinero'
+                        ? 'Bóveda de efectivo NORTH'
+                        : cercano.tipo === 'cuadro'
+                          ? cercano.nombre
+                          : cercano.tipo === 'sabotaje'
+                            ? 'Terminal de Seguridad NORTH'
+                            : cercano.prenda.nombre}
                 </p>
               </div>
             </button>
           ) : (
             <div className="hidden sm:block glass-dark rounded-full px-4 py-1.5 text-[10px] font-mono tracking-[0.12em] uppercase text-zinc-300 text-center">
-              {listaRobada.length > 0
+              {listaRobada.length > 0 || extrasRobados.length > 0
                 ? sabotajeRestante > 0
                   ? 'Apagón activo: escapa por SALIDA al fondo o puerta frontal'
-                  : 'Puerta frontal sellada · Cruza las cámaras y escapa por SALIDA al fondo'
+                  : 'Puerta frontal sellada · Escapa por SALIDA al fondo'
                 : punteroBloqueado
-                  ? 'WASD mover · [Clic Izq / F] Golpe · [SHIFT] Correr · [C] Agacharse · [E] Robar'
-                  : 'Arrastra 360° · [Clic Izq / F] Golpe · WASD · [SHIFT] Correr · [C] Agacharse · [E] Robar'}
+                  ? 'WASD mover · [Espacio] Saltar · [SHIFT/CTRL] Correr · [C] Agacharse · [E] Robar'
+                  : 'Arrastra 360° · WASD · [Espacio] Saltar · [SHIFT/CTRL] Correr · [C] Agacharse · [E] Robar'}
             </div>
           )}
         </div>
@@ -1318,29 +1327,18 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </button>
             <button
               type="button"
-              onClick={activarSenuelo}
-              disabled={enfriamientoSenuelo > 0}
-              title="Atraer al policía más cercano [G]"
-              className={`min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all ${
-                enfriamientoSenuelo > 0
-                  ? 'glass-dark opacity-50 text-zinc-400 cursor-not-allowed'
-                  : 'glass-dark text-cyan-200 border-cyan-400/35 hover:border-cyan-300/65 cursor-pointer'
-              }`}
+              onPointerDown={() => {
+                entradaRef.current.saltar = true
+              }}
+              onPointerUp={() => {
+                entradaRef.current.saltar = false
+              }}
+              onPointerLeave={() => {
+                entradaRef.current.saltar = false
+              }}
+              className="min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase glass-dark text-zinc-200 active:bg-white/25 hover:border-white/40 touch-none cursor-pointer"
             >
-              {enfriamientoSenuelo > 0 ? `Señuelo ${enfriamientoSenuelo}s` : 'Señuelo'}
-            </button>
-            <button
-              type="button"
-              onClick={activarHumo}
-              disabled={!humoDisponible}
-              title="Bomba de humo táctica — 1 uso por ronda [H]"
-              className={`hidden sm:inline-flex items-center justify-center min-h-[36px] px-3.5 py-2 rounded-full text-[10px] font-mono tracking-[0.1em] uppercase transition-all ${
-                !humoDisponible
-                  ? 'glass-dark opacity-45 text-zinc-500 cursor-not-allowed'
-                  : 'glass-dark text-slate-100 border-slate-300/40 hover:border-white/60 cursor-pointer'
-              }`}
-            >
-              {humoActivoSeg > 0 ? `Humo ${humoActivoSeg}s` : humoDisponible ? 'Humo [H]' : 'Sin humo'}
+              Saltar
             </button>
             <button
               type="button"
@@ -1592,12 +1590,15 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </p>
 
             <div className="mt-4 max-h-44 overflow-y-auto no-scrollbar rounded-2xl bg-white/[0.04] border border-white/10 p-3 space-y-2">
-              {listaRobada.length === 0 ? (
+              {listaRobada.length === 0 && extrasRobados.length === 0 ? (
                 <p className="text-xs text-zinc-400 text-center py-3">
-                  Ninguna prenda sustraída en esta ronda.
+                  Ningún botín sustraído en esta ronda.
                 </p>
               ) : (
-                listaRobada.map((item) => (
+                [
+                  ...extrasRobados.map((ex) => ({ id: ex.id, nombre: ex.nombre, precio: ex.precio })),
+                  ...listaRobada.map((item) => ({ id: item.id, nombre: item.nombre, precio: item.precio })),
+                ].map((item) => (
                   <div
                     key={item.id}
                     className="flex items-center justify-between gap-3 text-xs border-b border-white/[0.06] last:border-b-0 pb-1.5 last:pb-0"

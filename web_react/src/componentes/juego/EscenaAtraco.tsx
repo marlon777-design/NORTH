@@ -54,24 +54,24 @@ export const CONFIG_DIFICULTADES: Record<
 > = {
   normal: {
     etiqueta: 'Normal',
-    tiempoSeg: 90,
-    factorPatrulla: 1.0,
+    tiempoSeg: 80,
+    factorPatrulla: 1.22,
     multiplicadorBotin: 1.0,
-    descripcion: '90s · Patrulla estándar',
+    descripcion: '80s · Patrulla exigente',
   },
   maxima: {
     etiqueta: 'Seguridad Máxima',
-    tiempoSeg: 85,
-    factorPatrulla: 1.32,
-    multiplicadorBotin: 1.35,
-    descripcion: '85s · Guardias +32% · Botín ×1.35',
+    tiempoSeg: 70,
+    factorPatrulla: 1.55,
+    multiplicadorBotin: 1.4,
+    descripcion: '70s · Guardias +55% · Botín ×1.4',
   },
   contrarreloj: {
     etiqueta: 'Contrarreloj',
-    tiempoSeg: 60,
-    factorPatrulla: 1.18,
-    multiplicadorBotin: 1.5,
-    descripcion: '60s · Ritmo rápido · Botín ×1.5',
+    tiempoSeg: 50,
+    factorPatrulla: 1.38,
+    multiplicadorBotin: 1.65,
+    descripcion: '50s · Alta velocidad · Botín ×1.65',
   },
 }
 
@@ -119,11 +119,10 @@ export interface EstadoEntradaAtraco {
   girarDerecha: boolean
   correr: boolean
   agacharse: boolean
+  saltar: boolean
   interactuar: boolean
   disparoGiro180: number
   disparoGolpe: number
-  disparoSenuelo?: number
-  disparoHumo?: number
   impulsoRueda: number
   joyX: number
   joyY: number
@@ -134,6 +133,8 @@ export interface EstadoEntradaAtraco {
 /** Elemento interactuable cercano al jugador para mostrar en el indicador central. */
 export type InteraccionCercana =
   | { tipo: 'prenda'; prenda: PrendaCatalogo; esVip?: boolean }
+  | { tipo: 'cuadro'; id: string; nombre: string; precio: number }
+  | { tipo: 'dinero'; precio: number }
   | { tipo: 'sabotaje'; enfriamiento: number; activo: boolean }
   | { tipo: 'policia'; indice: number }
   | { tipo: 'probador'; escondido: boolean }
@@ -155,8 +156,8 @@ interface PropiedadesEscenaAtraco {
   dificultad?: DificultadAtraco
   alCambiarCercano: (cercano: InteraccionCercana) => void
   alCompletarRobo: (prenda: PrendaCatalogo) => void
+  alRobarExtra?: (item: { id: string; nombre: string; precio: number }) => void
   alActivarSabotaje: () => void
-  alActivarHumo?: () => void
   alGolpearPolicia: () => void
   alPaso?: (corriendo: boolean) => void
   alAbrirPuerta?: () => void
@@ -202,8 +203,30 @@ const ESPECIFICACION_BOTIN: {
   { idx: 10, x: 3.5, z: -36.5, rotY: -0.28, estilo: 'pedestal' },
   { idx: 12, x: -7.4, z: -37.8, rotY: 0.44, estilo: 'vitrina' },
   { idx: 14, x: 7.4, z: -37.8, rotY: -0.44, estilo: 'vitrina' },
-  { idx: 15, x: 0.0, z: -35.2, rotY: 0.0, estilo: 'arco' },
+  { idx: 3, x: -7.2, z: -43.0, rotY: 0.38, estilo: 'arco' },
+  { idx: 7, x: 7.2, z: -43.0, rotY: -0.38, estilo: 'arco' },
+  { idx: 9, x: -7.4, z: -48.5, rotY: 0.42, estilo: 'vitrina' },
+  { idx: 13, x: 7.4, z: -48.5, rotY: -0.42, estilo: 'vitrina' },
+  { idx: 15, x: 0.0, z: -49.5, rotY: 0.0, estilo: 'pedestal' },
 ]
+
+/** Cuadros de arte de alto valor colgados en las paredes laterales. */
+export const CUADROS_ARTE = [
+  { id: 'cuadro-1', nombre: 'Obra Nocturna I', precio: 380_000, x: -9.95, z: -6.0, rotY: Math.PI / 2, color: '#D8C7B4' },
+  { id: 'cuadro-2', nombre: 'Obra Dorada II', precio: 440_000, x: 9.95, z: -19.5, rotY: -Math.PI / 2, color: '#FCD34D' },
+  { id: 'cuadro-3', nombre: 'Lienzo Carmesí III', precio: 480_000, x: -9.95, z: -33.0, rotY: Math.PI / 2, color: '#F87171' },
+  { id: 'cuadro-4', nombre: 'Retrato Imperial VIP', precio: 520_000, x: 9.95, z: -45.5, rotY: -Math.PI / 2, color: '#FDE68A' },
+]
+
+/** Módulos móviles bajos en el piso para saltar encima o dañar al caer sobre ellos. */
+export const OBSTACULOS_PISO = [
+  { id: 'obs-1', z: -4.2, amp: 3.1, vel: 1.55, fase: 0.2 },
+  { id: 'obs-2', z: -16.2, amp: 3.3, vel: 1.8, fase: 1.7 },
+  { id: 'obs-3', z: -29.4, amp: 3.2, vel: 2.0, fase: 3.1 },
+  { id: 'obs-4', z: -42.4, amp: 3.4, vel: 2.15, fase: 4.5 },
+]
+
+export const POSICION_DINERO = { x: 0, z: -53.0, precio: 750_000 }
 
 export const PUESTOS_BOTIN: PuestoBotin[] = ESPECIFICACION_BOTIN.map((s) => ({
   id: PRENDAS[s.idx].id,
@@ -250,7 +273,7 @@ export const FACHADA_Z = 11.0
 export const SEMIANCHO_PUERTA = 1.85
 
 export const LIMITE_X_ARENA = 9.75
-const LIMITE_Z_FONDO = -40.0
+const LIMITE_Z_FONDO = -55.8
 export const LIMITE_Z_CALLE = 20.6
 const RADIO_JUGADOR = 0.4
 const RADIO_ROBO = 2.6
@@ -258,7 +281,7 @@ const TIEMPO_ROBO_SEG = 1.0
 const TIEMPO_SABOTAJE_SEG = 0.85
 const DURACION_SABOTAJE_SEG = 7.0
 const DURACION_NOQUEO_SEG = 18.0
-const DURACION_RONDA_SEG = 90
+const DURACION_RONDA_SEG = 80
 
 interface BarreraLaser {
   zBase: number
@@ -334,14 +357,14 @@ const RUTAS_POLICIA: RutaPatrullaPolicia[] = [
   {
     puntos: [
       [-5.2, -22.2],
-      [4.8, -27.6],
-      [4.6, -37.2],
-      [-4.8, -37.0],
-      [-0.8, -31.0],
+      [4.8, -32.6],
+      [4.8, -51.5],
+      [-4.8, -51.0],
+      [-1.0, -39.0],
     ],
-    velocidadPatrulla: 2.52,
-    rangoVision: 5.9,
-    cosMedioAngulo: 0.81,
+    velocidadPatrulla: 2.75,
+    rangoVision: 6.4,
+    cosMedioAngulo: 0.8,
   },
 ]
 
@@ -1253,8 +1276,8 @@ function MundoAtraco({
   dificultad = 'normal',
   alCambiarCercano,
   alCompletarRobo,
+  alRobarExtra,
   alActivarSabotaje,
-  alActivarHumo,
   alGolpearPolicia,
   alPaso,
   alAbrirPuerta,
@@ -1299,7 +1322,7 @@ function MundoAtraco({
   const policiaBalizaRefs = useRef<(THREE.MeshStandardMaterial | null)[]>([])
   const policiaLinternaRefs = useRef<(THREE.Group | null)[]>([])
   const policiaIndicadorRefs = useRef<(THREE.Sprite | null)[]>([])
-  const humoGrupoRef = useRef<THREE.Group | null>(null)
+  const obstaculoRefs = useRef<(THREE.Group | null)[]>([])
   const dificultadCfg = CONFIG_DIFICULTADES[dificultad] ?? CONFIG_DIFICULTADES.normal
 
   const crearEstadoInicialPolicias = (): PoliciaEnVivo[] =>
@@ -1349,11 +1372,11 @@ function MundoAtraco({
     ultimoDisparo180: 0,
     giroResidual: 0,
     ultimoDisparoGolpe: 0,
-    ultimoDisparoSenuelo: 0,
-    ultimoDisparoHumo: 0,
-    humoTimer: 0,
-    humoX: 0,
-    humoZ: 0,
+    posY: 0,
+    velY: 0,
+    enSuelo: true,
+    obstaculosDanados: [false, false, false, false],
+    posAntesProbador: null as { x: number; z: number; yaw: number } | null,
     capturando: null as { x: number; z: number; timer: number } | null,
     golpeAnimTimer: 0,
     contactoPoliciaTimer: 0,
@@ -1400,11 +1423,11 @@ function MundoAtraco({
       ultimoDisparo180: entradaRef.current.disparoGiro180,
       giroResidual: 0,
       ultimoDisparoGolpe: entradaRef.current.disparoGolpe,
-      ultimoDisparoSenuelo: entradaRef.current.disparoSenuelo ?? 0,
-      ultimoDisparoHumo: entradaRef.current.disparoHumo ?? 0,
-      humoTimer: 0,
-      humoX: 0,
-      humoZ: 0,
+      posY: 0,
+      velY: 0,
+      enSuelo: true,
+      obstaculosDanados: [false, false, false, false],
+      posAntesProbador: null,
       capturando: null,
       golpeAnimTimer: 0,
       contactoPoliciaTimer: 0,
@@ -1430,9 +1453,6 @@ function MundoAtraco({
     camera.rotation.set(-0.03, 0, 0)
     if (anilloProgresoRef.current) {
       anilloProgresoRef.current.style.strokeDashoffset = '113.1'
-    }
-    if (humoGrupoRef.current) {
-      humoGrupoRef.current.visible = false
     }
   }, [idRonda, camera, anilloProgresoRef, entradaRef, dificultadCfg.tiempoSeg])
 
@@ -1529,28 +1549,6 @@ function MundoAtraco({
     if (sim.sabotajeEnfriamiento > 0) {
       sim.sabotajeEnfriamiento = Math.max(0, sim.sabotajeEnfriamiento - dt)
     }
-    if ((entradaRef.current.disparoHumo ?? 0) !== sim.ultimoDisparoHumo) {
-      sim.ultimoDisparoHumo = entradaRef.current.disparoHumo ?? 0
-      sim.humoTimer = 4.6
-      sim.humoX = sim.x
-      sim.humoZ = sim.z
-      alActivarHumo?.()
-    }
-    if (sim.humoTimer > 0) {
-      sim.humoTimer = Math.max(0, sim.humoTimer - dt)
-    }
-    if (humoGrupoRef.current) {
-      if (sim.humoTimer > 0) {
-        humoGrupoRef.current.visible = true
-        humoGrupoRef.current.position.set(sim.humoX, 0, sim.humoZ)
-        const progresoHumo = 1 - sim.humoTimer / 4.6
-        const escalaHumo = 0.72 + Math.sin(Math.min(1, progresoHumo * 3) * (Math.PI / 2)) * 0.55
-        humoGrupoRef.current.scale.setScalar(escalaHumo)
-        humoGrupoRef.current.rotation.y += dt * 0.45
-      } else {
-        humoGrupoRef.current.visible = false
-      }
-    }
     const sabTecho = Math.ceil(sim.sabotajeTimer)
     const enfTecho = Math.ceil(sim.sabotajeEnfriamiento)
     if (sabTecho !== sim.ultimoSabotajeReportado || enfTecho !== sim.ultimoEnfriamientoReportado) {
@@ -1581,8 +1579,22 @@ function MundoAtraco({
       sim.yaw += dirGiro * 2.3 * dt
     }
 
-    sim.agachado = ent.agacharse
-    sim.camY = THREE.MathUtils.damp(sim.camY, sim.agachado ? 1.04 : 1.64, 12, dt)
+    if (ent.saltar && sim.enSuelo && !sim.escondido) {
+      sim.velY = 6.8
+      sim.enSuelo = false
+      ent.agacharse = false
+    }
+    sim.agachado = ent.agacharse && sim.enSuelo
+    if (!sim.enSuelo) {
+      sim.velY -= 18.0 * dt
+      sim.posY += sim.velY * dt
+      if (sim.posY <= 0) {
+        sim.posY = 0
+        sim.velY = 0
+        sim.enSuelo = true
+      }
+    }
+    sim.camY = sim.posY + THREE.MathUtils.damp(sim.camY - sim.posY, sim.agachado ? 1.04 : 1.64, 12, dt)
 
     // 2. Desplazamiento en primera persona y colisiones con puertas/mobiliario
     const impulsoRueda = ent.impulsoRueda
@@ -1688,6 +1700,39 @@ function MundoAtraco({
 
     sim.x = THREE.MathUtils.clamp(sigX, -LIMITE_X_ARENA, LIMITE_X_ARENA)
     sim.z = THREE.MathUtils.clamp(sigZ, LIMITE_Z_FONDO, LIMITE_Z_CALLE)
+
+    // Obstáculos móviles en el piso: se pueden saltar encima o dañar al caer sobre ellos
+    for (let oi = 0; oi < OBSTACULOS_PISO.length; oi++) {
+      const ob = OBSTACULOS_PISO[oi]
+      const danado = sim.obstaculosDanados[oi]
+      const ox = danado ? 0 : Math.sin(sim.transcurrido * ob.vel + ob.fase) * ob.amp
+      const grp = obstaculoRefs.current[oi]
+      if (grp) {
+        if (danado) {
+          grp.scale.y = THREE.MathUtils.damp(grp.scale.y, 0.22, 10, dt)
+        } else {
+          grp.position.x = ox
+          grp.scale.y = 1
+        }
+      }
+      if (!danado && !sim.escondido) {
+        const distObs = Math.hypot(sim.x - ox, sim.z - ob.z)
+        if (distObs < 0.92) {
+          if (sim.posY >= 0.35 && sim.velY <= 0.6) {
+            sim.obstaculosDanados[oi] = true
+            sim.velY = 4.6
+            sim.enSuelo = false
+            sim.sacudidaTimer = 0.24
+            alGolpearPolicia()
+          } else if (sim.posY < 0.42) {
+            const empujeZ = sim.z >= ob.z ? 0.65 : -0.65
+            sim.z = THREE.MathUtils.clamp(ob.z + empujeZ, LIMITE_Z_FONDO, LIMITE_Z_CALLE)
+            sim.sospecha = Math.min(0.95, sim.sospecha + 0.14)
+            sim.sacudidaTimer = 0.16
+          }
+        }
+      }
+    }
     if (mag > 0.08) {
       sim.fasePaso += dt * (sim.agachado ? 7.0 : ent.correr ? 14 : 9.5)
       const pasoIdx = Math.floor(sim.fasePaso / Math.PI)
@@ -1762,30 +1807,6 @@ function MundoAtraco({
       }
     }
 
-    if ((ent.disparoSenuelo ?? 0) !== sim.ultimoDisparoSenuelo) {
-      sim.ultimoDisparoSenuelo = ent.disparoSenuelo ?? 0
-      // Lanza un señuelo sonoro 4.5m al frente para distraer al oficial más cercano
-      const senX = THREE.MathUtils.clamp(sim.x + fwdX * 4.5, -LIMITE_X_ARENA + 0.8, LIMITE_X_ARENA - 0.8)
-      const senZ = THREE.MathUtils.clamp(sim.z + fwdZ * 4.5, LIMITE_Z_FONDO + 1.0, FACHADA_Z - 1.0)
-      let masCercano: PoliciaEnVivo | null = null
-      let minDist = Infinity
-      for (const pol of sim.policias) {
-        if (pol.estado === 'noqueado') continue
-        const d = Math.hypot(pol.x - senX, pol.z - senZ)
-        if (d < minDist) {
-          minDist = d
-          masCercano = pol
-        }
-      }
-      if (masCercano && minDist < 18) {
-        masCercano.estado = 'alerta'
-        masCercano.objetivoX = senX
-        masCercano.objetivoZ = senZ
-        masCercano.alertaTimer = 4.5
-        masCercano.pausaRestante = 0
-      }
-    }
-
     if (ent.disparoGolpe !== sim.ultimoDisparoGolpe) {
       sim.ultimoDisparoGolpe = ent.disparoGolpe
       sim.golpeAnimTimer = 0.28
@@ -1808,12 +1829,6 @@ function MundoAtraco({
           }
         }
         policiaEspaldaIdx = null
-      } else if (mejorPrenda) {
-        botinSetRef.current.add(mejorPrenda.id)
-        sim.tiempoAccion = 0
-        sim.claveAccion = null
-        alCompletarRobo(mejorPrenda.prenda)
-        mejorPrenda = null
       }
     }
 
@@ -1825,20 +1840,39 @@ function MundoAtraco({
       sim.sabotajeEnfriamiento <= 0 &&
       sim.sabotajeTimer <= 0
 
+    let mejorCuadro: (typeof CUADROS_ARTE)[number] | null = null
+    for (const cuadro of CUADROS_ARTE) {
+      if (botinSetRef.current.has(cuadro.id)) continue
+      if (Math.hypot(cuadro.x - sim.x, cuadro.z - sim.z) < 2.65) {
+        mejorCuadro = cuadro
+        break
+      }
+    }
+
+    const cercaDinero =
+      !botinSetRef.current.has('caja-dinero') &&
+      Math.hypot(POSICION_DINERO.x - sim.x, POSICION_DINERO.z - sim.z) < 2.5
+
+    const probadorCercano = PROBADORES_SIGILO.find(
+      (pr) => Math.hypot(pr.x - sim.x, pr.z - sim.z) < 2.6,
+    )
     const cercaProbador =
       policiaEspaldaIdx === null &&
       !mejorPrenda &&
+      !mejorCuadro &&
+      !cercaDinero &&
       !cercaSabotaje &&
-      (sim.escondido ||
-        PROBADORES_SIGILO.some((pr) => Math.hypot(pr.x - sim.x, pr.z - sim.z) < 2.25))
+      (sim.escondido || Boolean(probadorCercano))
 
     const cercaSalida =
       policiaEspaldaIdx === null &&
       !mejorPrenda &&
+      !mejorCuadro &&
+      !cercaDinero &&
       !cercaSabotaje &&
       !cercaProbador &&
       (botinSetRef.current.size > 0 || sim.tiempoRestante <= 20) &&
-      sim.z <= -37.4 &&
+      sim.z <= -53.2 &&
       Math.abs(sim.x) <= 2.4
 
     const sigClave =
@@ -1846,15 +1880,19 @@ function MundoAtraco({
         ? `policia-${policiaEspaldaIdx}`
         : mejorPrenda
           ? mejorPrenda.id
-          : cercaSabotaje
-            ? 'sabotaje'
-            : cercaProbador
-              ? sim.escondido
-                ? 'probador-salir'
-                : 'probador-entrar'
-              : cercaSalida
-                ? 'salida'
-                : null
+          : mejorCuadro
+            ? mejorCuadro.id
+            : cercaDinero
+              ? 'caja-dinero'
+              : cercaSabotaje
+                ? 'sabotaje'
+                : cercaProbador
+                  ? sim.escondido
+                    ? 'probador-salir'
+                    : 'probador-entrar'
+                  : cercaSalida
+                    ? 'salida'
+                    : null
 
     if (sigClave !== sim.ultimaClaveCercana) {
       sim.ultimaClaveCercana = sigClave
@@ -1862,6 +1900,15 @@ function MundoAtraco({
         alCambiarCercano({ tipo: 'policia', indice: policiaEspaldaIdx })
       } else if (mejorPrenda) {
         alCambiarCercano({ tipo: 'prenda', prenda: mejorPrenda.prenda, esVip: mejorPrenda.esVip })
+      } else if (mejorCuadro) {
+        alCambiarCercano({
+          tipo: 'cuadro',
+          id: mejorCuadro.id,
+          nombre: mejorCuadro.nombre,
+          precio: mejorCuadro.precio,
+        })
+      } else if (cercaDinero) {
+        alCambiarCercano({ tipo: 'dinero', precio: POSICION_DINERO.precio })
       } else if (cercaSabotaje) {
         alCambiarCercano({
           tipo: 'sabotaje',
@@ -1879,7 +1926,20 @@ function MundoAtraco({
 
     if (cercaProbador && ent.interactuar && !sim.ultimoInteractuarProbador) {
       sim.ultimoInteractuarProbador = true
-      sim.escondido = !sim.escondido
+      if (!sim.escondido && probadorCercano) {
+        sim.posAntesProbador = { x: sim.x, z: sim.z, yaw: sim.yaw }
+        sim.x = probadorCercano.x
+        sim.z = probadorCercano.z
+        sim.yaw = probadorCercano.x < 0 ? -Math.PI / 2 : Math.PI / 2
+        sim.escondido = true
+      } else {
+        if (sim.posAntesProbador) {
+          sim.x = sim.posAntesProbador.x
+          sim.z = sim.posAntesProbador.z
+          sim.yaw = sim.posAntesProbador.yaw
+        }
+        sim.escondido = false
+      }
       sim.sospecha = Math.max(0, sim.sospecha - 0.35)
       alCambiarEscondido?.(sim.escondido)
       alCambiarCercano({ tipo: 'probador', escondido: sim.escondido })
@@ -1888,7 +1948,11 @@ function MundoAtraco({
       sim.ultimoInteractuarProbador = false
     }
 
-    if ((mejorPrenda || cercaSabotaje || cercaSalida) && policiaEspaldaIdx === null && ent.interactuar) {
+    if (
+      (mejorPrenda || mejorCuadro || cercaDinero || cercaSabotaje || cercaSalida) &&
+      policiaEspaldaIdx === null &&
+      ent.interactuar
+    ) {
       if (sim.claveAccion !== sigClave) {
         sim.claveAccion = sigClave
         sim.tiempoAccion = 0
@@ -1898,9 +1962,13 @@ function MundoAtraco({
         ? 0.65
         : cercaSabotaje
           ? TIEMPO_SABOTAJE_SEG
-          : mejorPrenda?.esVip
-            ? 1.65
-            : TIEMPO_ROBO_SEG
+          : cercaDinero
+            ? 1.35
+            : mejorCuadro
+              ? 1.15
+              : mejorPrenda?.esVip
+                ? 1.65
+                : TIEMPO_ROBO_SEG
       sim.tiempoAccion = Math.min(requerido, sim.tiempoAccion + dt)
       const pct = sim.tiempoAccion / requerido
       if (mejorPrenda?.esVip && !sim.clicVipDado && pct >= 0.45) {
@@ -1921,6 +1989,19 @@ function MundoAtraco({
           sim.terminado = true
           alTerminarRonda('escapado')
           return
+        } else if (cercaDinero) {
+          botinSetRef.current.add('caja-dinero')
+          alRobarExtra?.({ id: 'caja-dinero', nombre: 'Efectivo Bóveda NORTH', precio: POSICION_DINERO.precio })
+          if (sim.sabotajeTimer <= 0) {
+            if (sim.emergenciaTimer <= 0.2) {
+              sim.sacudidaTimer = 0.26
+              alEmergencia?.()
+            }
+            sim.emergenciaTimer = 6.5
+          }
+        } else if (mejorCuadro) {
+          botinSetRef.current.add(mejorCuadro.id)
+          alRobarExtra?.({ id: mejorCuadro.id, nombre: mejorCuadro.nombre, precio: mejorCuadro.precio })
         } else if (cercaSabotaje) {
           sim.sabotajeTimer = DURACION_SABOTAJE_SEG
           sim.sabotajeEnfriamiento = DURACION_SABOTAJE_SEG + 9.0
@@ -1996,8 +2077,7 @@ function MundoAtraco({
         Math.min(0.28, botinSetRef.current.size * 0.07 + (sim.z < -12 ? 0.14 : 0)) +
         (sim.emergenciaTimer > 0 ? 0.16 : 0)) *
       dificultadCfg.factorPatrulla
-    const ocultoPorHumoOProbador =
-      sim.escondido || (sim.humoTimer > 0 && Math.hypot(sim.x - sim.humoX, sim.z - sim.humoZ) < 3.6)
+    const ocultoPorHumoOProbador = sim.escondido
     const semillaRonda = idRonda * 1.37
 
     const estadosRadarPolicia: { x: number; z: number; yaw: number; estado: EstadoPolicia }[] = []
@@ -2428,9 +2508,9 @@ function MundoAtraco({
       {/* Luces de patrulla exterior al activarse la huida */}
       <pointLight ref={luzPatrullaExtRef} position={[0, 2.4, 14.5]} color="#3B82F6" intensity={0} distance={18} />
 
-      {/* Piso arquitectónico de mármol oscuro vetado + pasillo central NORTH */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -10.5]}>
-        <planeGeometry args={[24, 68]} />
+      {/* Piso arquitectónico de mármol oscuro vetado + pasillo central extendido NORTH */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -18.5]}>
+        <planeGeometry args={[24, 84]} />
         <meshStandardMaterial
           map={texturaMarmol ?? undefined}
           color={texturaMarmol ? '#FFFFFF' : '#0F1016'}
@@ -2439,13 +2519,13 @@ function MundoAtraco({
           envMapIntensity={1.2}
         />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, -14.5]}>
-        <planeGeometry args={[3.4, 51]} />
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, -22.5]}>
+        <planeGeometry args={[3.4, 67]} />
         <meshStandardMaterial color="#141318" roughness={0.84} metalness={0.08} />
       </mesh>
       {[-3.45, 3.45].map((rx) => (
-        <mesh key={`guia-${rx}`} rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.008, -8.5]}>
-          <planeGeometry args={[0.045, 38]} />
+        <mesh key={`guia-${rx}`} rotation={[-Math.PI / 2, 0, 0]} position={[rx, 0.008, -16.5]}>
+          <planeGeometry args={[0.045, 54]} />
           <meshBasicMaterial color="#D8C7B4" transparent opacity={0.28} />
         </mesh>
       ))}
@@ -2467,7 +2547,7 @@ function MundoAtraco({
       {listoParaEscapar &&
         [
           { pos: [0, 0, 19.7] as [number, number, number], rot: Math.PI / 2 },
-          { pos: [0, 0, -43.6] as [number, number, number], rot: Math.PI / 2 },
+          { pos: [0, 0, -59.6] as [number, number, number], rot: Math.PI / 2 },
         ].map((veh, vIdx) => (
           <group key={`auto-huida-${vIdx}`} position={veh.pos} rotation={[0, veh.rot, 0]}>
             <mesh position={[0, 0.48, 0]}>
@@ -2677,11 +2757,11 @@ function MundoAtraco({
       <pointLight ref={luzEmergenciaRef} position={[0, 4.6, -15]} color="#EF4444" intensity={0} distance={48} decay={1.2} />
 
       {/* Techo arquitectónico amplio y aros luminosos */}
-      <mesh position={[0, 5.45, -14.5]}>
-        <boxGeometry args={[21.4, 0.25, 54]} />
+      <mesh position={[0, 5.45, -22.5]}>
+        <boxGeometry args={[21.4, 0.25, 70]} />
         <meshStandardMaterial color="#090A0F" roughness={0.62} />
       </mesh>
-      {[-31.0, -18.4, -7.0, 4.4].map((rz, idx) => (
+      {[-47.0, -31.0, -18.4, -7.0, 4.4].map((rz, idx) => (
         <mesh key={`aro-${rz}`} rotation={[Math.PI / 2, 0, 0]} position={[0, 5.22, rz]}>
           <torusGeometry args={[2.35, 0.026, 10, 48]} />
           <meshStandardMaterial
@@ -2792,16 +2872,16 @@ function MundoAtraco({
         )
       })}
 
-      {/* Muros laterales con pilastras cilíndricas y apliques cálidos de galería */}
-      <mesh position={[-10.6, 2.7, -14.5]}>
-        <boxGeometry args={[0.6, 5.5, 54]} />
+      {/* Muros laterales extendidos con pilastras cilíndricas y apliques cálidos */}
+      <mesh position={[-10.6, 2.7, -22.5]}>
+        <boxGeometry args={[0.6, 5.5, 70]} />
         <meshStandardMaterial color="#101118" roughness={0.55} metalness={0.4} />
       </mesh>
-      <mesh position={[10.6, 2.7, -14.5]}>
-        <boxGeometry args={[0.6, 5.5, 54]} />
+      <mesh position={[10.6, 2.7, -22.5]}>
+        <boxGeometry args={[0.6, 5.5, 70]} />
         <meshStandardMaterial color="#101118" roughness={0.55} metalness={0.4} />
       </mesh>
-      {[-36, -29, -23, -16, -9, -2, 5].map((wz) => (
+      {[-51, -43, -36, -29, -23, -16, -9, -2, 5].map((wz) => (
         <group key={`apliques-${wz}`}>
           {[-10.22, 10.22].map((wx, wi) => (
             <group key={`ap-${wi}`} position={[wx, 0, wz]}>
@@ -2817,14 +2897,68 @@ function MundoAtraco({
           ))}
         </group>
       ))}
-      <mesh position={[-6.4, 2.7, -41.2]}>
+      <mesh position={[-6.4, 2.7, -57.2]}>
         <boxGeometry args={[8.4, 5.5, 0.6]} />
         <meshStandardMaterial color="#0F1016" roughness={0.6} metalness={0.35} />
       </mesh>
-      <mesh position={[6.4, 2.7, -41.2]}>
+      <mesh position={[6.4, 2.7, -57.2]}>
         <boxGeometry args={[8.4, 5.5, 0.6]} />
         <meshStandardMaterial color="#0F1016" roughness={0.6} metalness={0.35} />
       </mesh>
+
+      {/* Cuadros caros en las paredes */}
+      {CUADROS_ARTE.map((c) => {
+        const robado = idsRecolectados.includes(c.id)
+        return (
+          <group key={c.id} position={[c.x, 2.1, c.z]} rotation={[0, c.rotY, 0]}>
+            <mesh>
+              <boxGeometry args={[1.45, 1.85, 0.08]} />
+              <meshStandardMaterial color="#D8C7B4" metalness={0.86} roughness={0.22} />
+            </mesh>
+            {!robado && (
+              <mesh position={[0, 0, 0.05]}>
+                <planeGeometry args={[1.22, 1.62]} />
+                <meshStandardMaterial color={c.color} emissive={c.color} emissiveIntensity={0.35} roughness={0.4} />
+              </mesh>
+            )}
+          </group>
+        )
+      })}
+
+      {/* Bóveda / mesa de dinero en efectivo al fondo */}
+      <group position={[POSICION_DINERO.x, 0, POSICION_DINERO.z]}>
+        <mesh position={[0, 0.45, 0]}>
+          <boxGeometry args={[1.9, 0.9, 1.05]} />
+          <meshStandardMaterial color="#14161F" metalness={0.78} roughness={0.28} />
+        </mesh>
+        {!idsRecolectados.includes('caja-dinero') &&
+          [-0.45, 0, 0.45].map((bx, i) => (
+            <mesh key={`fajo-${i}`} position={[bx, 0.97, 0]}>
+              <boxGeometry args={[0.32, 0.14, 0.5]} />
+              <meshStandardMaterial color="#15803D" emissive="#16A34A" emissiveIntensity={0.45} roughness={0.45} />
+            </mesh>
+          ))}
+      </group>
+
+      {/* Obstáculos móviles bajos en el piso para saltar o dañar cayendo encima */}
+      {OBSTACULOS_PISO.map((ob, idx) => (
+        <group
+          key={ob.id}
+          ref={(el) => {
+            obstaculoRefs.current[idx] = el
+          }}
+          position={[0, 0, ob.z]}
+        >
+          <mesh position={[0, 0.28, 0]}>
+            <boxGeometry args={[1.45, 0.52, 0.56]} />
+            <meshStandardMaterial color="#1E202B" metalness={0.76} roughness={0.3} />
+          </mesh>
+          <mesh position={[0, 0.56, 0]}>
+            <boxGeometry args={[1.38, 0.06, 0.48]} />
+            <meshStandardMaterial color="#F59E0B" emissive="#F59E0B" emissiveIntensity={1.6} />
+          </mesh>
+        </group>
+      ))}
 
       {/* Terminal Jammer de sabotaje */}
       <group position={[POSICION_SABOTAJE.x, 0, POSICION_SABOTAJE.z]}>
@@ -2849,7 +2983,7 @@ function MundoAtraco({
       </group>
 
       {/* Portal trasero SALIDA */}
-      <group position={[0, 0, -40.8]}>
+      <group position={[0, 0, -56.8]}>
         <mesh position={[-2.2, 2.0, 0]}>
           <cylinderGeometry args={[0.24, 0.26, 4.0, 20]} />
           <meshStandardMaterial color="#16171F" roughness={0.38} metalness={0.62} />
@@ -2964,28 +3098,6 @@ function MundoAtraco({
           }}
         />
       ))}
-
-      {/* Nube de humo táctica [H] para ocultar la línea de visión */}
-      <group ref={humoGrupoRef} visible={false}>
-        {[
-          [0, 1.0, 0, 1.55],
-          [-0.95, 1.15, 0.55, 1.25],
-          [0.95, 1.1, -0.5, 1.3],
-          [0.3, 1.35, 0.9, 1.15],
-          [-0.45, 0.95, -0.85, 1.2],
-        ].map(([hx, hy, hz, hr], idx) => (
-          <mesh key={`humo-${idx}`} position={[hx, hy, hz]}>
-            <sphereGeometry args={[hr, 14, 12]} />
-            <meshStandardMaterial
-              color="#CBD5E1"
-              transparent
-              opacity={0.42}
-              roughness={1}
-              depthWrite={false}
-            />
-          </mesh>
-        ))}
-      </group>
 
       {/* 3 cámaras domo de seguridad */}
       {BARRIDOS_CAMARA.map((sp, i) => (
