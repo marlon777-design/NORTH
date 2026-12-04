@@ -4,8 +4,13 @@
  * selector de vistas (`Inicio`, `Catálogo`, `Juego`) y botón de bolsa/carrito.
  */
 
+import { useState } from 'react'
+
 /** Modos de navegación principal dentro de la aplicación NORTH. */
 export type ModoVistaPrincipal = 'inicio' | 'catalogo' | 'juego'
+
+const URL_DESCARGA_APK =
+  'https://www.mediafire.com/file/pjnl05ynf823jv9/NORTH-Android.apk/file'
 
 interface PropiedadesBarraNavegacion {
   modoVista: ModoVistaPrincipal
@@ -31,6 +36,8 @@ export default function BarraNavegacion({
     { modo: 'juego', etiqueta: 'Juego', alHacerClic: alIrJuego },
   ]
 
+  const [modalApkAbierto, setModalApkAbierto] = useState(false)
+
   const esFlutterEmbebido =
     typeof window !== 'undefined' && window.location.search.includes('app=flutter')
 
@@ -54,7 +61,9 @@ export default function BarraNavegacion({
         >
           {elementos.map((item) => {
             const activo = modoVista === item.modo
-            const esFlutterEmbebido =
+            const [modalApkAbierto, setModalApkAbierto] = useState(false)
+
+  const esFlutterEmbebido =
     typeof window !== 'undefined' && window.location.search.includes('app=flutter')
 
   return (
@@ -77,9 +86,9 @@ export default function BarraNavegacion({
 
         <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           {!esFlutterEmbebido && (
-            <a
-              href="/downloads/NORTH-Android.apk"
-              download="NORTH-Android.apk"
+            <button
+              type="button"
+              onClick={() => setModalApkAbierto(true)}
               title="Descargar e instalar App Android (APK)"
               className="pointer-events-auto glass-dark rounded-full px-2.5 sm:px-3.5 py-1.5 sm:py-2 flex items-center gap-1.5 text-[#D8C7B4] hover:border-[#D8C7B4]/60 hover:text-white transition-all cursor-pointer"
             >
@@ -91,7 +100,7 @@ export default function BarraNavegacion({
                 <span className="sm:hidden">APK</span>
                 <span className="hidden sm:inline">Instalar APK</span>
               </span>
-            </a>
+            </button>
           )}
 
           <button
@@ -126,6 +135,62 @@ export default function BarraNavegacion({
           </button>
         </div>
       </div>
+
+      {modalApkAbierto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Descargar App Android NORTH"
+          onClick={() => setModalApkAbierto(false)}
+          className="fixed inset-0 z-50 pointer-events-auto bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl border border-white/15 bg-[#0E0E13] p-6 text-center shadow-2xl relative"
+          >
+            <button
+              type="button"
+              onClick={() => setModalApkAbierto(false)}
+              aria-label="Cerrar"
+              className="absolute top-4 right-4 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              ✕
+            </button>
+            <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-[#D8C7B4] mb-1">
+              App Android
+            </p>
+            <h2 className="font-display text-2xl text-white tracking-wide mb-4">
+              Descargar NORTH APK
+            </h2>
+            <div className="mx-auto w-52 h-52 rounded-2xl bg-white p-2.5 mb-4 shadow-lg">
+              <img
+                src="/qr-apk.jpg"
+                alt="Código QR para descargar NORTH Android APK"
+                className="w-full h-full object-contain rounded-xl"
+              />
+            </div>
+            <p className="text-xs text-white/70 mb-3">
+              Escanea el QR o descarga la APK desde MediaFire:
+            </p>
+            <a
+              href={URL_DESCARGA_APK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block w-full rounded-full bg-[#D8C7B4] hover:bg-white text-[#15120F] font-mono text-xs font-semibold uppercase tracking-[0.14em] py-3 px-4 transition-colors mb-2.5"
+            >
+              Descargar en MediaFire
+            </a>
+            <a
+              href={URL_DESCARGA_APK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="block text-[10px] font-mono text-white/55 hover:text-[#D8C7B4] break-all underline underline-offset-2 transition-colors"
+            >
+              {URL_DESCARGA_APK}
+            </a>
+          </div>
+        </div>
+      )}
     </header>
   )
 }
