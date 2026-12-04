@@ -956,9 +956,16 @@ function ContenidoMundoGaleria({
 
   return (
     <>
-      <Suspense fallback={null}>
-        <Environment preset="studio" environmentIntensity={0.34} />
-      </Suspense>
+      {esMovil ? (
+        <>
+          <ambientLight intensity={0.62} color="#FFF4E6" />
+          <hemisphereLight args={['#EDE5D9', '#141418', 0.45]} />
+        </>
+      ) : (
+        <Suspense fallback={null}>
+          <Environment preset="studio" environmentIntensity={0.34} />
+        </Suspense>
+      )}
       <ControladorCoreografia
         progresoRef={progresoRef}
         progresoSuaveRef={progresoSuaveRef}
@@ -970,15 +977,17 @@ function ContenidoMundoGaleria({
         alEntrarJuego={alEntrarJuego}
       />
 
-      <Sparkles
-        count={esMovil ? 28 : 65}
-        scale={[10, 4.5, 14]}
-        position={[0, 2.0, 2.0]}
-        size={1.4}
-        speed={0.18}
-        opacity={0.4}
-        color="#D4D4D8"
-      />
+      {!esMovil && (
+        <Sparkles
+          count={65}
+          scale={[10, 4.5, 14]}
+          position={[0, 2.0, 2.0]}
+          size={1.4}
+          speed={0.18}
+          opacity={0.4}
+          color="#D4D4D8"
+        />
+      )}
 
       <Suspense fallback={null}>
         <LogoPrincipalHero
@@ -1055,7 +1064,9 @@ function ContenidoMundoGaleria({
         />
       </Suspense>
 
-      <ContactShadows position={[0, 0.01, -45.4]} opacity={0.35} scale={10} blur={2.5} far={3.5} color="#000000" />
+      {!esMovil && (
+        <ContactShadows frames={1} position={[0, 0.01, -45.4]} opacity={0.35} scale={10} blur={2.5} far={3.5} color="#000000" />
+      )}
 
       <PuertaFinalRuta
         etiqueta="JUGAR"
@@ -1087,19 +1098,20 @@ function ContenidoMundoGaleria({
 /** Lienzo principal de la galería 3D en eje Z (`#inicio`). */
 export default function EscenaGaleriaPrincipal(props: PropiedadesEscenaGaleria) {
   return (
-    <div className="fixed inset-0 z-0">
+    <div className="fixed inset-0 z-0 touch-none">
       <Canvas
         shadows={!props.esMovil}
-        dpr={props.esMovil ? 1 : [1, 1.6]}
+        dpr={props.esMovil ? 0.78 : [1, 1.5]}
         camera={{
           position: [0, 1.56, props.esMovil ? 8.2 : 7.3],
           fov: props.esMovil ? 46 : 36,
           near: 0.1,
-          far: 110,
+          far: props.esMovil ? 75 : 110,
         }}
         gl={{
-          antialias: true,
+          antialias: !props.esMovil,
           powerPreference: 'high-performance',
+          precision: props.esMovil ? 'mediump' : 'highp',
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.0,
         }}

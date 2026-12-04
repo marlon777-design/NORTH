@@ -187,7 +187,7 @@ export default function ModalVisorPrenda({
       <div className="absolute inset-0 cursor-grab active:cursor-grabbing">
         <Canvas
           shadows={!esMovil}
-          dpr={esMovil ? 1 : [1, 1.5]}
+          dpr={esMovil ? 0.82 : [1, 1.5]}
           camera={{
             position: [0, 0.08, esMovil ? 5.95 : 4.95],
             fov: esMovil ? 36 : 28,
@@ -195,31 +195,35 @@ export default function ModalVisorPrenda({
             far: 40,
           }}
           gl={{
-            antialias: true,
+            antialias: !esMovil,
             alpha: true,
             powerPreference: 'high-performance',
+            precision: esMovil ? 'mediump' : 'highp',
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: 0.94,
           }}
         >
-          <ambientLight intensity={0.6} color="#FFF6EA" />
-          <directionalLight position={[3.2, 4.8, 4.2]} intensity={1.15} color="#FFF5E6" castShadow />
+          <ambientLight intensity={esMovil ? 0.92 : 0.6} color="#FFF6EA" />
+          <directionalLight position={[3.2, 4.8, 4.2]} intensity={1.15} color="#FFF5E6" castShadow={!esMovil} />
           <directionalLight position={[-3.5, 2.2, 2.8]} intensity={0.5} color="#EADBCB" />
           <directionalLight position={[0.4, 3.0, -4.0]} intensity={0.7} color="#E6D4BF" />
-          <Environment preset="studio" environmentIntensity={0.32} />
+          {!esMovil && <Environment preset="studio" environmentIntensity={0.32} />}
 
           <Suspense fallback={<IndicadorCargaModal />}>
             <ModeloPrendaModal key={prenda.id} ruta={prenda.modelo} />
           </Suspense>
 
-          <ContactShadows
-            position={[0, -0.84, 0]}
-            opacity={0.28}
-            scale={4.2}
-            blur={2.8}
-            far={2.2}
-            color="#1A1714"
-          />
+          {!esMovil && (
+            <ContactShadows
+              frames={1}
+              position={[0, -0.84, 0]}
+              opacity={0.28}
+              scale={4.2}
+              blur={2.8}
+              far={2.2}
+              color="#1A1714"
+            />
+          )}
 
           <ControladorCamaraModal prendaId={prenda.id} esMovil={esMovil} />
         </Canvas>

@@ -204,10 +204,16 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
     x: 0,
     y: 0,
   })
-  const arrastreVistaRef = useRef<{ activo: boolean; ultX: number; ultY: number }>({
+  const arrastreVistaRef = useRef<{
+    activo: boolean
+    ultX: number
+    ultY: number
+    touchId: number | null
+  }>({
     activo: false,
     ultX: 0,
     ultY: 0,
+    touchId: null,
   })
 
   const entradaRef = useRef<EstadoEntradaAtraco>({
@@ -700,16 +706,16 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
   }
 
   return (
-    <main className="relative h-screen w-full overflow-hidden bg-[#07080B] text-white select-none">
+    <main className="relative h-[100dvh] w-full overflow-hidden bg-[#07080B] text-white select-none touch-none">
       {/* Mundo 3D en primera persona */}
       <div
-        className="fixed inset-0 z-0"
+        className="fixed inset-0 z-0 touch-none"
         onMouseDown={(e) => {
           if (estadoRonda !== 'jugando') return
           if (e.button === 0 && !document.pointerLockElement) {
             entradaRef.current.disparoGolpe += 1
           }
-          arrastreVistaRef.current = { activo: true, ultX: e.clientX, ultY: e.clientY }
+          arrastreVistaRef.current = { activo: true, ultX: e.clientX, ultY: e.clientY, touchId: null }
         }}
         onWheel={(e) => {
           if (estadoRonda !== 'jugando') return
@@ -721,22 +727,51 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
         }}
         onTouchStart={(e) => {
           if (estadoRonda !== 'jugando') return
-          const toque = e.touches[0]
+          if (arrastreVistaRef.current.activo && arrastreVistaRef.current.touchId !== null) return
+          const toque = e.changedTouches[0]
           if (toque) {
-            arrastreVistaRef.current = { activo: true, ultX: toque.clientX, ultY: toque.clientY }
+            arrastreVistaRef.current = {
+              activo: true,
+              ultX: toque.clientX,
+              ultY: toque.clientY,
+              touchId: toque.identifier,
+            }
           }
         }}
         onTouchMove={(e) => {
           if (!arrastreVistaRef.current.activo) return
-          const toque = e.touches[0]
+          const idBuscado = arrastreVistaRef.current.touchId
+          let toque: Touch | undefined
+          for (let i = 0; i < e.touches.length; i++) {
+            const t = e.touches[i]
+            if (idBuscado === null || t.identifier === idBuscado) {
+              toque = t as unknown as Touch
+              break
+            }
+          }
           if (!toque) return
-          entradaRef.current.deltaVistaX += (toque.clientX - arrastreVistaRef.current.ultX) * 1.75
-          entradaRef.current.deltaVistaY += (toque.clientY - arrastreVistaRef.current.ultY) * 1.5
+          entradaRef.current.deltaVistaX += (toque.clientX - arrastreVistaRef.current.ultX) * 1.95
+          entradaRef.current.deltaVistaY += (toque.clientY - arrastreVistaRef.current.ultY) * 1.65
           arrastreVistaRef.current.ultX = toque.clientX
           arrastreVistaRef.current.ultY = toque.clientY
         }}
-        onTouchEnd={() => {
+        onTouchEnd={(e) => {
+          const idBuscado = arrastreVistaRef.current.touchId
+          if (idBuscado === null) {
+            arrastreVistaRef.current.activo = false
+            return
+          }
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            if (e.changedTouches[i].identifier === idBuscado) {
+              arrastreVistaRef.current.activo = false
+              arrastreVistaRef.current.touchId = null
+              break
+            }
+          }
+        }}
+        onTouchCancel={() => {
           arrastreVistaRef.current.activo = false
+          arrastreVistaRef.current.touchId = null
         }}
       >
         <EscenaAtraco
@@ -1328,8 +1363,11 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </button>
             <button
               type="button"
-              onClick={alternarAgachado}
-              className={`min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all cursor-pointer ${
+              onPointerDown={(e) => {
+                e.preventDefault()
+                alternarAgachado()
+              }}
+              className={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all touch-none cursor-pointer ${
                 agachado
                   ? 'bg-emerald-400/25 border border-emerald-300/65 text-emerald-100'
                   : 'glass-dark text-zinc-200 hover:border-white/40'
@@ -1348,13 +1386,17 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               onPointerLeave={() => {
                 entradaRef.current.correr = false
               }}
+              onPointerCancel={() => {
+                entradaRef.current.correr = false
+              }}
               className="hidden sm:inline-flex items-center justify-center glass-dark min-h-[36px] px-3.5 py-2 rounded-full text-[10px] font-mono tracking-[0.1em] uppercase text-zinc-200 active:bg-white/25 touch-none cursor-pointer"
             >
               Correr
             </button>
             <button
               type="button"
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                e.preventDefault()
                 entradaRef.current.saltar = true
               }}
               onPointerUp={() => {
@@ -1363,14 +1405,20 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               onPointerLeave={() => {
                 entradaRef.current.saltar = false
               }}
-              className="min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase glass-dark text-zinc-200 active:bg-white/25 hover:border-white/40 touch-none cursor-pointer"
+              onPointerCancel={() => {
+                entradaRef.current.saltar = false
+              }}
+              className="min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono tracking-[0.08em] sm:tracking-[0.1em] uppercase glass-dark text-zinc-200 active:bg-white/25 hover:border-white/40 touch-none cursor-pointer"
             >
               Saltar
             </button>
             <button
               type="button"
-              onClick={activarGolpe}
-              className={`min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all cursor-pointer ${
+              onPointerDown={(e) => {
+                e.preventDefault()
+                activarGolpe()
+              }}
+              className={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-3.5 py-2 rounded-xl sm:rounded-full text-[10px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.1em] uppercase transition-all touch-none cursor-pointer ${
                 cercano?.tipo === 'policia'
                   ? 'bg-amber-400 text-[#1A1714] shadow-[0_0_20px_rgba(251,191,36,0.55)]'
                   : 'glass-dark text-zinc-300 hover:border-white/40'
@@ -1380,8 +1428,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
             </button>
             <button
               type="button"
-              onPointerDown={() => {
+              onPointerDown={(e) => {
+                e.preventDefault()
                 entradaRef.current.interactuar = true
+                entradaRef.current.disparoRobo += 1
               }}
               onPointerUp={() => {
                 entradaRef.current.interactuar = false
@@ -1389,7 +1439,10 @@ export default function VistaJuego({ alIrInicio, alIrCatalogo }: PropiedadesVist
               onPointerLeave={() => {
                 entradaRef.current.interactuar = false
               }}
-              className={`min-h-[42px] sm:min-h-[36px] px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[10px] sm:text-[10.5px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.14em] uppercase transition-all touch-none cursor-pointer ${
+              onPointerCancel={() => {
+                entradaRef.current.interactuar = false
+              }}
+              className={`min-h-[44px] sm:min-h-[36px] px-2.5 sm:px-4 py-2 rounded-xl sm:rounded-full text-[10px] sm:text-[10.5px] font-mono font-semibold tracking-[0.08em] sm:tracking-[0.14em] uppercase transition-all touch-none cursor-pointer ${
                 cercano && cercano.tipo !== 'policia'
                   ? 'bg-[#D8C7B4] text-[#1A1714] shadow-[0_0_20px_rgba(216,199,180,0.4)]'
                   : 'glass-dark text-zinc-300'

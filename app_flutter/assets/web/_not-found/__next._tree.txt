@@ -1,5 +1,5 @@
-:HL["/_next/static/chunks/2mx36-ln2ux0y.css","style"]
+:HL["/_next/static/chunks/3d6nt28i5l9qh.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"5mRjcRhAm2pNA4IhaHid5","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"-koHL_DhwBf_5xNa7cW80","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
